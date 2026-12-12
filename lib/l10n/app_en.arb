@@ -1,0 +1,191 @@
+{
+  "@@locale": "en",
+  "appName": "Filmbuster",
+  "modeDemo": "Demo",
+  "modeCinema": "Cinema",
+  "modeDemoSwitching": "Demo, switching",
+  "modeCinemaSwitching": "Cinema, switching",
+  "modeCinemaNotConnected": "Cinema, server not connected",
+  "modeDemoSelectedHint": "Open movies that work offline",
+  "modeDemoSwitchHint": "Switches to the offline demo and returns to Home",
+  "modeCinemaSwitchHint": "Connects to your own server. Returns to Home",
+  "modeCinemaNotConnectedHint": "Opens server settings",
+  "modeCinemaConnectedHint": "Connected to {host}",
+  "@modeCinemaConnectedHint": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "modeCinemaConnectedNoHostHint": "Connected to your server",
+  "tabHome": "Home",
+  "tabSearch": "Search",
+  "navAbout": "About",
+  "actionRetry": "Retry",
+  "actionTryAgain": "Try again",
+  "actionCancel": "Cancel",
+  "actionBack": "Back",
+  "actionClose": "Close",
+  "actionGotIt": "Got it",
+  "actionPlay": "Play",
+  "actionRemove": "Remove",
+  "bannerReconnecting": "Reconnecting to your server…",
+  "bannerOffline": "You're offline. Showing what was loaded before.",
+  "bannerServerSettings": "Server settings",
+  "bannerBackOnline": "Back online",
+  "consentTitle": "Before you enter Cinema",
+  "consentWhatTitle": "What Cinema does",
+  "consentWhatBody": "Cinema connects Filmbuster to a server that you run yourself. Film details and Watch Providers come from TMDB through your server. Films play from the sources your server offers: open movies, public-domain films, and your personal media library.",
+  "consentYouDecideTitle": "You decide what to play",
+  "consentYouDecideBody": "Access and play only content from your server and personal media library that you have the right to view. Streaming material you have no right to access may be illegal where you live.",
+  "consentNoContentTitle": "Filmbuster provides no content",
+  "consentNoContentBody": "The app does not search for copies of films or third-party streams, and does not host media. It plays only what your server offers.",
+  "consentServerSeesTitle": "What your server can see",
+  "consentServerSeesBody": "Your server sees what you browse and play, along with this device's network address. TMDB receives your server's requests for film details and Watch Providers. Posters and photos load straight from TMDB's image servers, so TMDB also sees this device's network address. Open movies stream straight from the Blender Foundation's video server, which sees this device's network address. The app sends nothing to its developer.",
+  "consentGoingBackTitle": "Going back",
+  "consentGoingBackBody": "You can return to Demo at any time with the Demo / Cinema switch next to the logo. Your Demo progress stays where you left it.",
+  "consentStayInDemo": "Stay in Demo",
+  "consentContinue": "I understand, continue",
+  "selfHostTitle": "Cinema runs on your own server",
+  "selfHostStep1": "1. Run the Filmbuster server on a computer at home.",
+  "selfHostStep2": "2. Open the Filmbuster page that your server serves.",
+  "selfHostStep3": "3. Choose Cinema there.",
+  "selfHostGuideLink": "Read the self-hosting guide",
+  "selfHostAppsLink": "Get the Android and macOS apps",
+  "connectTitle": "Connect your server",
+  "connectSameOriginBody": "Connecting to the Filmbuster server hosting this page.",
+  "connectEnterAddressBody": "Enter the address of your Filmbuster server. It must be reachable from this device.",
+  "connectServerAddressLabel": "Server address",
+  "connectServerAddressHint": "https://media.home.arpa",
+  "connectServerAddressHelper": "Use https. Plain http works only for addresses on your home network.",
+  "connectAction": "Connect",
+  "connectBackToDemo": "Back to Demo",
+  "connectGuideLink": "How to set up a server",
+  "connectStepReaching": "Reaching the server",
+  "connectStepCapabilities": "Reading what it can do",
+  "connectAnnounceConnected": "Connected to {host}",
+  "@connectAnnounceConnected": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "probeUnreachableTitle": "Can't reach the server",
+  "probeUnreachableBody": "Check the address and that the server is running. On a phone, make sure you're on the same network or VPN as the server.",
+  "probeTlsTitle": "The server's certificate isn't trusted",
+  "probeTlsBody": "The connection was stopped to keep it private. Install a valid certificate on the server, or trust it on this device.",
+  "probeLocalNetworkTitle": "Filmbuster can't use your local network",
+  "probeLocalNetworkBody": "Allow Local Network for Filmbuster in Settings › Privacy & Security, then try again.",
+  "probePlainHttpTitle": "This device blocks plain http",
+  "probePlainHttpBody": "Use https for this server.",
+  "probeWrongServiceTitle": "This isn't a Filmbuster server",
+  "probeWrongServiceBody": "Something answered at this address, but it isn't Filmbuster. Check the port and path.",
+  "probeVersionTooOldTitle": "Your server needs an update",
+  "probeVersionTooOldBody": "This app needs server version 1.2 or newer. Your server reports {version}.",
+  "@probeVersionTooOldBody": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "probeOlderVersionFallback": "an older version",
+  "probeRefusedDeviceTitle": "The server refused this device",
+  "probeRefusedDeviceBody": "The server accepts only devices on its own network. Connect through your home network or VPN.",
+  "probeOfflineTitle": "You're offline",
+  "probeOfflineBody": "Connect this device to a network, then try again.",
+  "aboutTitle": "About",
+  "aboutServerTitle": "Server",
+  "aboutServerNoAddress": "No server address configured.",
+  "aboutServerConnected": "Connected",
+  "aboutServerConnectedWithFeatures": "Connected · {features}",
+  "@aboutServerConnectedWithFeatures": {
+    "placeholders": {
+      "features": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutServerNotConnected": "Not connected",
+  "aboutServerChange": "Change server",
+  "aboutServerSwitchToDemo": "Switch to Demo",
+  "homeContinueWatching": "Continue watching",
+  "detailResumeFrom": "Resume from {time}",
+  "@detailResumeFrom": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "detailResumeSemantic": "Resume {title} from {time}",
+  "@detailResumeSemantic": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "detailStartOver": "Start over",
+  "detailStartOverSemantic": "Start {title} over",
+  "@detailStartOverSemantic": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "detailOtherSources": "Other sources",
+  "detailChooseSourceTitle": "Choose a source",
+  "detailConvertedForDevice": "Converted for this device",
+  "detailWhereToWatchTitle": "Where to watch",
+  "detailRegionButton": "Region: {region}",
+  "@detailRegionButton": {
+    "placeholders": {
+      "region": {
+        "type": "String"
+      }
+    }
+  },
+  "detailChooseRegionTitle": "Choose region",
+  "detailFilterRegionsHint": "Filter regions",
+  "detailProviderStream": "Stream",
+  "detailProviderFree": "Free",
+  "detailProviderAds": "With ads",
+  "detailProviderRent": "Rent",
+  "detailProviderBuy": "Buy",
+  "detailSeeAllOnTmdb": "See all options on TMDB",
+  "detailJustWatchAttribution": "Availability data by JustWatch",
+  "detailNotAvailableInRegion": "Not available to stream in {region}.",
+  "@detailNotAvailableInRegion": {
+    "placeholders": {
+      "region": {
+        "type": "String"
+      }
+    }
+  },
+  "detailChangeRegion": "Change region",
+  "detailWatchProvidersError": "Couldn't load where to watch.",
+  "detailWatchTrailer": "Watch trailer",
+  "playerQualityTitle": "Quality",
+  "playerQualityAuto": "Auto",
+  "playerQuality1080p": "1080p (8 Mbps)",
+  "playerQuality720p": "720p (4 Mbps)",
+  "playerQuality480p": "480p (1.5 Mbps)",
+  "playerAudioTitle": "Audio",
+  "playerSubtitlesTitle": "Subtitles",
+  "playerSubtitlesOff": "Off",
+  "playerVrLabel": "VR",
+  "playerPipLabel": "Picture in picture",
+  "playerFullscreenLabel": "Fullscreen",
+  "playerExitFullscreenLabel": "Exit fullscreen",
+  "playerWaitingFileReady": "Getting the file ready…",
+  "playerWaitingNetwork": "Waiting for the network…",
+  "playerReconnecting": "Reconnecting…",
+  "playerErrorTitle": "Playback error"
+}

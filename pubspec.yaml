@@ -6,6 +6,7 @@ version: 1.0.0+1
 
 environment:
   sdk: ^3.10.3
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
@@ -13,20 +14,19 @@ dependencies:
 
   # UI
   cached_network_image: ^3.3.1
-  shimmer: ^3.0.0
+  shimmer: ^4.0.0
   flutter_animate: ^4.5.0
-  carousel_slider: ^5.0.0
-  smooth_page_indicator: ^1.2.0
-  lottie: ^3.3.2
-  flutter_svg: ^2.0.10
+  carousel_slider: ^5.1.2
+  lottie: ^3.8.2
+  flutter_svg: ^2.5.1
   
   # State Management
   bloc: ^8.1.3
   flutter_bloc: ^8.1.5
-  equatable: ^2.0.5
+  equatable: ^3.0.0
   
   # Networking
-  dio: ^5.4.0
+  dio: ^5.11.1
   
   # Configuration
   flutter_native_splash: ^2.4.8
@@ -38,42 +38,51 @@ dependencies:
 
   # System controls for gesture overlay (brightness, volume)
   flutter_volume_controller: ^2.0.2
-  screen_brightness: ^2.1.11
+  screen_brightness: ^2.1.12
   
   # Navigation
   go_router: ^12.1.3
 
   # Dependency Injection (composition root)
-  get_it: ^7.7.0
+  get_it: ^9.3.0
 
   # VR Cinema Mode (3 DoF head tracking)
   sensors_plus: ^7.1.1
-  vector_math: ^2.1.4
-  wakelock_plus: ^1.2.8
+  vector_math: ^2.4.4
+  wakelock_plus: ^1.8.2
 
   # VR Spatial Scene (camera passthrough)
-  camera: ^0.11.3+1
+  camera: ^0.12.2
   permission_handler: ^13.0.2
 
   # External links: trailers, licenses, credits (BSD-3-Clause)
   url_launcher: ^6.3.3
 
+  # Persisted settings (BSD-3-Clause)
+  shared_preferences: ^2.5.6
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
 
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.4
 
   # Testing
-  mocktail: ^1.0.1
+  mocktail: ^1.0.5
   bloc_test: ^9.1.7
   url_launcher_platform_interface: ^2.3.2
-  camera_platform_interface: ^2.12.0
+  camera_platform_interface: ^2.15.1
   permission_handler_platform_interface: ^4.4.1
 
 flutter:
   uses-material-design: true
+  generate: true
 
   fonts:
     - family: Poppins
@@ -96,13 +105,13 @@ flutter:
     - assets/demo/images/
 
 # App launcher icon (run: dart run flutter_launcher_icons)
-# iOS: remove_alpha_ios was hiding the image; use icon with solid #141414 background instead
+# iOS icons must have no alpha channel (App Store); it is flattened onto background_color_ios.
 flutter_launcher_icons:
   image_path: assets/brand/logo.png
   android: true
   ios: true
   adaptive_icon_background: "#141414"
-  remove_alpha_ios: false
+  remove_alpha_ios: true
   background_color_ios: "#141414"
   web:
     generate: true
