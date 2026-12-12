@@ -61,6 +61,20 @@ abstract final class DeviceDetector {
         },
       };
 
+  /// Whether VR Cinema can run here: it needs the motion sensors that only
+  /// the iOS and Android apps have access to; the camera is an optional
+  /// passthrough background.
+  static bool get supportsVrCinema =>
+      resolveVrCinemaSupport(isWeb: kIsWeb, platform: defaultTargetPlatform);
+
+  @visibleForTesting
+  static bool resolveVrCinemaSupport({
+    required bool isWeb,
+    required TargetPlatform platform,
+  }) =>
+      !isWeb &&
+      (platform == TargetPlatform.iOS || platform == TargetPlatform.android);
+
   /// Whether the app runs on an Android TV. Never throws: anything but a
   /// clear answer from the platform counts as "not a TV".
   static Future<bool> detectTelevision() async {

@@ -1,0 +1,49 @@
+import '../../domain/models/playback_session.dart';
+import '../../domain/models/server_capabilities.dart';
+import '../../domain/models/watch_providers.dart';
+import '../../domain/repositories/cinema_repository.dart';
+import '../remote/cinema_api_service.dart';
+
+class CinemaRepositoryImpl implements CinemaRepository {
+  CinemaRepositoryImpl(this._api, this._prober);
+
+  final CinemaApiService _api;
+  final ServerProber _prober;
+
+  @override
+  Future<ServerProbeResult> probeServer(
+    Uri baseUrl, {
+    void Function(ServerProbeStep step, bool done)? onStep,
+    ProbeCancellation? cancellation,
+  }) => _prober.probe(baseUrl, onStep: onStep, cancellation: cancellation);
+
+  @override
+  Future<ServerCapabilities> getCapabilities() => _api.getCapabilities();
+
+  @override
+  Future<WatchProviderResult> getWatchProviders(
+    int tmdbId, {
+    String region = 'US',
+  }) => _api.getWatchProviders(tmdbId, region: region);
+
+  @override
+  Future<PlaybackSession> createPlaybackSession({
+    required String sourceId,
+    required PlaybackProfile profile,
+    double? startAt,
+    int? maxBitrate,
+    String? audioTrackId,
+    String? burnInSubtitleId,
+  }) => _api.createPlaybackSession(
+    sourceId: sourceId,
+    profile: profile,
+    startAt: startAt,
+    maxBitrate: maxBitrate,
+    audioTrackId: audioTrackId,
+    burnInSubtitleId: burnInSubtitleId,
+  );
+
+  @override
+  Future<void> deletePlaybackSession(String sessionId) =>
+      _api.deletePlaybackSession(sessionId);
+}

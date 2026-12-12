@@ -1,13 +1,20 @@
 openapi: 3.1.0
 info:
   title: Filmbuster API
-  version: 1.1.0
-  summary: TMDB metadata proxy and playback-source registry for the Filmbuster client (live mode).
+  version: 1.3.0
+  summary: TMDB metadata proxy, playback-source registry, watch providers and media playback API for Filmbuster Cinema mode.
   description: |
-    Contract for the Filmbuster API v1: a TMDB metadata proxy and a playback-source registry.
-    It is the single source of truth: the Filmbuster server and any other server that
-    implements this contract are interchangeable, and the Flutter client consumes it in live
-    mode (`API_BASE_URL` set; an empty value means demo mode, which needs no server).
+    Contract for the Filmbuster API v1: a TMDB metadata proxy, playback-source registry,
+    watch-providers lookup, media playback sessions (Direct Play, Remux, Transcode to HLS)
+    and signed Range streaming.
+
+    **1.3.0** (additive): `GET /api/v1/capabilities`, `GET /api/v1/movies/{tmdbId}/watch-providers`,
+    `POST /api/v1/playback`, `DELETE /api/v1/playback/{sessionId}`,
+    `GET /api/v1/playback/{sessionId}/{asset}`, `GET|HEAD /api/v1/stream/{sourceId}`,
+    optional `MovieSource.delivery` and `MovieSource.subtitles`, HLS `mimeType`, and Cinema problem slugs.
+
+    **1.2.0** (additive): `GET /api/v1/readyz`, schema `Readiness` and the problem slug
+    `not-ready` (503). Nothing in 1.1.0 changed.
 
     **1.1.0** (additive): `GET /api/v1/movies/{tmdbId}/sources`, schemas
     `MovieSourceList`, `MovieSource`, `ContentLicense`, `SourceId`, and the problem slug
@@ -15,8 +22,9 @@ info:
 
     Rules that apply to every operation:
 
-    - **Read-only.** Only `GET` (and CORS preflight `OPTIONS`). Any other method returns
-      `405` problem+json. Unknown paths return `404` problem+json.
+    - **Methods.** Read routes support `GET` (plus `HEAD` on `/stream/{sourceId}`).
+      Playback sessions use `POST`/`DELETE` on their documented paths.
+      Unsupported methods return `405` problem+json. Unknown paths return `404` problem+json.
     - **Casing and nulls.** All fields are camelCase. Every documented field is always present;
       a field without a value is `null`, never omitted. TMDB empty strings
       (for example `release_date: ""`) become `null`.
@@ -40,27 +48,28 @@ info:
 servers:
   - url: http://localhost:8080
     description: Local development (default listen port 8080). TLS terminates at the platform or reverse proxy.
+security: []
 tags:
   - name: health
-    description: Liveness and readiness.
+    description: Liveness, readiness and server capabilities.
   - name: tmdb
     description: TMDB metadata proxied and normalised by the server.
   - name: sources
     description: |
-      Playable, licensed sources for a movie, collected from the server's enabled providers.
-      The client never needs to know where a film comes from.
+      Playable, licensed sources and legal watch-provider links for a movie.
+  - name: playback
+    description: Signed Range streaming and HLS playback sessions.
 paths:
   /api/v1/healthz:
     get:
       tags: [health]
       operationId: getHealth
-      summary: Liveness and readiness probe
+      summary: Liveness probe
       description: |
-        v1 is stateless (no database), so liveness and readiness are the same
-        check: the process serves HTTP. The probe never calls TMDB, so an upstream outage does
-        not restart or de-route healthy instances. Exempt from the per-IP rate limit.
-        During graceful shutdown the listener stops accepting connections, so probes fail at
-        the TCP level rather than with an HTTP status.
+        Answers `200` while the process serves HTTP, including when it is not ready
+        (see `/api/v1/readyz`). The probe never calls TMDB, so an upstream outage does not
+        restart healthy instances. Exempt from the per-IP rate limit. Once graceful shutdown
+        closes the listener, probes fail at the TCP level rather than with an HTTP status.
       parameters:
         - $ref: '#/components/parameters/RequestId'
       responses:
@@ -80,12 +89,64 @@ paths:
                   value:
                     status: healthy
                     service: filmbuster-api
-                    version: 1.1.0
+                    version: 1.3.0
                     timestamp: '2026-11-03T12:00:00Z'
         '405':
           $ref: '#/components/responses/MethodNotAllowed'
         '500':
           $ref: '#/components/responses/InternalError'
+
+  /api/v1/readyz:
+    get:
+      tags: [health]
+      operationId: getReadiness
+      summary: Readiness probe
+      description: |
+        Added in 1.2.0. Answers `200` when the server should receive traffic and `503 not-ready`
+        when it should not: while it drains before a graceful shutdown, or when its
+        configuration lacks what the live routes need (for example, no TMDB credential). The
+        probe never calls TMDB. Exempt from the per-IP rate limit.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The server accepts traffic.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Readiness'
+              examples:
+                ready:
+                  value:
+                    status: ready
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: The server is up but should not receive traffic.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              examples:
+                notReady:
+                  value:
+                    type: urn:filmbuster:problem:not-ready
+                    title: Service Unavailable
+                    status: 503
+                    detail: The service is not ready to serve requests.
+                    requestId: 01JBX7Q4M2W8Z6K3N5P9R1T0VF
 
   /api/v1/tmdb/search:
     get:
@@ -466,6 +527,319 @@ paths:
         '502':
           $ref: '#/components/responses/SourcesUnavailable'
 
+  /api/v1/capabilities:
+    get:
+      tags: [health]
+      operationId: getCapabilities
+      summary: Server features, enabled providers and limits
+      description: |
+        Since 1.3.0. Announces which Cinema features and source providers are enabled on this
+        server. Clients adapt their UI strictly to this response. Exempt from the per-IP rate limit.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Server capabilities.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Capabilities'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/movies/{tmdbId}/watch-providers:
+    get:
+      tags: [sources]
+      operationId: getMovieWatchProviders
+      summary: Legal watch-provider availability for a movie by region
+      description: |
+        Since 1.3.0. Proxies TMDB `GET /movie/{id}/watch/providers` and returns links and provider
+        logos for the requested ISO 3166-1 alpha-2 region (defaults to `US`), plus all regions
+        with data and required JustWatch attribution.
+      parameters:
+        - $ref: '#/components/parameters/TmdbId'
+        - name: region
+          in: query
+          required: false
+          description: ISO 3166-1 alpha-2 region code (for example `US`, `DE`, `RU`). Defaults to `US`.
+          schema:
+            type: string
+            pattern: '^[A-Z]{2}$'
+            default: US
+          example: US
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Watch providers for the movie in the requested region.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-Entity'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WatchProviderResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+        '503':
+          $ref: '#/components/responses/UpstreamBusy'
+        '504':
+          $ref: '#/components/responses/UpstreamTimeout'
+
+  /api/v1/playback:
+    post:
+      tags: [playback]
+      operationId: createPlaybackSession
+      summary: Start a playback session for a source
+      description: |
+        Since 1.3.0. Probes the media if needed, chooses Direct Play, Remux or Transcode for the
+        requested client profile, and returns signed playback URLs (progressive Range and/or HLS),
+        available subtitles and audio tracks.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaybackRequest'
+      responses:
+        '200':
+          description: Playback session created.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaybackSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/SourceNotReady'
+
+  /api/v1/playback/{sessionId}:
+    delete:
+      tags: [playback]
+      operationId: deletePlaybackSession
+      summary: End a playback session and release server resources
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '204':
+          description: Session ended.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/playback/{sessionId}/{asset}:
+    get:
+      tags: [playback]
+      operationId: getPlaybackAsset
+      summary: Fetch an HLS playlist, fMP4 segment or WebVTT subtitle for a session
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - name: asset
+          in: path
+          required: true
+          description: Session asset filename (for example `master.m3u8`, `index.m3u8`, `init.mp4`, `seg_00001.m4s`, `sub_0.vtt`).
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9_.-]{1,128}$'
+        - name: exp
+          in: query
+          required: false
+          description: Signature expiry Unix timestamp (required on `master.m3u8`).
+          schema:
+            type: integer
+            format: int64
+        - name: sig
+          in: query
+          required: true
+          description: HMAC-SHA256 signature authorising the session asset.
+          schema:
+            type: string
+            minLength: 16
+            maxLength: 128
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Playlist, segment or WebVTT subtitle bytes.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/vnd.apple.mpegurl:
+              schema:
+                type: string
+            video/iso.segment:
+              schema:
+                type: string
+                format: binary
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+            text/vtt:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/SourceNotReady'
+
+  /api/v1/stream/{sourceId}:
+    get:
+      tags: [playback]
+      operationId: streamSource
+      summary: Stream a server-hosted source with HTTP Range support
+      description: |
+        Since 1.3.0. Serves bytes for a `stream` source (self-hosted Library media)
+        authorised by a signed, expiring query signature and the private-network
+        allowlist.
+      parameters:
+        - $ref: '#/components/parameters/SourceIdParam'
+        - name: exp
+          in: query
+          required: true
+          description: Signature expiry Unix timestamp.
+          schema:
+            type: integer
+            format: int64
+        - name: sig
+          in: query
+          required: true
+          description: HMAC-SHA256 signature.
+          schema:
+            type: string
+            minLength: 16
+            maxLength: 128
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Full media bytes.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '206':
+          description: Partial media bytes for a Range request.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/SourceNotReady'
+    head:
+      tags: [playback]
+      operationId: headStreamSource
+      summary: Probe headers and content length for a server-hosted source
+      parameters:
+        - $ref: '#/components/parameters/SourceIdParam'
+        - name: exp
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: sig
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 16
+            maxLength: 128
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Media headers.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/SourceNotReady'
+
 components:
   parameters:
     TmdbId:
@@ -512,6 +886,21 @@ components:
       schema:
         type: string
         pattern: '^[A-Za-z0-9._-]{1,64}$'
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      description: Opaque playback session identifier.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{8,64}$'
+    SourceIdParam:
+      name: sourceId
+      in: path
+      required: true
+      description: Public source identifier (`<provider>.<localId>`).
+      schema:
+        $ref: '#/components/schemas/SourceId'
 
   headers:
     X-Request-Id:
@@ -564,6 +953,15 @@ components:
           description: Server time, RFC 3339 UTC.
           type: string
           format: date-time
+
+    Readiness:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: ready
 
     MovieSummary:
       description: |
@@ -890,10 +1288,19 @@ components:
           format: int64
           minimum: 1
         mimeType:
-          description: Container media type, always `video/*`.
+          description: Container or manifest media type (`video/*` or HLS playlist).
           type: string
-          pattern: '^video/[a-z0-9.+-]+$'
-          examples: ['video/mp4', 'video/webm', 'video/x-matroska']
+          pattern: '^(video/[a-z0-9.+-]+|application/vnd\.apple\.mpegurl)$'
+          examples: ['video/mp4', 'video/webm', 'video/x-matroska', 'application/vnd.apple.mpegurl']
+        delivery:
+          description: Optional delivery mode (`progressive` HTTP Range or `hls` playlist). Defaults to `progressive`.
+          type: string
+          enum: [progressive, hls]
+        subtitles:
+          description: Optional external WebVTT subtitle tracks associated with this source.
+          type: array
+          items:
+            $ref: '#/components/schemas/SubtitleTrack'
         codecs:
           description: RFC 6381 codecs, for example `avc1.640028, mp4a.40.2`; `null` when unknown.
           type: [string, 'null']
@@ -926,6 +1333,204 @@ components:
         the same provider, unique within a response, never a path, hash or infohash.
       type: string
       pattern: '^[a-z][a-z0-9]{1,23}\.[A-Za-z0-9_-]{1,64}$'
+
+    Capabilities:
+      description: Since 1.3.0. Server capabilities advertised to Cinema clients.
+      type: object
+      additionalProperties: false
+      required: [version, providers, features]
+      properties:
+        version:
+          type: string
+        providers:
+          type: array
+          items:
+            type: string
+            pattern: '^[a-z][a-z0-9]{1,23}$'
+        features:
+          type: object
+          additionalProperties: false
+          required: [library, transcode, watchProviders]
+          properties:
+            library:
+              type: boolean
+            transcode:
+              type: boolean
+            watchProviders:
+              type: boolean
+
+    SubtitleTrack:
+      type: object
+      additionalProperties: false
+      required: [id, lang, label, format, url]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        lang:
+          type: string
+          minLength: 1
+          maxLength: 16
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+        format:
+          type: string
+          enum: [webvtt, srt, ass, pgs]
+        url:
+          type: [string, 'null']
+          format: uri
+        burnInRequired:
+          type: boolean
+
+    AudioTrack:
+      type: object
+      additionalProperties: false
+      required: [id, lang, label, channels, codec, hlsUrl]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        lang:
+          type: string
+          minLength: 1
+          maxLength: 16
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+        channels:
+          type: integer
+          minimum: 1
+        codec:
+          type: string
+          minLength: 1
+          maxLength: 32
+        hlsUrl:
+          type: [string, 'null']
+          format: uri
+
+    PlaybackRequest:
+      type: object
+      additionalProperties: false
+      required: [sourceId, profile]
+      properties:
+        sourceId:
+          $ref: '#/components/schemas/SourceId'
+        profile:
+          type: string
+          enum: [web-chromium, web-firefox, web-safari, native-mpv]
+        startAt:
+          type: number
+          minimum: 0
+        maxBitrate:
+          type: integer
+          minimum: 250000
+          maximum: 100000000
+        audioTrackId:
+          type: [string, 'null']
+          maxLength: 64
+        burnInSubtitleId:
+          type: [string, 'null']
+          maxLength: 64
+
+    PlaybackSession:
+      type: object
+      additionalProperties: false
+      required: [id, sourceId, mode, delivery, directUrl, hlsUrl, durationSeconds, subtitles, audioTracks, expiresAt]
+      properties:
+        id:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{8,64}$'
+        sourceId:
+          $ref: '#/components/schemas/SourceId'
+        mode:
+          type: string
+          enum: [direct, remux, transcode]
+        delivery:
+          type: string
+          enum: [progressive, hls]
+        directUrl:
+          type: [string, 'null']
+          format: uri
+        hlsUrl:
+          type: [string, 'null']
+          format: uri
+        durationSeconds:
+          type: [number, 'null']
+          minimum: 0
+        subtitles:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubtitleTrack'
+        audioTracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/AudioTrack'
+        expiresAt:
+          type: string
+          format: date-time
+
+    WatchProviderEntry:
+      type: object
+      additionalProperties: false
+      required: [providerId, name, logoPath]
+      properties:
+        providerId:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+        logoPath:
+          $ref: '#/components/schemas/ImagePath'
+
+    WatchProviderResult:
+      type: object
+      additionalProperties: false
+      required: [tmdbId, region, availableRegions, link, attribution, stream, free, ads, rent, buy]
+      properties:
+        tmdbId:
+          type: integer
+          format: int32
+          minimum: 1
+        region:
+          type: string
+          pattern: '^[A-Z]{2}$'
+        availableRegions:
+          type: array
+          items:
+            type: string
+            pattern: '^[A-Z]{2}$'
+        link:
+          type: [string, 'null']
+          format: uri
+        attribution:
+          type: string
+          minLength: 1
+        stream:
+          type: array
+          items:
+            $ref: '#/components/schemas/WatchProviderEntry'
+        free:
+          type: array
+          items:
+            $ref: '#/components/schemas/WatchProviderEntry'
+        ads:
+          type: array
+          items:
+            $ref: '#/components/schemas/WatchProviderEntry'
+        rent:
+          type: array
+          items:
+            $ref: '#/components/schemas/WatchProviderEntry'
+        buy:
+          type: array
+          items:
+            $ref: '#/components/schemas/WatchProviderEntry'
 
     ContentLicense:
       description: |
@@ -972,8 +1577,8 @@ components:
             `urn:filmbuster:problem:<slug>`, or `about:blank` for an unexpected internal error.
             v1 slugs: `invalid-parameter` (400), `not-found` (404), `method-not-allowed` (405),
             `rate-limited` (429), `upstream-error` (502), `upstream-busy` (503),
-            `upstream-timeout` (504); since 1.1.0 `sources-unavailable` (502). New slugs may be
-            added; clients branch on `status`.
+            `upstream-timeout` (504); since 1.1.0 `sources-unavailable` (502); since 1.2.0
+            `not-ready` (503). New slugs may be added; clients branch on `status`.
           type: string
           pattern: '^(urn:filmbuster:problem:[a-z0-9-]+|about:blank)$'
         title:
@@ -1092,7 +1697,7 @@ components:
     TooManyRequests:
       description: >-
         Inbound per-IP rate limit exceeded: one `RATE_LIMIT_PER_MIN` budget shared by every route
-        except `/healthz`, plus `RATE_LIMIT_SEARCH_PER_MIN` for search.
+        except `/healthz` and `/readyz`, plus `RATE_LIMIT_SEARCH_PER_MIN` for search.
       headers:
         X-Request-Id:
           $ref: '#/components/headers/X-Request-Id'
@@ -1214,6 +1819,55 @@ components:
                 status: 502
                 detail: Playback sources are unavailable. Please try again later.
                 requestId: 01JBX7Q4M2W8Z6K3N5P9R1T0VK
+
+    Forbidden:
+      description: Request denied (private network required, expired signed URL, or invalid signature).
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+        Cache-Control:
+          $ref: '#/components/headers/Cache-Control-NoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            linkExpired:
+              value:
+                type: urn:filmbuster:problem:source-link-expired
+                title: Forbidden
+                status: 403
+                detail: The playback link has expired.
+                requestId: 01JBX7Q4M2W8Z6K3N5P9R1T0VL
+            privateNetwork:
+              value:
+                type: urn:filmbuster:problem:private-network-required
+                title: Forbidden
+                status: 403
+                detail: This operation is allowed only from the server's private network.
+                requestId: 01JBX7Q4M2W8Z6K3N5P9R1T0VM
+
+    SourceNotReady:
+      description: Source or media pipeline is still preparing data; retry after the hinted delay.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+        Retry-After:
+          $ref: '#/components/headers/Retry-After'
+        Cache-Control:
+          $ref: '#/components/headers/Cache-Control-NoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            notReady:
+              value:
+                type: urn:filmbuster:problem:source-not-ready
+                title: Service Unavailable
+                status: 503
+                detail: The media source is being prepared. Please retry shortly.
+                requestId: 01JBX7Q4M2W8Z6K3N5P9R1T0VN
 
   examples:
     MoviePageList:

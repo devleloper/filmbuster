@@ -1,15 +1,29 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../data/local/app_preferences_impl.dart';
 import '../../data/local/bundled_catalog.dart';
 import '../../data/local/demo_movie_repository.dart';
 import '../../data/local/demo_person_repository.dart';
+import '../../data/remote/cinema_api_service.dart';
 import '../../data/remote/movie_sources_api_service.dart';
+import '../../data/remote/server_prober.dart';
 import '../../data/remote/tmdb_api_service.dart';
+import '../../data/repositories/cinema_repository_impl.dart';
 import '../../data/repositories/movie_repository_impl.dart';
 import '../../data/repositories/movie_sources_repository_impl.dart';
 import '../../data/repositories/person_repository_impl.dart';
+import '../../domain/models/app_mode.dart';
+import '../../domain/models/movie_source.dart';
+import '../../domain/models/server_capabilities.dart';
+import '../../domain/models/tmdb_movie.dart';
+import '../../domain/models/tmdb_movie_details.dart';
+import '../../domain/models/tmdb_person_details.dart';
+import '../../domain/repositories/app_preferences.dart';
+import '../../domain/repositories/cinema_repository.dart';
 import '../../domain/repositories/movie_repository.dart';
 import '../../domain/repositories/movie_sources_repository.dart';
 import '../../domain/repositories/open_movie_repository.dart';
@@ -18,56 +32,322 @@ import '../../presentation/features/player/services/media_kit_playback_engine.da
 import '../../presentation/features/player/services/playback_engine.dart';
 import '../config/app_config.dart';
 import '../config/data_source_mode.dart';
+import '../error/app_failure.dart';
+import '../mode/active_playback_registry.dart';
+import '../mode/app_mode_controller.dart';
 import '../network/dio_factory.dart';
+
+typedef ModeDioFactory = Dio Function(String baseUrl);
 
 final GetIt getIt = GetIt.instance;
 
-/// The only place that chooses between demo and live data. Demo mode
-/// registers no [Dio], so it cannot send API requests.
+const String _modeScopeName = 'mode';
+
+/// Configures the base DI scope and pushes the initial mode scope.
+///
+/// Demo mode registers no [Dio], so it cannot send API requests.
 void configureDependencies({
   DataSourceMode? mode,
   AssetBundle? bundle,
   String? baseUrl,
+  AppPreferences? preferences,
+  ServerProber? prober,
+  bool? isWeb,
+  CinemaWebMode? cinemaWebMode,
+  Uri? sameOriginUri,
+  ModeDioFactory? dioFactory,
 }) {
   final resolvedMode = mode ?? AppConfig.dataSource;
-  final catalog = BundledCatalog((bundle ?? rootBundle).loadString);
+  final resolvedUrl = baseUrl ?? AppConfig.baseUrl;
+  if (resolvedMode == DataSourceMode.live && resolvedUrl == null) {
+    throw StateError('Live mode needs API_BASE_URL.');
+  }
 
+  final catalog = BundledCatalog((bundle ?? rootBundle).loadString);
+  final resolvedProber = prober ?? DioServerProber();
+  final effectiveIsWeb = isWeb ?? kIsWeb;
+  final effectiveCinemaWebMode = cinemaWebMode ?? AppConfig.cinemaWebMode;
+  final effectiveSameOrigin =
+      sameOriginUri ?? (effectiveIsWeb ? _browserOriginOrNull() : null);
+
+  final initialAppMode = resolvedMode == DataSourceMode.demo
+      ? AppMode.demo
+      : AppMode.cinema;
+  final initialUri = resolvedUrl == null ? null : Uri.tryParse(resolvedUrl);
+
+  final playbackRegistry = ActivePlaybackRegistry();
   getIt
-    ..registerSingleton<DataSourceMode>(resolvedMode)
     ..registerSingleton<OpenMovieRepository>(catalog)
+    ..registerLazySingleton<AppPreferences>(
+      () => preferences ?? AppPreferencesImpl(SharedPreferencesAsync()),
+    )
+    ..registerSingleton<ServerProber>(resolvedProber)
+    ..registerSingleton<ActivePlaybackRegistry>(playbackRegistry)
     ..registerFactory<PlaybackEngine>(MediaKitPlaybackEngine.new);
 
-  switch (resolvedMode) {
-    case DataSourceMode.demo:
-      getIt
-        ..registerLazySingleton<MovieRepository>(
-          () => DemoMovieRepository(catalog),
-        )
-        ..registerLazySingleton<PersonRepository>(
-          () => DemoPersonRepository(catalog),
-        )
-        ..registerSingleton<MovieSourcesRepository>(catalog);
-    case DataSourceMode.live:
-      final url = baseUrl ?? AppConfig.baseUrl;
-      if (url == null) {
-        throw StateError('Live mode needs API_BASE_URL.');
-      }
-      getIt
-        ..registerLazySingleton<Dio>(() => DioFactory.create(baseUrl: url))
-        ..registerLazySingleton<TmdbApiService>(() => TmdbApiService(getIt()))
-        ..registerLazySingleton<MovieSourcesApiService>(
-          () => MovieSourcesApiService(getIt()),
-        )
-        ..registerLazySingleton<MovieRepository>(
-          () => MovieRepositoryImpl(getIt()),
-        )
-        ..registerLazySingleton<PersonRepository>(
-          () => PersonRepositoryImpl(getIt()),
-        )
-        ..registerLazySingleton<MovieSourcesRepository>(
-          () => MovieSourcesRepositoryImpl(getIt()),
-        );
+  final modeController = AppModeController(
+    preferences: preferences ?? _LazyAppPreferences(getIt.call),
+    prober: resolvedProber,
+    applyScope: (targetMode, serverUrl) => _replaceModeScope(
+      targetMode,
+      serverUrl: serverUrl,
+      catalog: catalog,
+      playbackRegistry: playbackRegistry,
+      dioFactory: dioFactory,
+    ),
+    initialMode: initialAppMode,
+    initialServerAddress: initialUri,
+    initialServerConnected:
+        initialAppMode == AppMode.cinema && initialUri != null,
+    isCinemaBlockedOnWeb: AppConfig.resolveCinemaBlockedOnWeb(
+      isWeb: effectiveIsWeb,
+      cinemaWebMode: effectiveCinemaWebMode,
+    ),
+    isSameOriginWeb: AppConfig.resolveSameOriginWeb(
+      isWeb: effectiveIsWeb,
+      cinemaWebMode: effectiveCinemaWebMode,
+    ),
+    sameOriginUri: effectiveSameOrigin,
+  );
+
+  getIt.registerSingleton<AppModeController>(modeController);
+
+  _pushModeScope(
+    initialAppMode,
+    serverUrl: initialUri,
+    catalog: catalog,
+    dioFactory: dioFactory,
+  );
+}
+
+/// Initializes the base DI scope and restores the persisted mode, consent
+/// version, and server address for app startup.
+Future<AppModeController> bootstrapDependencies({
+  AssetBundle? bundle,
+  AppPreferences? preferences,
+  ServerProber? prober,
+  String? fallbackBaseUrl,
+  bool? isWeb,
+  CinemaWebMode? cinemaWebMode,
+  Uri? sameOriginUri,
+}) async {
+  configureDependencies(
+    mode: DataSourceMode.demo,
+    bundle: bundle,
+    preferences: preferences,
+    prober: prober,
+    isWeb: isWeb,
+    cinemaWebMode: cinemaWebMode,
+    sameOriginUri: sameOriginUri,
+  );
+  final controller = getIt<AppModeController>();
+  final fallback = fallbackBaseUrl ?? AppConfig.baseUrl;
+  await controller.initialize(
+    fallbackServerUrl: fallback == null ? null : Uri.tryParse(fallback),
+  );
+  return controller;
+}
+
+/// Switches the active runtime mode and DI scope through [AppModeController].
+Future<void> switchMode(
+  AppMode target, {
+  Uri? serverUrl,
+  ServerCapabilities? capabilities,
+}) => getIt<AppModeController>().switchMode(
+  target,
+  serverUrl: serverUrl,
+  capabilities: capabilities,
+);
+
+Future<void> _replaceModeScope(
+  AppMode targetMode, {
+  required Uri? serverUrl,
+  required BundledCatalog catalog,
+  required ActivePlaybackRegistry playbackRegistry,
+  ModeDioFactory? dioFactory,
+}) async {
+  // Release any active server playback session while the current mode scope's
+  // Dio client is still alive, before popScope() force-closes it.
+  await playbackRegistry.releaseAll();
+  if (getIt.currentScopeName == _modeScopeName) {
+    await getIt.popScope();
   }
+  _pushModeScope(
+    targetMode,
+    serverUrl: serverUrl,
+    catalog: catalog,
+    dioFactory: dioFactory,
+  );
+}
+
+void _pushModeScope(
+  AppMode mode, {
+  required Uri? serverUrl,
+  required BundledCatalog catalog,
+  ModeDioFactory? dioFactory,
+}) {
+  getIt.pushNewScope(
+    scopeName: _modeScopeName,
+    init: (scope) {
+      switch (mode) {
+        case AppMode.demo:
+          scope
+            ..registerSingleton<DataSourceMode>(DataSourceMode.demo)
+            ..registerLazySingleton<MovieRepository>(
+              () => DemoMovieRepository(catalog),
+            )
+            ..registerLazySingleton<PersonRepository>(
+              () => DemoPersonRepository(catalog),
+            )
+            ..registerSingleton<MovieSourcesRepository>(catalog);
+        case AppMode.cinema when serverUrl != null:
+          final createDio =
+              dioFactory ?? (url) => DioFactory.create(baseUrl: url);
+          scope
+            ..registerSingleton<DataSourceMode>(DataSourceMode.live)
+            ..registerLazySingleton<Dio>(
+              () => createDio(serverUrl.toString()),
+              dispose: (dio) => dio.close(force: true),
+            )
+            ..registerLazySingleton<TmdbApiService>(
+              () => TmdbApiService(scope()),
+            )
+            ..registerLazySingleton<MovieSourcesApiService>(
+              () => MovieSourcesApiService(scope()),
+            )
+            ..registerLazySingleton<CinemaApiService>(
+              () => CinemaApiService(scope()),
+            )
+            ..registerLazySingleton<MovieRepository>(
+              () => MovieRepositoryImpl(scope()),
+            )
+            ..registerLazySingleton<PersonRepository>(
+              () => PersonRepositoryImpl(scope()),
+            )
+            ..registerLazySingleton<MovieSourcesRepository>(
+              () => MovieSourcesRepositoryImpl(scope()),
+            )
+            ..registerLazySingleton<CinemaRepository>(
+              () => CinemaRepositoryImpl(scope(), scope()),
+            );
+        case AppMode.cinema:
+          scope
+            ..registerSingleton<DataSourceMode>(DataSourceMode.live)
+            ..registerSingleton<MovieRepository>(
+              const _UnconnectedMovieRepository(),
+            )
+            ..registerSingleton<PersonRepository>(
+              const _UnconnectedPersonRepository(),
+            )
+            ..registerSingleton<MovieSourcesRepository>(
+              const _UnconnectedMovieSourcesRepository(),
+            );
+      }
+    },
+  );
+}
+
+Uri? _browserOriginOrNull() {
+  final base = Uri.base;
+  if (!base.hasScheme || (!base.isScheme('http') && !base.isScheme('https'))) {
+    return null;
+  }
+  if (base.host.isEmpty) return null;
+  return Uri(
+    scheme: base.scheme,
+    host: base.host,
+    port: base.hasPort ? base.port : null,
+  );
 }
 
 Future<void> resetDependencies() => getIt.reset();
+
+class _UnconnectedMovieRepository implements MovieRepository {
+  const _UnconnectedMovieRepository();
+
+  static const _failure = NetworkFailure(
+    message: 'Connect your server to browse Cinema.',
+  );
+
+  @override
+  Future<List<TmdbMovie>> search(String query) => Future.error(_failure);
+
+  @override
+  Future<TmdbMovieDetails> getDetails(int tmdbId) => Future.error(_failure);
+
+  @override
+  Future<List<TmdbMovie>> getPopular() => Future.error(_failure);
+
+  @override
+  Future<List<TmdbMovie>> getTopRated() => Future.error(_failure);
+
+  @override
+  Future<List<TmdbMovie>> getTrending() => Future.error(_failure);
+}
+
+class _UnconnectedPersonRepository implements PersonRepository {
+  const _UnconnectedPersonRepository();
+
+  static const _failure = NetworkFailure(
+    message: 'Connect your server to browse Cinema.',
+  );
+
+  @override
+  Future<TmdbPersonDetails> getDetails(int personId) => Future.error(_failure);
+
+  @override
+  Future<List<TmdbMovie>> getMovies(int personId) => Future.error(_failure);
+}
+
+class _UnconnectedMovieSourcesRepository implements MovieSourcesRepository {
+  const _UnconnectedMovieSourcesRepository();
+
+  @override
+  Future<MovieSourceList> getSources(int tmdbId) =>
+      Future.value(const MovieSourceList());
+}
+
+/// Defers platform [SharedPreferencesAsync] construction until a preference is
+/// actually read or written, so unit and demo widget tests that never touch
+/// persistence need not install a platform fake.
+class _LazyAppPreferences implements AppPreferences {
+  _LazyAppPreferences(this._resolve);
+
+  final AppPreferences Function() _resolve;
+
+  @override
+  Future<AppMode> mode() => _resolve().mode();
+
+  @override
+  Future<void> setMode(AppMode mode) => _resolve().setMode(mode);
+
+  @override
+  Future<String?> acceptedConsentVersion() =>
+      _resolve().acceptedConsentVersion();
+
+  @override
+  Future<void> setAcceptedConsentVersion(String version) =>
+      _resolve().setAcceptedConsentVersion(version);
+
+  @override
+  Future<Uri?> serverAddress() => _resolve().serverAddress();
+
+  @override
+  Future<void> setServerAddress(Uri address) =>
+      _resolve().setServerAddress(address);
+
+  @override
+  Future<Duration?> playbackPosition(AppMode mode, int movieId) =>
+      _resolve().playbackPosition(mode, movieId);
+
+  @override
+  Future<void> setPlaybackPosition(
+    AppMode mode,
+    int movieId,
+    Duration position,
+  ) => _resolve().setPlaybackPosition(mode, movieId, position);
+
+  @override
+  Future<void> clearPlaybackPosition(AppMode mode, int movieId) =>
+      _resolve().clearPlaybackPosition(mode, movieId);
+}
