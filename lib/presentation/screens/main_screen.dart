@@ -40,14 +40,16 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final activeTab = _currentTab;
     return ShellFocusScope(
-      currentTab: _currentTab,
+      currentTab: activeTab,
       // Home has no control to take focus first, so its rail item keeps it.
       entries: {AppTab.home: _railFocusNodes[AppTab.home]!},
       child: AdaptiveScaffold(
         leanback: DeviceDetector.isLeanback(context),
         body: widget.navigationShell,
-        currentTab: _currentTab,
+        currentTab: activeTab,
+        tabs: AppTab.values,
         onTap: _goToTab,
         railFocusNodes: _railFocusNodes,
       ),

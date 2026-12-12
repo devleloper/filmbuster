@@ -12,13 +12,19 @@ abstract final class AppGradients {
   static const LinearGradient topScrim = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [AppColors.scrimMedium, AppColors.transparent],
+    stops: [0.0, 0.65, 1.0],
+    colors: [
+      AppColors.scrimMedium,
+      AppColors.scrimFaint,
+      AppColors.transparent,
+    ],
   );
 
   static const LinearGradient bottomScrim = LinearGradient(
     begin: Alignment.bottomCenter,
     end: Alignment.topCenter,
-    colors: [AppColors.scrimStrong, AppColors.transparent],
+    stops: [0.0, 0.65, 1.0],
+    colors: [AppColors.scrimStrong, AppColors.scrimSoft, AppColors.transparent],
   );
 
   static const BoxDecoration screenBackgroundDecoration = BoxDecoration(

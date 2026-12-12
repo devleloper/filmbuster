@@ -11,6 +11,8 @@ class PrimaryButton extends _AppButton {
     required super.child,
     super.onPressed,
     super.semanticLabel,
+    super.focusNode,
+    super.autofocus,
     super.borderRadius,
     super.padding = const EdgeInsets.symmetric(
       horizontal: AppSpacing.xxl,
@@ -34,6 +36,8 @@ class SecondaryButton extends _AppButton {
     required super.child,
     super.onPressed,
     super.semanticLabel,
+    super.focusNode,
+    super.autofocus,
   }) : super(
          padding: const EdgeInsets.symmetric(
            horizontal: AppSpacing.xl,
@@ -59,6 +63,8 @@ abstract class _AppButton extends StatelessWidget {
     required this.padding,
     this.onPressed,
     this.semanticLabel,
+    this.focusNode,
+    this.autofocus = false,
     this.borderRadius = AppRadius.lgAll,
   });
 
@@ -67,6 +73,8 @@ abstract class _AppButton extends StatelessWidget {
 
   /// Replaces the text of [child] for screen readers when it needs context.
   final String? semanticLabel;
+  final FocusNode? focusNode;
+  final bool autofocus;
   final BorderRadius borderRadius;
   final EdgeInsetsGeometry padding;
 
@@ -79,6 +87,8 @@ abstract class _AppButton extends StatelessWidget {
     return AppFocusable(
       onPressed: onPressed,
       semanticLabel: semanticLabel,
+      focusNode: focusNode,
+      autofocus: autofocus,
       borderRadius: borderRadius,
       child: Opacity(
         opacity: onPressed == null ? 0.5 : 1,

@@ -15,6 +15,8 @@ class MoviePosterReel extends StatefulWidget {
     required this.onMovieTap,
     this.title,
     this.staggered = false,
+    this.progressOf,
+    this.progressLabelOf,
   });
 
   final List<TmdbMovie> movies;
@@ -23,6 +25,12 @@ class MoviePosterReel extends StatefulWidget {
 
   /// Lets the cards enter one after another on first build.
   final bool staggered;
+
+  /// Optional per-movie watch progress (`0.0..1.0`) shown as an inset bar.
+  final double? Function(TmdbMovie movie)? progressOf;
+
+  /// Optional per-movie screen-reader label for watch progress.
+  final String? Function(TmdbMovie movie)? progressLabelOf;
 
   @override
   State<MoviePosterReel> createState() => _MoviePosterReelState();
@@ -63,6 +71,8 @@ class _MoviePosterReelState extends State<MoviePosterReel> {
           final card = MoviePosterCard(
             movie: movie,
             onTap: () => widget.onMovieTap(movie),
+            progress: widget.progressOf?.call(movie),
+            progressSemanticLabel: widget.progressLabelOf?.call(movie),
           );
           if (!widget.staggered) return card;
           return StaggeredEntrance(

@@ -17,6 +17,7 @@ class AppFocusable extends StatefulWidget {
     this.semanticLabel,
     this.semanticHint,
     this.checked,
+    this.inMutuallyExclusiveGroup,
     this.selected,
     this.link = false,
     this.focusNode,
@@ -24,6 +25,8 @@ class AppFocusable extends StatefulWidget {
     this.borderRadius = AppRadius.mdAll,
     this.pressedScale = AppFocus.pressScale,
     this.focusedScale = 1,
+    this.mouseCursor,
+    this.onShowHoverHighlight,
   });
 
   final VoidCallback? onPressed;
@@ -33,8 +36,12 @@ class AppFocusable extends StatefulWidget {
   final String? semanticLabel;
   final String? semanticHint;
 
-  /// Makes the control an option of a single-choice group when non-null.
+  /// Makes the control a checkable option when non-null.
   final bool? checked;
+
+  /// Overrides whether [checked] belongs to a mutually exclusive group;
+  /// defaults to `true` when [checked] is non-null.
+  final bool? inMutuallyExclusiveGroup;
 
   /// Marks the control as one of a set of tabs when non-null.
   final bool? selected;
@@ -53,6 +60,12 @@ class AppFocusable extends StatefulWidget {
 
   /// Scale while the focus ring is shown.
   final double focusedScale;
+
+  /// Overrides the hover cursor when enabled.
+  final MouseCursor? mouseCursor;
+
+  /// Notifies when pointer hover enters or leaves this control.
+  final ValueChanged<bool>? onShowHoverHighlight;
 
   @override
   State<AppFocusable> createState() => _AppFocusableState();
@@ -109,7 +122,9 @@ class _AppFocusableState extends State<AppFocusable> {
       button: checked == null && !widget.link,
       link: widget.link,
       checked: checked,
-      inMutuallyExclusiveGroup: checked != null ? true : null,
+      inMutuallyExclusiveGroup: checked != null
+          ? (widget.inMutuallyExclusiveGroup ?? true)
+          : null,
       selected: widget.selected,
       enabled: enabled,
       label: widget.semanticLabel,
@@ -121,8 +136,11 @@ class _AppFocusableState extends State<AppFocusable> {
         autofocus: widget.autofocus,
         shortcuts: _activationShortcuts,
         actions: _actions,
-        mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+        mouseCursor: enabled
+            ? (widget.mouseCursor ?? SystemMouseCursors.click)
+            : MouseCursor.defer,
         onShowFocusHighlight: (show) => setState(() => _showFocusRing = show),
+        onShowHoverHighlight: widget.onShowHoverHighlight,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
@@ -136,7 +154,7 @@ class _AppFocusableState extends State<AppFocusable> {
               context,
               _pressed ? AppDurations.instant : AppDurations.fast,
             ),
-            curve: Curves.easeInOut,
+            curve: AppCurves.emphasized,
             child: CustomPaint(
               foregroundPainter: _showFocusRing
                   ? _FocusRingPainter(widget.borderRadius)
