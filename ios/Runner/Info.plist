@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>filmbuster</string>
+	<string>Filmbuster</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -24,14 +24,23 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>https</string>
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Camera is used for Spatial Scene mode in VR Cinema to show your surroundings behind the video.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Filmbuster connects to your self-hosted Cinema server on your local network.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Filmbuster uses motion sensors for head tracking in VR Cinema mode.</string>
 	<key>UIApplicationSceneManifest</key>

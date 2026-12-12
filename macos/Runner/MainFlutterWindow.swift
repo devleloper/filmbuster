@@ -9,8 +9,15 @@ class MainFlutterWindow: NSWindow {
   /// that adaptation helps.
   private static let minimumContentSize = NSSize(width: 640, height: 560)
 
+  /// The app's background colour, so the window shows no white frame before
+  /// Flutter renders its first one.
+  private static let launchBackground = NSColor(
+    srgbRed: 0x0D / 255.0, green: 0x0D / 255.0, blue: 0x0D / 255.0, alpha: 1)
+
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
+    flutterViewController.backgroundColor = MainFlutterWindow.launchBackground
+    self.backgroundColor = MainFlutterWindow.launchBackground
     let windowFrame = self.frame
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)
