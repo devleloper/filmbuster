@@ -20,6 +20,8 @@ void main() {
       ('video/x-matroska', null, false),
       ('video/quicktime', 'avc1.640028, mp4a.40.2', false),
       ('audio/mp4', null, false),
+      ('application/vnd.apple.mpegurl', null, true),
+      ('application/x-mpegurl', null, true),
     ];
 
     for (final (mime, codecs, expected) in cases) {
@@ -27,5 +29,23 @@ void main() {
         expect(isBrowserPlayable(mime, codecs), expected);
       });
     }
+
+    test(
+      'server streams are playable on web regardless of source container',
+      () {
+        expect(
+          isBrowserPlayable('video/x-matroska', null, isServerStream: true),
+          isTrue,
+        );
+        expect(
+          isBrowserPlayable(
+            'video/mp4',
+            'hvc1.1.6.L93.B0, ec-3',
+            isServerStream: true,
+          ),
+          isTrue,
+        );
+      },
+    );
   });
 }

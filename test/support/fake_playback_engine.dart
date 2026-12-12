@@ -42,6 +42,7 @@ class _NoEvents extends Fake implements mk.PlayerStream {
 class FakePlaybackEngine implements PlaybackEngine {
   final _statusController = StreamController<PlaybackStatus>.broadcast();
   final _tracksController = StreamController<PlayerTracks>.broadcast();
+  final _errorController = StreamController<String>.broadcast();
   final Map<String, int> _hangs = {};
   final Set<String> _failures = {};
 
@@ -58,6 +59,9 @@ class FakePlaybackEngine implements PlaybackEngine {
   PlaybackStatus status = PlaybackStatus.empty;
 
   @override
+  double volume = 100;
+
+  @override
   VideoController get controller =>
       throw UnimplementedError('FakePlaybackEngine renders nothing');
 
@@ -66,6 +70,9 @@ class FakePlaybackEngine implements PlaybackEngine {
 
   @override
   Stream<PlayerTracks> get trackChanges => _tracksController.stream;
+
+  @override
+  Stream<String> get errorMessages => _errorController.stream;
 
   /// Makes the next [times] calls of [command] never complete.
   void hangNext(String command, {int times = 1}) => _hangs[command] = times;
@@ -79,6 +86,8 @@ class FakePlaybackEngine implements PlaybackEngine {
   }
 
   void reportTracks(PlayerTracks tracks) => _tracksController.add(tracks);
+
+  void reportError(String message) => _errorController.add(message);
 
   List<String> callsOf(String command) => [
     for (final call in calls)
@@ -102,11 +111,24 @@ class FakePlaybackEngine implements PlaybackEngine {
   Future<void> pause() => _call('pause');
 
   @override
+  Future<void> setVolume(double nextVolume) {
+    volume = nextVolume.clamp(0.0, 100.0);
+    return _call('setVolume', '${volume.round()}');
+  }
+
+  @override
   Future<void> selectAudioTrack(String id) => _call('selectAudioTrack', id);
 
   @override
   Future<void> selectSubtitleTrack(String? id) =>
       _call('selectSubtitleTrack', '$id');
+
+  @override
+  Future<void> selectExternalSubtitleTrack(
+    String uri, {
+    String? title,
+    String? language,
+  }) => _call('selectExternalSubtitleTrack', uri);
 
   @override
   Future<void> hardenForStreaming() async {}
@@ -123,6 +145,7 @@ class FakePlaybackEngine implements PlaybackEngine {
     calls.add('dispose');
     await _statusController.close();
     await _tracksController.close();
+    await _errorController.close();
   }
 
   Future<void> _call(String command, [String? argument]) {

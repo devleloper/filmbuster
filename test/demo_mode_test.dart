@@ -5,6 +5,7 @@ import 'package:filmbuster/core/utils/tmdb_image_url.dart';
 import 'package:filmbuster/presentation/features/about/view/about_screen.dart';
 import 'package:filmbuster/presentation/features/detail/view/detail_screen.dart';
 import 'package:filmbuster/presentation/features/search/widgets/search_result_card.dart';
+import 'package:filmbuster/presentation/widgets/app_mode_switch.dart';
 import 'package:filmbuster/presentation/widgets/attribution/tmdb_attribution.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,10 +30,10 @@ void main() {
     return router;
   }
 
-  testWidgets('Home shows the demo badge and catalogue rails', (tester) async {
+  testWidgets('Home shows the mode switch and catalogue rails', (tester) async {
     await pumpApp(tester);
 
-    expect(find.text('Demo catalog'), findsOneWidget);
+    expect(find.byType(AppModeSwitch), findsOneWidget);
     expect(find.text('Open movies'), findsOneWidget);
     expect(find.text('Sintel'), findsWidgets);
 
@@ -75,6 +76,10 @@ void main() {
 
     await tester.ensureVisible(play);
     await tester.tap(play);
+    await pumpASecond(tester);
+
+    expect(find.text('Choose a source'), findsOneWidget);
+    await tester.tap(find.text('Play').last);
     await pumpASecond(tester);
 
     final sources = bundledCatalogContents().sources[45745]!;

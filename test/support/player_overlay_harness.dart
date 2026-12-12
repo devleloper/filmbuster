@@ -26,6 +26,10 @@ class CallbackPlayerCommands implements PlayerCommands {
     this.onAudioTrack,
     this.onSubtitleTrack,
     this.onFillsScreen,
+    this.onMaxBitrate,
+    this.onAdjustVolume,
+    this.onToggleMute,
+    this.onEnterPip,
   });
 
   final VoidCallback? onPlayPause;
@@ -34,6 +38,10 @@ class CallbackPlayerCommands implements PlayerCommands {
   final ValueChanged<String>? onAudioTrack;
   final ValueChanged<String?>? onSubtitleTrack;
   final ValueChanged<bool>? onFillsScreen;
+  final ValueChanged<int?>? onMaxBitrate;
+  final ValueChanged<double>? onAdjustVolume;
+  final VoidCallback? onToggleMute;
+  final VoidCallback? onEnterPip;
 
   @override
   void back() {}
@@ -54,6 +62,9 @@ class CallbackPlayerCommands implements PlayerCommands {
   void selectQuality(PlayerSource source) {}
 
   @override
+  void selectMaxBitrate(int? maxBitrate) => onMaxBitrate?.call(maxBitrate);
+
+  @override
   void selectAudioTrack(String id) => onAudioTrack?.call(id);
 
   @override
@@ -63,7 +74,16 @@ class CallbackPlayerCommands implements PlayerCommands {
   void setFillsScreen(bool fillsScreen) => onFillsScreen?.call(fillsScreen);
 
   @override
+  void adjustVolume(double delta) => onAdjustVolume?.call(delta);
+
+  @override
+  void toggleMute() => onToggleMute?.call();
+
+  @override
   void enterVr() {}
+
+  @override
+  void enterPip() => onEnterPip?.call();
 }
 
 /// A [PlayerOverlay] for Big Buck Bunny whose commands do nothing unless

@@ -1,5 +1,6 @@
 import 'package:filmbuster/presentation/theme/app_theme.dart';
 import 'package:filmbuster/presentation/widgets/adaptive/adaptive_scaffold.dart';
+import 'package:filmbuster/presentation/widgets/app_focusable.dart';
 import 'package:filmbuster/presentation/widgets/navigation/app_tab.dart';
 import 'package:filmbuster/presentation/widgets/navigation/glass_nav_bar.dart';
 import 'package:filmbuster/presentation/widgets/navigation/gradient_bottom_fade.dart';
@@ -39,6 +40,7 @@ Future<void> _pump(
   required bool leanback,
   Widget? body,
   AppTab currentTab = AppTab.home,
+  List<AppTab> tabs = AppTab.defaultTabs,
   Map<AppTab, FocusNode> railFocusNodes = const {},
 }) {
   useViewSize(tester, size);
@@ -49,6 +51,7 @@ Future<void> _pump(
         leanback: leanback,
         body: body ?? _homeLikeBody(),
         currentTab: currentTab,
+        tabs: tabs,
         onTap: (_) {},
         railFocusNodes: railFocusNodes,
       ),
@@ -83,6 +86,86 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('leanback layout at 1440 x 900', () {
+    const desktop = Size(1440, 900);
+
+    testWidgets('a full-bleed row clipped at the content edge keeps a gap '
+        'after the rail', (tester) async {
+      const row = Key('full-bleed-row');
+      await _pump(
+        tester,
+        desktop,
+        leanback: true,
+        body: const SafeArea(
+          child: ClipRect(
+            child: SizedBox(key: row, height: 400, width: double.infinity),
+          ),
+        ),
+      );
+
+      final rail = tester.getRect(find.byType(GlassNavBar));
+      final content = tester.getRect(find.byKey(row));
+      expect(
+        content.left - rail.right,
+        greaterThanOrEqualTo(AppSpacing.lg),
+        reason: 'content $content is flush with the rail $rail',
+      );
+    });
+
+    testWidgets('the expanded rail keeps every item at full size', (
+      tester,
+    ) async {
+      final home = FocusNode();
+      addTearDown(home.dispose);
+      await _pump(
+        tester,
+        desktop,
+        leanback: true,
+        railFocusNodes: {AppTab.home: home},
+        body: const SizedBox.expand(),
+      );
+
+      home.requestFocus();
+      await tester.pumpAndSettle();
+
+      final items = find.descendant(
+        of: find.byType(GlassNavBar),
+        matching: find.byType(AppFocusable),
+      );
+      expect(items, findsNWidgets(AppTab.defaultTabs.length));
+      for (final item in items.evaluate()) {
+        expect(
+          tester.getSize(find.byWidget(item.widget)),
+          const Size.square(kMinInteractiveDimension),
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('passes custom tabs through to the rail with full-size items', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        desktop,
+        leanback: true,
+        tabs: AppTab.values,
+        body: const SizedBox.expand(),
+      );
+
+      final items = find.descendant(
+        of: find.byType(GlassNavBar),
+        matching: find.byType(AppFocusable),
+      );
+      expect(items, findsNWidgets(AppTab.values.length));
+      for (final item in items.evaluate()) {
+        final size = tester.getSize(find.byWidget(item.widget));
+        expect(size.width, greaterThanOrEqualTo(kMinInteractiveDimension));
+        expect(size.height, greaterThanOrEqualTo(kMinInteractiveDimension));
+      }
+    });
+  });
 
   testWidgets('touch layout keeps the body edge to edge', (tester) async {
     await _pump(tester, const Size(390, 844), leanback: false);
@@ -238,7 +321,7 @@ void main() {
       expect(nodes[3].hasPrimaryFocus, isTrue);
     });
 
-    for (final tab in AppTab.values) {
+    for (final tab in AppTab.defaultTabs) {
       testWidgets(
         'Left from the first item focuses ${tab.label}, the current tab',
         (tester) async {

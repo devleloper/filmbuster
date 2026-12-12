@@ -174,7 +174,7 @@ void main() {
     testWidgets('the subtitles sheet can turn subtitles off', (tester) async {
       final picked = await openSubtitles(tester);
 
-      await tester.tap(find.text('None (Off)'));
+      await tester.tap(find.text('Off'));
       await tester.pumpAndSettle();
 
       expect(picked, [null]);

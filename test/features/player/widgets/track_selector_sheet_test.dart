@@ -82,7 +82,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('None (Off)'));
+    await tester.tap(find.text('Off'));
     await tester.pumpAndSettle();
 
     expect(turnedOff, isTrue);

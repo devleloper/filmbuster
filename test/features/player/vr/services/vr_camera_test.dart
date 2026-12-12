@@ -81,7 +81,7 @@ void main() {
     PermissionHandlerPlatform.instance = _CameraAllowed();
   });
 
-  test('a camera closed while it opens is not handed to the opener', () async {
+  test('a camera closed while it opens is never published', () async {
     final camera = VrCamera();
     final opened = camera.open();
     // Permission granted, the camera is starting.
@@ -90,7 +90,8 @@ void main() {
     final closed = camera.close();
     device.finishStarting();
 
-    expect(await opened, isNull);
+    await opened;
+    expect(camera.controller.value, isNull);
     await closed;
     expect(device.released, [1]);
   });
@@ -99,10 +100,12 @@ void main() {
     final camera = VrCamera();
     final opened = camera.open();
     device.finishStarting();
-    expect((await opened)?.value.isInitialized, isTrue);
+    await opened;
+    expect(camera.controller.value?.value.isInitialized, isTrue);
 
     await camera.close();
 
+    expect(camera.controller.value, isNull);
     expect(device.released, [1]);
   });
 }

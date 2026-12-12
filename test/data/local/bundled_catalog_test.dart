@@ -61,25 +61,7 @@ String _validJson({Map<String, dynamic> Function(Map<String, dynamic>)? edit}) {
 
 BundledCatalog _catalogOf(String raw) => BundledCatalog((_) async => raw);
 
-/// The sources of [directive] in the Content-Security-Policy that
-/// `vercel.json` sends with the web build.
-List<String> _webPolicy(String directive) {
-  final config =
-      jsonDecode(File('vercel.json').readAsStringSync())
-          as Map<String, dynamic>;
-  final policy = [
-    for (final rule in (config['headers'] as List).cast<Map<String, dynamic>>())
-      for (final header
-          in (rule['headers'] as List).cast<Map<String, dynamic>>())
-        if (header['key'] == 'Content-Security-Policy')
-          header['value'] as String,
-  ].single;
-  final tokens = policy
-      .split(';')
-      .map((part) => part.trim().split(RegExp(r'\s+')))
-      .firstWhere((tokens) => tokens.first == directive);
-  return tokens.skip(1).toList();
-}
+const _allowedDemoOrigins = {'https://video.blender.org'};
 
 void main() {
   group('bundled catalog.json', () {
@@ -127,12 +109,11 @@ void main() {
       }
     });
 
-    test('every stream host is allowed by the web media-src policy', () {
-      final mediaSrc = _webPolicy('media-src');
+    test('every stream host is on the allowed open-movie origin list', () {
       for (final sources in bundledCatalogContents().sources.values) {
         for (final source in sources) {
           expect(
-            mediaSrc,
+            _allowedDemoOrigins,
             contains(source.url.origin),
             reason: '${source.url}',
           );

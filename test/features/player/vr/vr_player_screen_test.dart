@@ -9,6 +9,7 @@ import 'package:filmbuster/presentation/features/player/vr/services/head_tracker
 import 'package:filmbuster/presentation/features/player/vr/services/vr_camera.dart';
 import 'package:filmbuster/presentation/features/player/vr/vr_mode_selection.dart';
 import 'package:filmbuster/presentation/features/player/vr/vr_player_screen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -33,7 +34,10 @@ class _MockPlayerBloc extends MockBloc<PlayerEvent, PlayerState>
 
 class _NoCamera implements VrCamera {
   @override
-  Future<CameraController?> open() async => null;
+  ValueListenable<CameraController?> get controller => ValueNotifier(null);
+
+  @override
+  Future<void> open() async {}
 
   @override
   Future<void> close() async {}

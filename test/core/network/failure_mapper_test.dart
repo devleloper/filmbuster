@@ -23,6 +23,12 @@ void main() {
         isA<TimeoutFailure>(),
       );
       expect(
+        FailureMapper.fromDio(
+          dioError(type: DioExceptionType.transformTimeout),
+        ),
+        isA<TimeoutFailure>(),
+      );
+      expect(
         FailureMapper.fromDio(dioError(type: DioExceptionType.connectionError)),
         isA<NetworkFailure>(),
       );
@@ -150,6 +156,68 @@ void main() {
     test('never leaks a stringified DioException into the message', () {
       final failure = FailureMapper.fromDio(dioError(statusCode: 500));
       expect(failure.message.toLowerCase(), isNot(contains('dioexception')));
+    });
+
+    test('parses RFC 9457 Problem.type slugs and maps Cinema statuses', () {
+      final cases = <(int, String, Matcher)>[
+        (403, ProblemTypes.sourceLinkExpired, isA<ForbiddenFailure>()),
+        (403, ProblemTypes.privateNetworkRequired, isA<ForbiddenFailure>()),
+        (503, ProblemTypes.sourceNotReady, isA<ServerFailure>()),
+        (502, ProblemTypes.sourcesUnavailable, isA<ServerFailure>()),
+        (503, ProblemTypes.notReady, isA<ServerFailure>()),
+      ];
+
+      for (final (status, slug, matcher) in cases) {
+        final failure = FailureMapper.fromDio(
+          dioError(
+            statusCode: status,
+            data: {
+              'type': '${ProblemTypes.prefix}$slug',
+              'title': 'Error',
+              'status': status,
+              'detail': 'Detail for $slug',
+              'requestId': 'req-1',
+            },
+          ),
+        );
+        expect(failure, matcher, reason: slug);
+        expect(failure.problemType, slug);
+        expect(failure.statusCode, status);
+        expect(failure.message, 'Detail for $slug');
+      }
+    });
+
+    test('returns null problemType for about:blank or malformed types', () {
+      for (final raw in [
+        'about:blank',
+        'https://example.com/problem',
+        'urn:filmbuster:problem:',
+        'urn:filmbuster:problem:UPPER_CASE',
+        123,
+      ]) {
+        expect(FailureMapper.parseProblemType({'type': raw}), isNull);
+      }
+    });
+
+    test('parses integer Retry-After response header', () {
+      final error = DioException(
+        requestOptions: RequestOptions(),
+        type: DioExceptionType.badResponse,
+        response: Response(
+          requestOptions: RequestOptions(),
+          statusCode: 503,
+          headers: Headers.fromMap({
+            'retry-after': ['5'],
+          }),
+          data: {
+            'type': '${ProblemTypes.prefix}${ProblemTypes.sourceNotReady}',
+            'detail': 'Preparing media.',
+          },
+        ),
+      );
+      final failure = FailureMapper.fromDio(error);
+      expect(failure.problemType, ProblemTypes.sourceNotReady);
+      expect(failure.retryAfter, const Duration(seconds: 5));
     });
   });
 

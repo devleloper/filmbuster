@@ -35,4 +35,54 @@ void main() {
   test('without --dart-define the layout follows the device', () {
     expect(AppConfig.forceLeanback, isFalse);
   });
+
+  group('AppConfig.parseCinemaWebMode', () {
+    test('defaults to off for empty or unknown values', () {
+      expect(AppConfig.parseCinemaWebMode(''), CinemaWebMode.off);
+      expect(AppConfig.parseCinemaWebMode('off'), CinemaWebMode.off);
+      expect(AppConfig.parseCinemaWebMode('unknown'), CinemaWebMode.off);
+    });
+
+    test('parses same-origin case-insensitively with trimming', () {
+      expect(
+        AppConfig.parseCinemaWebMode('same-origin'),
+        CinemaWebMode.sameOrigin,
+      );
+      expect(
+        AppConfig.parseCinemaWebMode(' SAME-ORIGIN '),
+        CinemaWebMode.sameOrigin,
+      );
+    });
+
+    test('resolves web policies only on web builds', () {
+      expect(
+        AppConfig.resolveCinemaBlockedOnWeb(
+          isWeb: true,
+          cinemaWebMode: CinemaWebMode.off,
+        ),
+        isTrue,
+      );
+      expect(
+        AppConfig.resolveCinemaBlockedOnWeb(
+          isWeb: false,
+          cinemaWebMode: CinemaWebMode.off,
+        ),
+        isFalse,
+      );
+      expect(
+        AppConfig.resolveSameOriginWeb(
+          isWeb: true,
+          cinemaWebMode: CinemaWebMode.sameOrigin,
+        ),
+        isTrue,
+      );
+      expect(
+        AppConfig.resolveSameOriginWeb(
+          isWeb: false,
+          cinemaWebMode: CinemaWebMode.sameOrigin,
+        ),
+        isFalse,
+      );
+    });
+  });
 }

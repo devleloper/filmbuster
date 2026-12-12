@@ -35,6 +35,28 @@ void main() {
     });
   });
 
+  group('DeviceDetector.resolveVrCinemaSupport', () {
+    bool supports(TargetPlatform platform, {bool isWeb = false}) =>
+        DeviceDetector.resolveVrCinemaSupport(isWeb: isWeb, platform: platform);
+
+    test('the iOS and Android apps support it', () {
+      expect(supports(TargetPlatform.iOS), isTrue);
+      expect(supports(TargetPlatform.android), isTrue);
+    });
+
+    test('desktop apps do not support it', () {
+      expect(supports(TargetPlatform.macOS), isFalse);
+      expect(supports(TargetPlatform.windows), isFalse);
+      expect(supports(TargetPlatform.linux), isFalse);
+    });
+
+    test('the web app does not support it on any platform', () {
+      for (final platform in TargetPlatform.values) {
+        expect(supports(platform, isWeb: true), isFalse, reason: '$platform');
+      }
+    });
+  });
+
   group('DeviceDetector.isLeanback', () {
     Future<bool> isLeanbackAt(
       WidgetTester tester, {

@@ -127,4 +127,85 @@ void main() {
       expect(tester.binding.hasScheduledFrame, isFalse);
     });
   });
+
+  group('checkbox variant', () {
+    testWidgets('shows a checkmark when selected and is not in a mutually '
+        'exclusive group', (tester) async {
+      var taps = 0;
+      Widget buildRow({required bool checked}) => inApp(
+        Center(
+          child: SelectableRow(
+            title: 'I have the right to access this content',
+            isSelected: checked,
+            isCheckbox: true,
+            onTap: () => taps++,
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(buildRow(checked: false));
+      expect(find.byIcon(Icons.check_rounded), findsNothing);
+      expect(
+        tester.getSemantics(
+          find.bySemanticsLabel('I have the right to access this content'),
+        ),
+        isSemantics(
+          hasCheckedState: true,
+          isChecked: false,
+          isInMutuallyExclusiveGroup: false,
+        ),
+      );
+
+      await tester.tap(find.text('I have the right to access this content'));
+      expect(taps, 1);
+
+      await tester.pumpWidget(buildRow(checked: true));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      expect(
+        tester.getSemantics(
+          find.bySemanticsLabel('I have the right to access this content'),
+        ),
+        isSemantics(
+          hasCheckedState: true,
+          isChecked: true,
+          isInMutuallyExclusiveGroup: false,
+        ),
+      );
+    });
+
+    for (final scale in [1.5, 2.0]) {
+      testWidgets('renders radio and checkbox rows without overflow at text '
+          'scale $scale', (tester) async {
+        useViewSize(tester, compactPhone);
+        useTextScale(tester, scale);
+        await tester.pumpWidget(
+          inApp(
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SelectableRow(
+                    title: 'I have the right to access this content',
+                    subtitle: 'Required before adding this item',
+                    isSelected: true,
+                    isCheckbox: true,
+                    onTap: () {},
+                  ),
+                  SelectableRow(
+                    title: 'Big.Buck.Bunny.2008.1080p.mkv',
+                    subtitle: '1.4 GB · Plays directly',
+                    isSelected: false,
+                    onTap: () {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 }

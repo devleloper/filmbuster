@@ -7,6 +7,7 @@ import 'package:filmbuster/presentation/features/player/bloc/player_state.dart';
 import 'package:filmbuster/presentation/features/player/models/playback_status.dart';
 import 'package:filmbuster/presentation/features/player/models/player_timings.dart';
 import 'package:filmbuster/presentation/features/player/models/player_tracks.dart';
+import 'package:filmbuster/presentation/features/player/models/seek_steps.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_playback_engine.dart';
@@ -421,6 +422,41 @@ void main() {
 
       expect(session.engine.callsOf('seek'), ['seek 0:01:00.000000']);
       expect(session.engine.callsOf('open'), hasLength(1));
+    });
+
+    _sessionTest('a short skip during playback still seeks', (session) async {
+      await session.startPlaying();
+
+      await session.send(const PlayerRelativeSeekRequested(arrowSeekSeconds));
+      session.engine.report(
+        _playing.copyWith(
+          position: _playing.position + const Duration(seconds: 1),
+        ),
+      );
+      await session.elapse();
+      await session.elapse(_timings.seekCommitDelay);
+
+      expect(session.engine.callsOf('seek'), ['seek 0:00:32.000000']);
+    });
+
+    _sessionTest('a skip made while a seek is landing still seeks', (
+      session,
+    ) async {
+      await session.startPlaying();
+      await session.send(const PlayerRelativeSeekRequested(10));
+      await session.elapse(_timings.seekCommitDelay);
+
+      await session.send(const PlayerRelativeSeekRequested(10));
+      session.engine.report(
+        _playing.copyWith(position: const Duration(seconds: 40)),
+      );
+      await session.elapse();
+      await session.elapse(_timings.seekCommitDelay);
+
+      expect(session.engine.callsOf('seek'), [
+        'seek 0:00:40.000000',
+        'seek 0:00:50.000000',
+      ]);
     });
 
     _sessionTest('position ticks reach the state at most every progress step', (

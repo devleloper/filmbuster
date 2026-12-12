@@ -1,9 +1,9 @@
 import 'package:filmbuster/domain/models/tmdb_movie.dart';
 import 'package:filmbuster/presentation/features/home/widgets/hero_carousel.dart';
 import 'package:filmbuster/presentation/widgets/focusable_lift_card.dart';
+import 'package:filmbuster/presentation/widgets/page_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
 import '../../../support/app.dart';
 import '../../../support/mocks.dart';
@@ -24,9 +24,8 @@ Future<void> _pumpCarousel(
   addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
 }
 
-int _activeSlide(WidgetTester tester) => tester
-    .widget<AnimatedSmoothIndicator>(find.byType(AnimatedSmoothIndicator))
-    .activeIndex;
+int _activeSlide(WidgetTester tester) =>
+    tester.widget<PageIndicator>(find.byType(PageIndicator)).currentIndex;
 
 void main() {
   testWidgets('advances to the next slide on its own', (tester) async {
@@ -34,6 +33,27 @@ void main() {
 
     await tester.pump(_oneAdvance);
     await tester.pumpAndSettle();
+
+    expect(_activeSlide(tester), 1);
+  });
+
+  testWidgets('a page dot shows its slide', (tester) async {
+    await _pumpCarousel(tester);
+
+    await tester.tap(find.bySemanticsLabel('Slide 3 of 3'));
+    await tester.pumpAndSettle();
+
+    expect(_activeSlide(tester), 2);
+  });
+
+  testWidgets('a page dot shows its slide at once when motion is reduced', (
+    tester,
+  ) async {
+    reduceMotion(tester);
+    await _pumpCarousel(tester);
+
+    await tester.tap(find.bySemanticsLabel('Slide 2 of 3'));
+    await tester.pump();
 
     expect(_activeSlide(tester), 1);
   });
@@ -106,12 +126,6 @@ void main() {
 
     expect(_activeSlide(tester), 0);
     expect(find.bySemanticsLabel('Pause carousel'), findsNothing);
-    expect(
-      tester
-          .widget<AnimatedSmoothIndicator>(find.byType(AnimatedSmoothIndicator))
-          .duration,
-      Duration.zero,
-    );
   });
 
   testWidgets('stays on the first slide while a screen reader navigates', (

@@ -1,3 +1,4 @@
+import 'package:filmbuster/presentation/theme/app_theme.dart';
 import 'package:filmbuster/presentation/widgets/app_buttons.dart';
 import 'package:filmbuster/presentation/widgets/feedback/app_loading_indicator.dart';
 import 'package:filmbuster/presentation/widgets/feedback/status_views.dart';
@@ -85,6 +86,23 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     expect((retries, backs), (0, 1));
+  });
+
+  testWidgets('ErrorStateView.offline uses a non-red cloud-off icon and '
+      'offline copy', (tester) async {
+    var retries = 0;
+    await tester.pumpWidget(
+      inApp(Center(child: ErrorStateView.offline(onRetry: () => retries++))),
+    );
+
+    final icon = tester.widget<Icon>(find.byIcon(Icons.cloud_off_rounded));
+    expect(icon.color, AppColors.textSecondary);
+    expect(icon.color, isNot(AppColors.error));
+    expect(icon.size, AppSizes.iconXl);
+    expect(find.text("You're offline"), findsOneWidget);
+
+    await tester.tap(find.text('Retry'));
+    expect(retries, 1);
   });
 
   group('with reduced motion', () {
