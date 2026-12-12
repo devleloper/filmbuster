@@ -42,6 +42,10 @@ TMDB names and logos are trademarks of TMDB and are not covered by this
 project's license; their use does not imply any endorsement, certification,
 or other approval by TMDB.
 
+Watch-provider availability data returned through TMDB APIs is provided by
+JustWatch; the Detail screen displays the required "Availability data by
+JustWatch" attribution whenever watch-provider options are shown.
+
 -------------------------------------------------------------------------------
 3. Native media libraries (libmpv, FFmpeg) bundled by media_kit
 -------------------------------------------------------------------------------

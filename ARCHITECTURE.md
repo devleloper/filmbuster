@@ -51,19 +51,23 @@ lib/
 │  ├─ app_ready/      start-up state shared by the splash and Home
 │  ├─ config/         AppConfig (compile-time values), DataSourceMode
 │  ├─ di/             injector.dart, the composition root
-│  ├─ error/          AppFailure and its subtypes
+│  ├─ error/          AppFailure and its subtypes, the uncaught-error handlers
 │  ├─ licenses/       license texts Flutter's NOTICES lacks, content credits
-│  ├─ logging/        AppLogger (debug builds only, strips URL queries)
+│  ├─ logging/        AppLogger (prints in debug builds, keeps the recent
+│  │                  lines in memory in every build for About to copy,
+│  │                  strips URL queries), LogBuffer
 │  ├─ network/        DioFactory, FailureMapper
 │  ├─ router/         AppRoutes, the route table, typed route arguments
 │  └─ utils/          DeviceDetector, ResponsiveLayout, ExternalUrl,
 │                     TmdbImageUrl, media and text helpers
 ├─ domain/
-│  ├─ models/         TmdbMovie, TmdbMovieDetails, MovieSource, PlayerSource, …
+│  ├─ models/         TmdbMovie, TmdbMovieDetails, MovieSource, PlayerSource,
+│  │                  AppMode, …
 │  └─ repositories/   MovieRepository, PersonRepository,
-│                     MovieSourcesRepository, OpenMovieRepository
+│                     MovieSourcesRepository, OpenMovieRepository,
+│                     AppPreferences
 ├─ data/
-│  ├─ local/          BundledCatalog and the demo repositories
+│  ├─ local/          BundledCatalog, the demo repositories, AppPreferencesImpl
 │  ├─ remote/         TmdbApiService, MovieSourcesApiService, api_guard.dart
 │  └─ repositories/   live repository implementations
 └─ presentation/
