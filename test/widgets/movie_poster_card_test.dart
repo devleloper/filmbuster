@@ -1,4 +1,5 @@
 import 'package:filmbuster/domain/models/tmdb_movie.dart';
+import 'package:filmbuster/presentation/widgets/app_progress_bar.dart';
 import 'package:filmbuster/presentation/widgets/movie_poster_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,10 +19,17 @@ Future<void> _pumpCard(
   WidgetTester tester, {
   TmdbMovie movie = _dune,
   VoidCallback? onTap,
+  double? progress,
+  String? progressSemanticLabel,
 }) => tester.pumpWidget(
   inApp(
     Center(
-      child: MoviePosterCard(movie: movie, onTap: onTap ?? () {}),
+      child: MoviePosterCard(
+        movie: movie,
+        onTap: onTap ?? () {},
+        progress: progress,
+        progressSemanticLabel: progressSemanticLabel,
+      ),
     ),
   ),
 );
@@ -122,5 +130,50 @@ void main() {
       MoviePosterCard.heightFor(tester.element(card)),
       tester.getSize(card).height,
     );
+  });
+
+  group('watch progress bar', () {
+    for (final value in [null, 0.0, 0.019, 0.951, 1.0]) {
+      testWidgets('hides the progress bar when progress is $value', (
+        tester,
+      ) async {
+        await _pumpCard(
+          tester,
+          progress: value,
+          progressSemanticLabel: '12 minutes left',
+        );
+
+        expect(find.byType(AppProgressBar), findsNothing);
+        expect(
+          tester.getSemantics(find.byType(MoviePosterCard)),
+          isSemantics(label: 'Dune\n8.2\n2021', isButton: true),
+        );
+      });
+    }
+
+    for (final value in [0.02, 0.5, 0.95]) {
+      testWidgets('shows the progress bar when progress is $value without '
+          'changing card height', (tester) async {
+        await _pumpCard(
+          tester,
+          progress: value,
+          progressSemanticLabel: '12 minutes left',
+        );
+
+        expect(find.byType(AppProgressBar), findsOneWidget);
+        final card = find.byType(MoviePosterCard);
+        expect(
+          MoviePosterCard.heightFor(tester.element(card)),
+          tester.getSize(card).height,
+        );
+        expect(
+          tester.getSemantics(card),
+          isSemantics(
+            label: 'Dune\n8.2\n2021\n12 minutes left',
+            isButton: true,
+          ),
+        );
+      });
+    }
   });
 }

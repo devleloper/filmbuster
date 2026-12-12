@@ -86,4 +86,62 @@ void main() {
     expect(await railWidth(expanded: true), GlassNavBar.railWidthExpanded);
     expect(await railWidth(expanded: false), GlassNavBar.railWidthCollapsed);
   });
+
+  testWidgets('defaults to Home and Search and supports custom tab subsets', (
+    tester,
+  ) async {
+    final tapped = <AppTab>[];
+    await tester.pumpWidget(
+      inApp(
+        Center(
+          child: GlassNavBar(currentTab: AppTab.home, onTap: tapped.add),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Home'), findsOneWidget);
+    expect(find.bySemanticsLabel('Search'), findsOneWidget);
+
+    await tester.pumpWidget(
+      inApp(
+        Center(
+          child: GlassNavBar(
+            currentTab: AppTab.home,
+            tabs: const [AppTab.home],
+            onTap: tapped.add,
+          ),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Home'), findsOneWidget);
+    expect(find.bySemanticsLabel('Search'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Home'));
+    expect(tapped, [AppTab.home]);
+  });
+
+  for (final expanded in [false, true]) {
+    testWidgets('rail items stay at least 48x48 dp when expanded=$expanded', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        inApp(
+          Align(
+            alignment: Alignment.centerLeft,
+            child: GlassNavBar.rail(
+              currentTab: AppTab.search,
+              tabs: AppTab.values,
+              expanded: expanded,
+              onTap: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      for (final tab in AppTab.values) {
+        final size = tester.getSize(find.bySemanticsLabel(tab.label));
+        expect(size.width, greaterThanOrEqualTo(kMinInteractiveDimension));
+        expect(size.height, greaterThanOrEqualTo(kMinInteractiveDimension));
+      }
+    });
+  }
 }

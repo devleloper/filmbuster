@@ -1,13 +1,17 @@
+import 'package:filmbuster/domain/models/app_mode.dart';
 import 'package:filmbuster/domain/models/tmdb_movie.dart';
 import 'package:filmbuster/presentation/theme/app_theme.dart';
 import 'package:filmbuster/presentation/widgets/app_buttons.dart';
 import 'package:filmbuster/presentation/widgets/app_header.dart';
+import 'package:filmbuster/presentation/widgets/app_mode_switch.dart';
+import 'package:filmbuster/presentation/widgets/app_progress_bar.dart';
 import 'package:filmbuster/presentation/widgets/app_slider.dart';
+import 'package:filmbuster/presentation/widgets/app_text_field.dart';
 import 'package:filmbuster/presentation/widgets/attribution/attribution_section.dart';
 import 'package:filmbuster/presentation/widgets/attribution/credit_tile.dart';
-import 'package:filmbuster/presentation/widgets/attribution/demo_badge.dart';
 import 'package:filmbuster/presentation/widgets/attribution/license_credit.dart';
 import 'package:filmbuster/presentation/widgets/attribution/tmdb_attribution.dart';
+import 'package:filmbuster/presentation/widgets/feedback/reconnect_banner.dart';
 import 'package:filmbuster/presentation/widgets/feedback/status_views.dart';
 import 'package:filmbuster/presentation/widgets/glass_sheet.dart';
 import 'package:filmbuster/presentation/widgets/movie_poster_card.dart';
@@ -132,9 +136,34 @@ void main() {
           child: TmdbAttribution(logoHeight: 12),
         ),
       ),
-      'DemoBadge': () => const DemoBadge(
-        label: 'Demo catalog',
-        semanticLabel: 'Demo catalog: open movies only',
+      'AppModeSwitch': () => AppModeSwitch(
+        mode: AppMode.cinema,
+        serverConnected: false,
+        onChanged: (_) {},
+      ),
+      'AppTextField with error': () => const Padding(
+        padding: EdgeInsets.all(AppSpacing.lg),
+        child: AppTextField(
+          label: 'Server address',
+          hintText: 'https://media.home.arpa',
+          errorText: "Enter your server's address.",
+        ),
+      ),
+      'AppProgressBar': () =>
+          const SizedBox(width: 240, child: AppProgressBar(value: 0.45)),
+      'ReconnectBanner offline': () => ReconnectBanner(
+        visible: true,
+        mode: ReconnectBannerMode.offline,
+        revealDelay: Duration.zero,
+        actionLabel: 'Server settings',
+        onAction: () {},
+      ),
+      'ErrorStateView.offline': () => ErrorStateView.offline(onRetry: () {}),
+      'SelectableRow checkbox': () => SelectableRow(
+        title: 'I have the right to access this content',
+        isSelected: true,
+        isCheckbox: true,
+        onTap: () {},
       ),
     };
     for (final MapEntry(key: name, value: build) in cases.entries) {
@@ -200,6 +229,9 @@ void main() {
           SecondaryButton(onPressed: () {}, child: const Text('Go Back')),
         ],
       ),
+      'AppModeSwitch': () =>
+          AppModeSwitch(mode: AppMode.demo, onChanged: (_) {}),
+      'ErrorStateView.offline': () => ErrorStateView.offline(onRetry: () {}),
     };
     for (final MapEntry(key: name, value: build) in cases.entries) {
       testWidgets('$name meets WCAG text contrast', (tester) async {
@@ -234,6 +266,8 @@ void main() {
           onChanged: (_) {},
         ),
       ),
+      'AppModeSwitch': () =>
+          AppModeSwitch(mode: AppMode.demo, onChanged: (_) {}),
     };
     for (final MapEntry(key: name, value: build) in cases.entries) {
       testWidgets('$name meets the Android and iOS minimums', (tester) async {

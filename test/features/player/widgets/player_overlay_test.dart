@@ -1,7 +1,10 @@
+import 'package:filmbuster/domain/models/player_source.dart';
 import 'package:filmbuster/presentation/features/player/models/playback_status.dart';
 import 'package:filmbuster/presentation/features/player/models/seek_steps.dart';
 import 'package:filmbuster/presentation/features/player/widgets/overlay/player_bottom_controls.dart';
+import 'package:filmbuster/presentation/features/player/widgets/overlay/player_button.dart';
 import 'package:filmbuster/presentation/features/player/widgets/overlay/player_center_control.dart';
+import 'package:filmbuster/presentation/features/player/widgets/overlay/player_overlay_data.dart';
 import 'package:filmbuster/presentation/features/player/widgets/overlay/repeat_seek_controller.dart';
 import 'package:filmbuster/presentation/features/player/widgets/player_commands.dart';
 import 'package:filmbuster/presentation/features/player/widgets/player_overlay.dart';
@@ -382,6 +385,84 @@ void main() {
       expect(focusIsIn(playerButton('Pause')), isTrue);
 
       expect(relativeSeeks, isEmpty);
+    });
+
+    testWidgets('moving between the buttons keeps the controls up, and Enter '
+        'presses the focused one', (tester) async {
+      final relativeSeeks = <int>[];
+      var toggles = 0;
+      await _pumpOverlay(
+        tester,
+        commands: CallbackPlayerCommands(
+          onSeekBy: relativeSeeks.add,
+          onPlayPause: () => toggles++,
+        ),
+      );
+      await focusPlayerButton(tester, 'Pause');
+
+      for (final key in [
+        LogicalKeyboardKey.arrowRight,
+        LogicalKeyboardKey.arrowLeft,
+        LogicalKeyboardKey.arrowRight,
+        LogicalKeyboardKey.arrowLeft,
+        LogicalKeyboardKey.arrowRight,
+      ]) {
+        await tester.pump(const Duration(seconds: 2));
+        await tester.sendKeyEvent(key);
+        await tester.pump();
+      }
+      await tester.pump(const Duration(seconds: 2));
+
+      expect(find.byType(PlayerBottomControls), findsOneWidget);
+      expect(focusIsIn(playerButton('Forward 10 sec')), isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+
+      expect(relativeSeeks, [skipSeconds]);
+      expect(toggles, 0);
+    });
+
+    testWidgets('from Forward 10 sec, Right reaches quality, subtitles and '
+        'audio', (tester) async {
+      const source = PlayerSource(
+        url: 'https://example.org/bbb-720.mp4',
+        label: '720p',
+      );
+      await tester.pumpWidget(
+        inApp(
+          PlayerOverlay(
+            data: const PlayerOverlayData(
+              status: samplePlayback,
+              sources: [source],
+              currentSource: source,
+            ),
+            commands: CallbackPlayerCommands(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await focusPlayerButton(tester, 'Forward 10 sec');
+
+      for (final label in ['720p', 'Subtitles', 'Audio']) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump();
+        expect(focusIsIn(playerButton(label)), isTrue, reason: label);
+      }
+    });
+
+    testWidgets('Down from fullscreen stays on the controls', (tester) async {
+      await _pumpOverlay(tester);
+      await focusPlayerButton(tester, 'Fullscreen');
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+
+      final focused = FocusManager.instance.primaryFocus!;
+      expect(
+        focused.context!.findAncestorWidgetOfExactType<PlayerControlOrder>(),
+        isNotNull,
+      );
     });
 
     testWidgets('on a focused button, Up moves to the seek bar', (

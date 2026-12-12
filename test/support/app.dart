@@ -2,12 +2,14 @@ import 'package:filmbuster/core/app_ready/app_ready_notifier.dart';
 import 'package:filmbuster/core/app_ready/app_ready_scope.dart';
 import 'package:filmbuster/core/config/data_source_mode.dart';
 import 'package:filmbuster/core/di/injector.dart';
+import 'package:filmbuster/data/local/app_preferences_impl.dart';
 import 'package:filmbuster/presentation/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'disk_assets.dart';
+import 'shared_preferences.dart';
 
 /// [body] on a screen of the app's theme.
 Widget inApp(Widget body) => MaterialApp(
@@ -62,6 +64,7 @@ void useDemoDependencies() {
     () => configureDependencies(
       mode: DataSourceMode.demo,
       bundle: DiskAssetBundle(),
+      preferences: AppPreferencesImpl(InMemorySharedPreferences()),
     ),
   );
   tearDown(resetDependencies);

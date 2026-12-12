@@ -4,7 +4,7 @@ import 'package:filmbuster/presentation/features/home/layouts/home_layout.dart';
 import 'package:filmbuster/presentation/theme/header_logo_layout.dart';
 import 'package:filmbuster/presentation/widgets/app_icon_button.dart';
 import 'package:filmbuster/presentation/widgets/app_logo.dart';
-import 'package:filmbuster/presentation/widgets/attribution/demo_badge.dart';
+import 'package:filmbuster/presentation/widgets/app_mode_switch.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,20 +44,22 @@ void main() {
 
   for (final width in [360.0, 402.0, 440.0]) {
     for (final scale in [1.0, 1.3, 2.0]) {
-      testWidgets('${width.toInt()} dp, text scale $scale: badge on one line, '
-          'About on screen', (tester) async {
+      testWidgets('${width.toInt()} dp, text scale $scale: mode switch on one '
+          'line, About on screen', (tester) async {
         await _pump(tester, width: width, textScale: scale);
 
         expect(tester.takeException(), isNull);
 
-        final badgeText = tester.renderObject<RenderParagraph>(
-          find.descendant(
-            of: find.byType(DemoBadge),
-            matching: find.text('Demo catalog'),
-          ),
-        );
-        expect(badgeText.didExceedMaxLines, isFalse);
-        expectOneLine(badgeText, textScale: scale);
+        for (final label in ['Demo', 'Cinema']) {
+          final text = tester.renderObject<RenderParagraph>(
+            find.descendant(
+              of: find.byType(AppModeSwitch),
+              matching: find.text(label),
+            ),
+          );
+          expect(text.didExceedMaxLines, isFalse);
+          expectOneLine(text, textScale: scale);
+        }
 
         final about = tester.getRect(find.byType(AppIconButton));
         expect(about.right, lessThanOrEqualTo(width));
@@ -65,24 +67,24 @@ void main() {
         expect(about.height, greaterThanOrEqualTo(48));
 
         final logo = tester.getRect(find.byType(AppLogo));
-        final badge = tester.getRect(find.byType(DemoBadge));
-        expect(logo.overlaps(badge), isFalse);
-        expect(badge.overlaps(about), isFalse);
-        expect(badge.right, lessThanOrEqualTo(width));
+        final modeSwitch = tester.getRect(find.byType(AppModeSwitch));
+        expect(logo.overlaps(modeSwitch), isFalse);
+        expect(modeSwitch.overlaps(about), isFalse);
+        expect(modeSwitch.right, lessThanOrEqualTo(width));
       });
     }
   }
 
-  testWidgets('402 dp at text scale 1.0: logo and badge share one line', (
+  testWidgets('402 dp at text scale 1.0: logo and mode switch share one line', (
     tester,
   ) async {
     await _pump(tester, width: 402, textScale: 1);
 
     final logo = tester.getRect(find.byType(AppLogo));
-    final badge = tester.getRect(find.byType(DemoBadge));
-    expect(badge.top, logo.top);
-    expect(badge.left, greaterThan(logo.right));
-    expect(find.text('Demo catalog'), findsOneWidget);
+    final modeSwitch = tester.getRect(find.byType(AppModeSwitch));
+    expect(modeSwitch.top, logo.top);
+    expect(modeSwitch.left, greaterThan(logo.right));
+    expect(find.byType(AppModeSwitch), findsOneWidget);
   });
 
   // The splash animation ends with the logo at HeaderLogoLayout and then

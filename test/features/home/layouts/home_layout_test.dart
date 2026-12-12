@@ -3,8 +3,12 @@ import 'dart:async';
 import 'package:filmbuster/domain/models/tmdb_movie.dart';
 import 'package:filmbuster/presentation/features/home/bloc/home_cubit.dart';
 import 'package:filmbuster/presentation/features/home/layouts/home_layout.dart';
+import 'package:filmbuster/presentation/widgets/adaptive/adaptive_scaffold.dart';
 import 'package:filmbuster/presentation/widgets/feedback/status_views.dart';
 import 'package:filmbuster/presentation/widgets/movie_poster_reel.dart';
+import 'package:filmbuster/presentation/widgets/navigation/app_tab.dart';
+import 'package:filmbuster/presentation/widgets/navigation/glass_nav_bar.dart';
+import 'package:filmbuster/presentation/widgets/page_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -116,4 +120,40 @@ void main() {
     expect(tester.widget(find.byType(MoviePosterReel).first), same(rail));
     await unmountApp(tester);
   });
+
+  final landscapePhones = <String, void Function(WidgetTester)>{
+    '1600 x 720 dp': (tester) => useViewSize(tester, const Size(1600, 720)),
+    '2400 x 1080 px': (tester) => usePhoneView(tester, landscape: true),
+  };
+  for (final MapEntry(key: name, value: useView) in landscapePhones.entries) {
+    testWidgets(
+      'a landscape phone keeps the carousel dots above the tab bar ($name)',
+      (tester) async {
+        useView(tester);
+        final cubit = HomeCubit(repository);
+        addTearDown(cubit.close);
+        await tester.pumpWidget(
+          afterSplash(
+            AdaptiveScaffold(
+              leanback: false,
+              currentTab: AppTab.home,
+              onTap: (_) {},
+              body: BlocProvider.value(
+                value: cubit,
+                child: const HomeLayout(refresh: HomeRefresh.pull),
+              ),
+            ),
+          ),
+        );
+        await cubit.load();
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(
+          tester.getRect(find.byType(PageIndicator)).bottom,
+          lessThanOrEqualTo(tester.getRect(find.byType(GlassNavBar)).top),
+        );
+        await unmountApp(tester);
+      },
+    );
+  }
 }
