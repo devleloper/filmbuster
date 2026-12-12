@@ -1,8 +1,8 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter/material.dart';
-import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
 import '../../../../core/utils/responsive.dart';
 import '../../../../core/utils/tmdb_genres.dart';
@@ -12,6 +12,7 @@ import '../../../widgets/app_icon_button.dart';
 import '../../../widgets/focusable_lift_card.dart';
 import '../../../widgets/media_image.dart';
 import '../../../widgets/no_poster_placeholder.dart';
+import '../../../widgets/page_indicator.dart';
 import '../../../widgets/rating_label.dart';
 
 /// Large posters that advance on their own, unless the user reduces motion
@@ -21,12 +22,17 @@ class HeroCarousel extends StatefulWidget {
     super.key,
     required this.movies,
     required this.onMovieTap,
+    this.maxHeight = double.infinity,
   });
 
   static const slideInterval = Duration(seconds: 5); // design-literal: pace
 
   final List<TmdbMovie> movies;
   final ValueChanged<TmdbMovie> onMovieTap;
+
+  /// The height the posters and the controls below them fit in, so the
+  /// controls stay clear of anything drawn over the bottom of the screen.
+  final double maxHeight;
 
   @override
   State<HeroCarousel> createState() => _HeroCarouselState();
@@ -35,6 +41,8 @@ class HeroCarousel extends StatefulWidget {
 class _HeroCarouselState extends State<HeroCarousel> {
   static const double _posterAspectRatio = 2 / 3;
   static const double _slideGap = 24;
+  static const double _controlsHeight = kMinInteractiveDimension;
+  static const double _minHeight = 160;
 
   static double _heightFor(ResponsiveBreakpoint breakpoint) =>
       switch (breakpoint) {
@@ -46,6 +54,7 @@ class _HeroCarouselState extends State<HeroCarousel> {
 
   // Only the indicator listens, so changing slides does not rebuild them.
   final _activeIndex = ValueNotifier<int>(0);
+  final _carousel = CarouselSliderController();
   bool _paused = false;
 
   @override
@@ -60,7 +69,13 @@ class _HeroCarouselState extends State<HeroCarousel> {
     if (movies.isEmpty) return const SizedBox.shrink();
 
     final r = ResponsiveLayout.of(context);
-    final height = _heightFor(r.breakpoint);
+    final height = math.max(
+      _minHeight,
+      math.min(
+        _heightFor(r.breakpoint),
+        widget.maxHeight - AppSpacing.md - _controlsHeight,
+      ),
+    );
     final width = height * _posterAspectRatio;
     final canAdvance =
         !AppMotion.reduced(context) &&
@@ -73,6 +88,7 @@ class _HeroCarouselState extends State<HeroCarousel> {
         ExcludeFocus(
           child: LayoutBuilder(
             builder: (context, constraints) => CarouselSlider.builder(
+              carouselController: _carousel,
               itemCount: movies.length,
               itemBuilder: (_, index, _) => _HeroCard(
                 movie: movies[index],
@@ -98,18 +114,19 @@ class _HeroCarouselState extends State<HeroCarousel> {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            ValueListenableBuilder(
-              valueListenable: _activeIndex,
-              builder: (context, index, _) => AnimatedSmoothIndicator(
-                activeIndex: index,
-                count: movies.length,
-                duration: AppMotion.of(context, AppDurations.medium),
-                effect: const WormEffect(
-                  activeDotColor: AppColors.primaryYellow,
-                  dotColor: AppColors.textDisabled,
-                  dotHeight: AppSpacing.sm,
-                  dotWidth: AppSpacing.sm,
-                  spacing: AppSpacing.sm,
+            Flexible(
+              child: ValueListenableBuilder(
+                valueListenable: _activeIndex,
+                builder: (context, index, _) => PageIndicator(
+                  count: movies.length,
+                  currentIndex: index,
+                  onSelected: (page) => AppMotion.reduced(context)
+                      ? _carousel.jumpToPage(page)
+                      : _carousel.animateToPage(
+                          page,
+                          duration: AppDurations.medium,
+                          curve: Curves.fastOutSlowIn,
+                        ),
                 ),
               ),
             ),

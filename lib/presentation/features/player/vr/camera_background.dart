@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 
@@ -42,33 +44,34 @@ class CameraPreviewThumbnail extends StatefulWidget {
 }
 
 class _CameraPreviewThumbnailState extends State<CameraPreviewThumbnail> {
-  CameraController? _controller;
-
   @override
   void initState() {
     super.initState();
-    _open();
-  }
-
-  Future<void> _open() async {
-    final controller = await widget.camera.open();
-    if (mounted) setState(() => _controller = controller);
+    unawaited(widget.camera.open());
   }
 
   @override
   Widget build(BuildContext context) {
-    final controller = _controller;
-    if (controller == null) {
-      return const ColoredBox(
-        color: AppColors.surface,
-        child: Center(
-          child: Icon(Icons.videocam, color: AppColors.textDisabled, size: 24),
-        ),
-      );
-    }
-    return ClipRRect(
-      borderRadius: AppRadius.smAll,
-      child: _CameraFeed(controller),
+    return ValueListenableBuilder(
+      valueListenable: widget.camera.controller,
+      builder: (context, controller, _) {
+        if (controller == null) {
+          return const ColoredBox(
+            color: AppColors.surface,
+            child: Center(
+              child: Icon(
+                Icons.videocam,
+                color: AppColors.textDisabled,
+                size: 24,
+              ),
+            ),
+          );
+        }
+        return ClipRRect(
+          borderRadius: AppRadius.smAll,
+          child: _CameraFeed(controller),
+        );
+      },
     );
   }
 }

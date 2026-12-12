@@ -12,6 +12,7 @@ import 'overlay/player_surface_gestures.dart';
 import 'overlay/player_top_controls.dart';
 import 'player_commands.dart';
 import 'seek_indicator.dart';
+import 'track_selector_sheet.dart';
 
 /// Controls over the video that fade out when idle, plus the surface
 /// gestures (double tap to skip, pinch to fill) and the player's keys.
@@ -52,6 +53,7 @@ class _PlayerOverlayState extends State<PlayerOverlay>
       ..forward();
     _visibility = OverlayVisibilityController()
       ..addListener(_onVisibilityChanged);
+    FocusManager.instance.addEarlyKeyEventHandler(_onKeyEvent);
   }
 
   @override
@@ -63,6 +65,7 @@ class _PlayerOverlayState extends State<PlayerOverlay>
 
   @override
   void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_onKeyEvent);
     _visibility
       ..removeListener(_onVisibilityChanged)
       ..dispose();
@@ -90,6 +93,13 @@ class _PlayerOverlayState extends State<PlayerOverlay>
     // the keys with it.
     if (_focusNode.hasFocus) _focusNode.requestFocus();
     setState(() {});
+  }
+
+  // Any key while a control has focus, moving between the controls included,
+  // counts as using them.
+  KeyEventResult _onKeyEvent(KeyEvent event) {
+    if (_focusNode.hasFocus && !_focusNode.hasPrimaryFocus) _visibility.show();
+    return KeyEventResult.ignored;
   }
 
   void _togglePlayPause() {
@@ -138,6 +148,22 @@ class _PlayerOverlayState extends State<PlayerOverlay>
     _centerPlayPauseFocusNode.requestFocus();
   }
 
+  void _openSubtitlesSheet() {
+    _visibility.show();
+    final data = widget.data;
+    showTrackSelector(
+      context,
+      TrackSelectorSheet(
+        title: 'Subtitles',
+        tracks: data.tracks.subtitles,
+        selectedId: data.tracks.subtitleId,
+        onSelected: _controlCommands.selectSubtitleTrack,
+        onOffSelected: () => _controlCommands.selectSubtitleTrack(null),
+        offSelected: data.tracks.subtitlesOff,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final indicator = switch (_indicatedSeconds) {
@@ -153,10 +179,16 @@ class _PlayerOverlayState extends State<PlayerOverlay>
 
     return PlayerKeyboardControls(
       focusNode: _focusNode,
+      controlsVisible: _visibility.visible,
       onPlayPause: _controlCommands.togglePlayPause,
       onBack: _controlCommands.back,
       onSeekStep: (seconds) => _seekBy(seconds, revealControls: false),
       onShowControls: _showControlsAndFocusPlayPause,
+      onToggleFullscreen: () =>
+          _controlCommands.setFillsScreen(!widget.data.fillsScreen),
+      onToggleMute: _controlCommands.toggleMute,
+      onOpenSubtitles: _openSubtitlesSheet,
+      onAdjustVolume: _controlCommands.adjustVolume,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -258,6 +290,10 @@ class _ControlCommands implements PlayerCommands {
   void selectQuality(PlayerSource source) => _player().selectQuality(source);
 
   @override
+  void selectMaxBitrate(int? maxBitrate) =>
+      _player().selectMaxBitrate(maxBitrate);
+
+  @override
   void selectAudioTrack(String id) => _player().selectAudioTrack(id);
 
   @override
@@ -268,5 +304,14 @@ class _ControlCommands implements PlayerCommands {
       _player().setFillsScreen(fillsScreen);
 
   @override
+  void adjustVolume(double delta) => _player().adjustVolume(delta);
+
+  @override
+  void toggleMute() => _player().toggleMute();
+
+  @override
   void enterVr() => _player().enterVr();
+
+  @override
+  void enterPip() => _player().enterPip();
 }

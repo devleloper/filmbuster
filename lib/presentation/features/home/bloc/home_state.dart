@@ -16,14 +16,28 @@ class HomeSuccess extends HomeState {
     required this.popular,
     required this.topRated,
     required this.trending,
+    this.continueWatching = const [],
+    this.watchProgress = const {},
   });
 
   final List<TmdbMovie> popular;
   final List<TmdbMovie> topRated;
   final List<TmdbMovie> trending;
 
+  /// Movies in the current mode with saved playback progress.
+  final List<TmdbMovie> continueWatching;
+
+  /// Fractional progress (`0.0..1.0`) keyed by TMDB movie id.
+  final Map<int, double> watchProgress;
+
   @override
-  List<Object?> get props => [popular, topRated, trending];
+  List<Object?> get props => [
+    popular,
+    topRated,
+    trending,
+    continueWatching,
+    watchProgress,
+  ];
 }
 
 /// The catalogue answered, but every list was empty.

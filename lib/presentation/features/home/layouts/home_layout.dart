@@ -5,14 +5,16 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/app_ready/app_ready_scope.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/utils/responsive.dart';
+import '../../../../domain/models/app_mode.dart';
 import '../../../../domain/models/tmdb_movie.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
 import '../../../theme/header_logo_layout.dart';
 import '../../../widgets/animations/staggered_entrance.dart';
 import '../../../widgets/app_buttons.dart';
 import '../../../widgets/app_icon_button.dart';
 import '../../../widgets/app_logo.dart';
-import '../../../widgets/attribution/demo_badge.dart';
+import '../../../widgets/app_mode_switch.dart';
 import '../../../widgets/feedback/status_views.dart';
 import '../../../widgets/movie_poster_reel.dart';
 import '../bloc/home_cubit.dart';
@@ -27,16 +29,40 @@ enum HomeRefresh {
 }
 
 class HomeLayout extends StatelessWidget {
-  const HomeLayout({super.key, required this.refresh, this.isDemo = false});
+  const HomeLayout({
+    super.key,
+    required this.refresh,
+    this.isDemo = false,
+    this.mode,
+    this.onModeChanged,
+    this.serverConnected = true,
+    this.serverHost,
+    this.onServerTap,
+    this.isSwitchingMode = false,
+    this.connectView,
+  });
 
   final HomeRefresh refresh;
 
-  /// Shows the "Demo catalog" badge and names the rails after the bundled
-  /// catalogue.
+  /// Names the rails after the bundled catalogue when in Demo mode.
   final bool isDemo;
+
+  /// Active runtime mode shown in the header switch; defaults from [isDemo].
+  final AppMode? mode;
+  final ValueChanged<AppMode>? onModeChanged;
+  final bool serverConnected;
+  final String? serverHost;
+  final VoidCallback? onServerTap;
+  final bool isSwitchingMode;
+
+  /// Replaces the catalogue when Cinema mode still needs a server connection.
+  final Widget? connectView;
 
   @override
   Widget build(BuildContext context) {
+    final activeMode = mode ?? (isDemo ? AppMode.demo : AppMode.cinema);
+    final showReload = refresh == HomeRefresh.button && connectView == null;
+
     return Scaffold(
       backgroundColor: AppColors.transparent,
       body: DecoratedBox(
@@ -49,26 +75,35 @@ class HomeLayout extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _HomeHeader(
-                  isDemo: isDemo,
-                  showReload: refresh == HomeRefresh.button,
+                  mode: activeMode,
+                  onModeChanged: onModeChanged ?? _noopModeChange,
+                  serverConnected: serverConnected,
+                  serverHost: serverHost,
+                  onServerTap: onServerTap,
+                  isSwitchingMode: isSwitchingMode,
+                  showReload: showReload,
                 ),
                 AppSpacing.vGapLg,
                 Expanded(
-                  child: BlocBuilder<HomeCubit, HomeState>(
-                    builder: (context, state) => switch (state) {
-                      HomeLoading() => const LoadingStateView(),
-                      HomeFailure(:final message) => ErrorStateView(
-                        message: message,
-                        onRetry: context.read<HomeCubit>().load,
+                  child:
+                      connectView ??
+                      BlocBuilder<HomeCubit, HomeState>(
+                        builder: (context, state) => switch (state) {
+                          HomeLoading() => const LoadingStateView(),
+                          HomeFailure(:final message) => ErrorStateView(
+                            message: message,
+                            onRetry: context.read<HomeCubit>().load,
+                          ),
+                          HomeEmpty() => const _EmptyCatalogue(),
+                          HomeSuccess() => _HomeContent(
+                            state: state,
+                            titles: isDemo
+                                ? _RailTitles.demo
+                                : _RailTitles.live,
+                            pullToRefresh: refresh == HomeRefresh.pull,
+                          ),
+                        },
                       ),
-                      HomeEmpty() => const _EmptyCatalogue(),
-                      HomeSuccess() => _HomeContent(
-                        state: state,
-                        titles: isDemo ? _RailTitles.demo : _RailTitles.live,
-                        pullToRefresh: refresh == HomeRefresh.pull,
-                      ),
-                    },
-                  ),
                 ),
               ],
             ),
@@ -79,10 +114,25 @@ class HomeLayout extends StatelessWidget {
   }
 }
 
-class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({required this.isDemo, required this.showReload});
+void _noopModeChange(AppMode _) {}
 
-  final bool isDemo;
+class _HomeHeader extends StatelessWidget {
+  const _HomeHeader({
+    required this.mode,
+    required this.onModeChanged,
+    required this.serverConnected,
+    required this.serverHost,
+    required this.onServerTap,
+    required this.isSwitchingMode,
+    required this.showReload,
+  });
+
+  final AppMode mode;
+  final ValueChanged<AppMode> onModeChanged;
+  final bool serverConnected;
+  final String? serverHost;
+  final VoidCallback? onServerTap;
+  final bool isSwitchingMode;
   final bool showReload;
 
   @override
@@ -90,8 +140,9 @@ class _HomeHeader extends StatelessWidget {
     final r = ResponsiveLayout.of(context);
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: r.horizontalPadding),
-      // The badge wraps under the logo at large text sizes so the buttons keep
-      // their width. Top alignment keeps the logo where the splash leaves it.
+      // The mode switch wraps under the logo at narrow widths or large text
+      // sizes so the header buttons keep their width. Top alignment keeps the
+      // logo where the splash leaves it.
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -101,11 +152,14 @@ class _HomeHeader extends StatelessWidget {
               runSpacing: AppSpacing.xs,
               children: [
                 const _HomeLogo(),
-                if (isDemo)
-                  const DemoBadge(
-                    label: 'Demo catalog',
-                    semanticLabel: 'Demo catalog: open movies only',
-                  ),
+                AppModeSwitch(
+                  mode: mode,
+                  onChanged: onModeChanged,
+                  serverConnected: serverConnected,
+                  serverHost: serverHost,
+                  onServerTap: onServerTap,
+                  isSwitching: isSwitchingMode,
+                ),
               ],
             ),
           ),
@@ -132,7 +186,7 @@ class _HomeLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Until the splash hands the logo over, an empty box of the same size
-    // keeps the badge from jumping.
+    // keeps the mode switch from jumping.
     if (!AppReadyScope.of(context).splashComplete) {
       return const SizedBox(
         width: HeaderLogoLayout.width,
@@ -204,25 +258,42 @@ class _HomeContent extends StatelessWidget {
       (titles.trending, state.trending),
     ];
 
-    final content = ListView(
-      // Lets a short list be pulled down too.
-      physics: pullToRefresh ? const AlwaysScrollableScrollPhysics() : null,
-      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-      children: [
-        HeroCarousel(movies: state.trending, onMovieTap: openDetail),
-        for (final (index, (title, movies)) in rails.indexed) ...[
-          const SizedBox(height: _railGap),
-          StaggeredEntrance(
-            index: index,
-            child: MoviePosterReel(
-              title: title,
-              movies: movies,
-              staggered: true,
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
+    final content = LayoutBuilder(
+      builder: (context, constraints) => ListView(
+        // Lets a short list be pulled down too.
+        physics: pullToRefresh ? const AlwaysScrollableScrollPhysics() : null,
+        padding: EdgeInsets.only(bottom: bottomInset),
+        children: [
+          HeroCarousel(
+            movies: state.trending,
+            onMovieTap: openDetail,
+            maxHeight: constraints.maxHeight - bottomInset,
+          ),
+          if (state.continueWatching.isNotEmpty) ...[
+            const SizedBox(height: _railGap),
+            MoviePosterReel(
+              title: context.l10n.homeContinueWatching,
+              movies: state.continueWatching,
+              progressOf: (movie) => state.watchProgress[movie.id],
               onMovieTap: openDetail,
             ),
-          ),
+          ],
+          for (final (index, (title, movies)) in rails.indexed) ...[
+            const SizedBox(height: _railGap),
+            StaggeredEntrance(
+              index: index,
+              child: MoviePosterReel(
+                title: title,
+                movies: movies,
+                staggered: true,
+                onMovieTap: openDetail,
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
     if (!pullToRefresh) return content;
 

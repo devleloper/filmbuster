@@ -59,6 +59,16 @@ class PlayerQualitySwitchRequested extends PlayerEvent {
   List<Object?> get props => [source];
 }
 
+/// Applies or clears (`null` = Auto) a server-side bitrate cap in bits/sec.
+class PlayerBitrateCapSelected extends PlayerEvent {
+  const PlayerBitrateCapSelected(this.maxBitrate);
+
+  final int? maxBitrate;
+
+  @override
+  List<Object?> get props => [maxBitrate];
+}
+
 class PlayerAudioTrackSelected extends PlayerEvent {
   const PlayerAudioTrackSelected(this.id);
 
@@ -85,6 +95,23 @@ class PlayerFillScreenChanged extends PlayerEvent {
 
   @override
   List<Object?> get props => [fillsScreen];
+}
+
+class PlayerVolumeAdjusted extends PlayerEvent {
+  const PlayerVolumeAdjusted(this.delta);
+
+  final double delta;
+
+  @override
+  List<Object?> get props => [delta];
+}
+
+class PlayerMuteToggled extends PlayerEvent {
+  const PlayerMuteToggled();
+}
+
+class PlayerSessionExpiredDetected extends PlayerEvent {
+  const PlayerSessionExpiredDetected();
 }
 
 class PlayerPlaybackStatusChanged extends PlayerEvent {

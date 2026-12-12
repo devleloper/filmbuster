@@ -32,6 +32,9 @@ class PlayerBottomControls extends StatelessWidget {
     sources: data.sources,
     currentSource: data.currentSource,
     onSelected: commands.selectQuality,
+    showBitrateCaps: data.supportsBitrateCap,
+    selectedMaxBitrate: data.maxBitrate,
+    onMaxBitrateSelected: commands.selectMaxBitrate,
   );
 
   void _showSubtitleSelector(BuildContext context) => showTrackSelector(
@@ -144,7 +147,7 @@ class PlayerBottomControls extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (data.sources.isNotEmpty)
+                      if (data.sources.isNotEmpty || data.supportsBitrateCap)
                         PlayerButton(
                           control: PlayerControl.quality,
                           icon: Icons.high_quality_outlined,

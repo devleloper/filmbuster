@@ -13,10 +13,24 @@ class _BackIntent extends Intent {
   const _BackIntent();
 }
 
+class _ToggleFullscreenIntent extends Intent {
+  const _ToggleFullscreenIntent();
+}
+
+class _ToggleMuteIntent extends Intent {
+  const _ToggleMuteIntent();
+}
+
+class _OpenSubtitlesIntent extends Intent {
+  const _OpenSubtitlesIntent();
+}
+
 /// The player's keys. Enter, Space or the D-pad centre toggles playback once
-/// per press and Escape goes back. While [focusNode] itself has focus, Left
-/// and Right seek for as long as they are held and Up shows the controls; on
-/// a focused control the arrows move focus instead.
+/// per press, Escape goes back, `F` toggles fullscreen, `M` toggles mute, and
+/// `C` opens subtitles. While [focusNode] itself has focus, Left and Right seek
+/// for as long as they are held, Up reveals hidden controls (or raises volume
+/// while visible), and Down lowers volume; on a focused control the arrows move
+/// focus instead.
 class PlayerKeyboardControls extends StatefulWidget {
   const PlayerKeyboardControls({
     super.key,
@@ -26,6 +40,11 @@ class PlayerKeyboardControls extends StatefulWidget {
     required this.onSeekStep,
     required this.onShowControls,
     required this.child,
+    this.controlsVisible = false,
+    this.onToggleFullscreen,
+    this.onToggleMute,
+    this.onOpenSubtitles,
+    this.onAdjustVolume,
   });
 
   final FocusNode focusNode;
@@ -36,6 +55,11 @@ class PlayerKeyboardControls extends StatefulWidget {
   final ValueChanged<int> onSeekStep;
 
   final VoidCallback onShowControls;
+  final bool controlsVisible;
+  final VoidCallback? onToggleFullscreen;
+  final VoidCallback? onToggleMute;
+  final VoidCallback? onOpenSubtitles;
+  final ValueChanged<double>? onAdjustVolume;
   final Widget child;
 
   @override
@@ -43,6 +67,8 @@ class PlayerKeyboardControls extends StatefulWidget {
 }
 
 class _PlayerKeyboardControlsState extends State<PlayerKeyboardControls> {
+  static const double _volumeStep = 10;
+
   static final _playPauseKeys = {
     LogicalKeyboardKey.space,
     LogicalKeyboardKey.enter,
@@ -59,6 +85,12 @@ class _PlayerKeyboardControlsState extends State<PlayerKeyboardControls> {
     },
     const SingleActivator(LogicalKeyboardKey.escape): const _BackIntent(),
     const SingleActivator(LogicalKeyboardKey.goBack): const _BackIntent(),
+    const SingleActivator(LogicalKeyboardKey.keyF, includeRepeats: false):
+        const _ToggleFullscreenIntent(),
+    const SingleActivator(LogicalKeyboardKey.keyM, includeRepeats: false):
+        const _ToggleMuteIntent(),
+    const SingleActivator(LogicalKeyboardKey.keyC, includeRepeats: false):
+        const _OpenSubtitlesIntent(),
   };
 
   late final RepeatSeekController _repeatSeek = RepeatSeekController(
@@ -81,8 +113,23 @@ class _PlayerKeyboardControlsState extends State<PlayerKeyboardControls> {
     if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
 
     if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-      if (event is KeyDownEvent) widget.onShowControls();
+      if (event is KeyDownEvent) {
+        if (!widget.controlsVisible) {
+          widget.onShowControls();
+        } else if (widget.onAdjustVolume != null) {
+          widget.onAdjustVolume!(_volumeStep);
+        } else {
+          widget.onShowControls();
+        }
+      }
       return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      if (event is KeyDownEvent && widget.onAdjustVolume != null) {
+        widget.onAdjustVolume!(-_volumeStep);
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
     }
     if (seekDirection == null) return KeyEventResult.ignored;
     if (event is KeyDownEvent) {
@@ -112,10 +159,31 @@ class _PlayerKeyboardControlsState extends State<PlayerKeyboardControls> {
               return null;
             },
           ),
+          _ToggleFullscreenIntent: CallbackAction<_ToggleFullscreenIntent>(
+            onInvoke: (_) {
+              widget.onToggleFullscreen?.call();
+              return null;
+            },
+          ),
+          _ToggleMuteIntent: CallbackAction<_ToggleMuteIntent>(
+            onInvoke: (_) {
+              widget.onToggleMute?.call();
+              return null;
+            },
+          ),
+          _OpenSubtitlesIntent: CallbackAction<_OpenSubtitlesIntent>(
+            onInvoke: (_) {
+              widget.onOpenSubtitles?.call();
+              return null;
+            },
+          ),
         },
         child: Focus(
           focusNode: widget.focusNode,
           autofocus: true,
+          // Arrows on a control move between the controls and never land on
+          // the player behind them.
+          skipTraversal: true,
           onKeyEvent: _onKeyEvent,
           child: widget.child,
         ),

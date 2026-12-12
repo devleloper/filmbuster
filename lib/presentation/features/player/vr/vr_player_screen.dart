@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -65,7 +64,6 @@ class _VrPlayerScreenState extends State<VrPlayerScreen>
   final HeadGestureDetector _headGestures = HeadGestureDetector();
   late final StreamSubscription<HeadGesture> _gestureSubscription;
   late final AnimationController _exitProgress;
-  CameraController? _cameraFeed;
   late double _dimming = widget.selection.spatialDimming;
 
   _VrAction? _action;
@@ -83,12 +81,9 @@ class _VrPlayerScreenState extends State<VrPlayerScreen>
         if (status.isCompleted) _exit();
       });
 
-    if (widget.selection.mode == VrMode.spatial) _openCamera();
-  }
-
-  Future<void> _openCamera() async {
-    final feed = await widget.camera.open();
-    if (mounted) setState(() => _cameraFeed = feed);
+    if (widget.selection.mode == VrMode.spatial) {
+      unawaited(widget.camera.open());
+    }
   }
 
   @override
@@ -219,7 +214,6 @@ class _VrPlayerScreenState extends State<VrPlayerScreen>
   }
 
   Widget _scene(VideoController controller, double aspectRatio) {
-    final cameraFeed = _cameraFeed;
     final action = _action;
 
     Widget screen(BoxFit fit) => Transform.scale(
@@ -244,17 +238,19 @@ class _VrPlayerScreenState extends State<VrPlayerScreen>
       builder: (context, snapshot) => Stack(
         children: [
           Positioned.fill(
-            child: StereoViewport(
-              headMatrix: snapshot.requireData,
-              glowChild: screen(BoxFit.cover),
-              backgroundBuilder:
-                  cameraFeed != null && cameraFeed.value.isInitialized
-                  ? (_) => CameraBackground(
-                      dimming: _dimming,
-                      controller: cameraFeed,
-                    )
-                  : null,
-              child: screen(BoxFit.contain),
+            child: ValueListenableBuilder(
+              valueListenable: widget.camera.controller,
+              builder: (context, cameraFeed, _) => StereoViewport(
+                headMatrix: snapshot.requireData,
+                glowChild: screen(BoxFit.cover),
+                backgroundBuilder: cameraFeed == null
+                    ? null
+                    : (_) => CameraBackground(
+                        dimming: _dimming,
+                        controller: cameraFeed,
+                      ),
+                child: screen(BoxFit.contain),
+              ),
             ),
           ),
           PerEye(

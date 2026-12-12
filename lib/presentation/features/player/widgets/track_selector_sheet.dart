@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/glass_sheet.dart';
 import '../../../widgets/selectable_row.dart';
@@ -8,12 +9,7 @@ import '../models/player_tracks.dart';
 Future<void> showTrackSelector(
   BuildContext context,
   TrackSelectorSheet sheet,
-) => showModalBottomSheet<void>(
-  context: context,
-  backgroundColor: AppColors.transparent,
-  isScrollControlled: true,
-  builder: (_) => sheet,
-);
+) => showGlassModal<void>(context: context, builder: (_) => sheet);
 
 class TrackSelectorSheet extends StatelessWidget {
   const TrackSelectorSheet({
@@ -33,7 +29,7 @@ class TrackSelectorSheet extends StatelessWidget {
 
   final ValueChanged<String> onSelected;
 
-  /// Adds a "None (Off)" row when set.
+  /// Adds an "Off" row when set.
   final VoidCallback? onOffSelected;
   final bool offSelected;
 
@@ -67,7 +63,7 @@ class TrackSelectorSheet extends StatelessWidget {
         children: [
           if (onOffSelected != null)
             SelectableRow(
-              title: 'None (Off)',
+              title: context.l10n.playerSubtitlesOff,
               isSelected: offSelected,
               autofocus: offSelected,
               onTap: () => _selectAndClose(context, onOffSelected),

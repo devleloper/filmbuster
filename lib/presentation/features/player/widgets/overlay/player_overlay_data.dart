@@ -15,6 +15,10 @@ class PlayerOverlayData {
     this.pendingSeekTarget,
     this.artworkPath,
     this.movieTitle,
+    this.waitingMessage,
+    this.maxBitrate,
+    this.supportsBitrateCap = false,
+    this.isMuted = false,
   });
 
   /// The controls for [state], which has video once loading is over.
@@ -29,6 +33,10 @@ class PlayerOverlayData {
         pendingSeekTarget: state.pendingSeekTarget,
         artworkPath: state.artworkPath,
         movieTitle: state.movieTitle,
+        waitingMessage: state.waitingMessage,
+        maxBitrate: state.maxBitrate,
+        supportsBitrateCap: state.supportsBitrateCap,
+        isMuted: state.isMuted,
       );
 
   final PlaybackStatus status;
@@ -43,4 +51,8 @@ class PlayerOverlayData {
 
   final String? artworkPath;
   final String? movieTitle;
+  final String? waitingMessage;
+  final int? maxBitrate;
+  final bool supportsBitrateCap;
+  final bool isMuted;
 }
