@@ -2,7 +2,10 @@ import 'package:equatable/equatable.dart';
 
 import 'content_license.dart';
 import 'json_parsing.dart';
+import 'playback_session.dart';
 import 'player_source.dart';
+
+export 'playback_session.dart' show SourceDelivery, SubtitleTrackModel;
 
 /// How the bytes of a [MovieSource] are delivered (not where they come from).
 enum SourceKind { direct, stream }
@@ -17,8 +20,11 @@ class MovieSource extends Equatable {
     required this.mimeType,
     required this.license,
     required this.attribution,
+    this.sizeBytes,
     this.codecs,
     this.sourcePageUrl,
+    this.delivery = SourceDelivery.progressive,
+    this.subtitles = const [],
   });
 
   final String id;
@@ -28,11 +34,14 @@ class MovieSource extends Equatable {
   /// Played verbatim; never rebuilt or rewritten.
   final Uri url;
   final String quality;
+  final int? sizeBytes;
   final String mimeType;
   final String? codecs;
   final ContentLicense license;
   final String attribution;
   final Uri? sourcePageUrl;
+  final SourceDelivery delivery;
+  final List<SubtitleTrackModel> subtitles;
 
   /// An unknown `kind` or a malformed field throws [FormatException].
   factory MovieSource.fromJson(Map<String, dynamic> json) {
@@ -44,6 +53,19 @@ class MovieSource extends Equatable {
     if (attribution.trim().isEmpty) {
       throw const FormatException('A source needs an attribution');
     }
+    final rawDelivery = json['delivery'];
+    final delivery = rawDelivery == null
+        ? SourceDelivery.progressive
+        : SourceDelivery.values.asNameMap()[rawDelivery];
+    if (delivery == null) {
+      throw FormatException('Unknown source delivery: $rawDelivery');
+    }
+    final rawSubtitles = json['subtitles'];
+    final subtitles = rawSubtitles == null
+        ? const <SubtitleTrackModel>[]
+        : List<SubtitleTrackModel>.unmodifiable(
+            parseJsonList(rawSubtitles, SubtitleTrackModel.fromJson),
+          );
     final pageUrl = json['sourcePageUrl'] as String?;
     return MovieSource(
       id: json['id'] as String,
@@ -54,11 +76,14 @@ class MovieSource extends Equatable {
         allowHttp: kind == SourceKind.stream,
       ),
       quality: json['quality'] as String,
+      sizeBytes: (json['sizeBytes'] as num?)?.toInt(),
       mimeType: json['mimeType'] as String,
       codecs: json['codecs'] as String?,
       license: ContentLicense.fromJson(parseJsonObject(json['license'])),
       attribution: attribution,
       sourcePageUrl: pageUrl == null ? null : parseAbsoluteUrl(pageUrl),
+      delivery: delivery,
+      subtitles: subtitles,
     );
   }
 
@@ -72,11 +97,14 @@ class MovieSource extends Equatable {
     kind,
     url,
     quality,
+    sizeBytes,
     mimeType,
     codecs,
     license,
     attribution,
     sourcePageUrl,
+    delivery,
+    subtitles,
   ];
 }
 
