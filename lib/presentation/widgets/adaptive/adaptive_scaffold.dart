@@ -21,6 +21,7 @@ class AdaptiveScaffold extends StatelessWidget {
     required this.body,
     required this.currentTab,
     required this.onTap,
+    this.tabs = AppTab.defaultTabs,
     this.railFocusNodes = const {},
   });
 
@@ -30,24 +31,34 @@ class AdaptiveScaffold extends StatelessWidget {
   final AppTab currentTab;
   final ValueChanged<AppTab> onTap;
 
+  /// Visible tabs in display order.
+  final List<AppTab> tabs;
+
   final Map<AppTab, FocusNode> railFocusNodes;
 
   static const double _railMarginCompact = AppSpacing.sm;
   static const double _railMarginExpanded = AppSpacing.xxl;
 
-  /// Left inset of the body in leanback, clear of the collapsed rail.
+  /// Left inset of the body in leanback: the collapsed rail and a gap after
+  /// it, so content clipped at the inset does not look cut by the rail.
   static const double leanbackContentInset =
-      _railMarginCompact + GlassNavBar.railWidthCollapsed;
+      _railMarginCompact + GlassNavBar.railWidthCollapsed + AppSpacing.lg;
 
   @override
   Widget build(BuildContext context) {
     if (!leanback) {
-      return _TouchScaffold(body: body, currentTab: currentTab, onTap: onTap);
+      return _TouchScaffold(
+        body: body,
+        currentTab: currentTab,
+        onTap: onTap,
+        tabs: tabs,
+      );
     }
     return _LeanbackScaffold(
       body: body,
       currentTab: currentTab,
       onTap: onTap,
+      tabs: tabs,
       railFocusNodes: railFocusNodes,
     );
   }
@@ -58,11 +69,13 @@ class _TouchScaffold extends StatelessWidget {
     required this.body,
     required this.currentTab,
     required this.onTap,
+    required this.tabs,
   });
 
   final Widget body;
   final AppTab currentTab;
   final ValueChanged<AppTab> onTap;
+  final List<AppTab> tabs;
 
   static const double _barMargin = AppSpacing.xxl;
 
@@ -96,7 +109,11 @@ class _TouchScaffold extends StatelessWidget {
                 child: FocusTraversalOrder(
                   order: const NumericFocusOrder(0),
                   child: FocusTraversalGroup(
-                    child: GlassNavBar(currentTab: currentTab, onTap: onTap),
+                    child: GlassNavBar(
+                      currentTab: currentTab,
+                      onTap: onTap,
+                      tabs: tabs,
+                    ),
                   ),
                 ),
               ),
@@ -113,12 +130,14 @@ class _LeanbackScaffold extends StatefulWidget {
     required this.body,
     required this.currentTab,
     required this.onTap,
+    required this.tabs,
     required this.railFocusNodes,
   });
 
   final Widget body;
   final AppTab currentTab;
   final ValueChanged<AppTab> onTap;
+  final List<AppTab> tabs;
   final Map<AppTab, FocusNode> railFocusNodes;
 
   @override
@@ -135,7 +154,7 @@ class _LeanbackScaffoldState extends State<_LeanbackScaffold> {
   late bool _railExpanded;
 
   bool get _railHasFocus =>
-      widget.railFocusNodes.values.any((node) => node.hasFocus);
+      widget.tabs.any((tab) => widget.railFocusNodes[tab]?.hasFocus ?? false);
 
   FocusNode? get _currentTabItem => widget.railFocusNodes[widget.currentTab];
 
@@ -242,7 +261,7 @@ class _LeanbackScaffoldState extends State<_LeanbackScaffold> {
                     ignoring: !expanded,
                     child: AnimatedOpacity(
                       duration: duration,
-                      curve: Curves.easeInOut,
+                      curve: AppCurves.emphasized,
                       opacity: expanded ? 1 : 0,
                       child: const DecoratedBox(
                         decoration: BoxDecoration(gradient: _railScrim),
@@ -258,7 +277,7 @@ class _LeanbackScaffoldState extends State<_LeanbackScaffold> {
                     alignment: Alignment.centerLeft,
                     child: AnimatedPadding(
                       duration: duration,
-                      curve: Curves.easeInOut,
+                      curve: AppCurves.emphasized,
                       padding: EdgeInsets.only(
                         left: expanded
                             ? AdaptiveScaffold._railMarginExpanded
@@ -271,6 +290,7 @@ class _LeanbackScaffoldState extends State<_LeanbackScaffold> {
                             currentTab: widget.currentTab,
                             onTap: widget.onTap,
                             expanded: expanded,
+                            tabs: widget.tabs,
                             focusNodes: widget.railFocusNodes,
                           ),
                         ),

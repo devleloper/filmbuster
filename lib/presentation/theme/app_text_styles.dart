@@ -79,6 +79,15 @@ abstract final class AppTextStyles {
     fontSize: 12,
   );
 
+  /// Monospaced digits at caption size for live numbers that change frequently.
+  static const TextStyle captionNumeric = TextStyle(
+    fontFamily: fontFamily,
+    color: AppColors.textTertiary,
+    decoration: TextDecoration.none,
+    fontSize: 12,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
   static const TextStyle captionStrong = TextStyle(
     fontFamily: fontFamily,
     color: AppColors.textPrimary,

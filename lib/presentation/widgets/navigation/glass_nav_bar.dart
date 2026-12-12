@@ -11,10 +11,14 @@ import 'app_tab.dart';
 /// rail on the left edge in leanback.
 class GlassNavBar extends StatelessWidget {
   /// The floating bar of touch layouts.
-  const GlassNavBar({super.key, required this.currentTab, required this.onTap})
-    : focusNodes = const {},
-      _rail = false,
-      _expanded = false;
+  const GlassNavBar({
+    super.key,
+    required this.currentTab,
+    required this.onTap,
+    this.tabs = AppTab.defaultTabs,
+  }) : focusNodes = const {},
+       _rail = false,
+       _expanded = false;
 
   /// The rail of leanback layouts, wider while [expanded].
   const GlassNavBar.rail({
@@ -22,19 +26,20 @@ class GlassNavBar extends StatelessWidget {
     required this.currentTab,
     required this.onTap,
     required bool expanded,
+    this.tabs = AppTab.defaultTabs,
     this.focusNodes = const {},
   }) : _rail = true,
        _expanded = expanded;
 
   final AppTab currentTab;
   final ValueChanged<AppTab> onTap;
+
+  /// Visible tabs in display order.
+  final List<AppTab> tabs;
   final Map<AppTab, FocusNode> focusNodes;
 
   final bool _rail;
   final bool _expanded;
-
-  static const double railWidthExpanded = 80;
-  static const double railWidthCollapsed = 68;
 
   static const double _borderWidth = 0.5;
   static const double _blurSigma = 10;
@@ -42,13 +47,17 @@ class GlassNavBar extends StatelessWidget {
   static const double barHeight =
       _NavItem.size + 2 * AppSpacing.lg + 2 * _borderWidth;
 
+  /// Wide enough for full-size items inside the padding of the expanded rail.
+  static const double railWidthExpanded = barHeight;
+  static const double railWidthCollapsed = 68;
+
   @override
   Widget build(BuildContext context) {
     final collapsedRail = _rail && !_expanded;
     final duration = AppMotion.of(context, AppDurations.fast);
     final radius = collapsedRail ? AppRadius.xlAll : AppRadius.xxlAll;
     final items = [
-      for (final tab in AppTab.values)
+      for (final tab in tabs)
         _NavItem(
           tab: tab,
           isActive: tab == currentTab,
@@ -63,7 +72,7 @@ class GlassNavBar extends StatelessWidget {
         filter: ImageFilter.blur(sigmaX: _blurSigma, sigmaY: _blurSigma),
         child: AnimatedContainer(
           duration: _rail ? duration : Duration.zero,
-          curve: Curves.easeInOut,
+          curve: AppCurves.emphasized,
           padding: EdgeInsets.all(
             collapsedRail ? AppSpacing.sm : AppSpacing.lg,
           ),
@@ -90,7 +99,7 @@ class GlassNavBar extends StatelessWidget {
     if (!_rail) return bar;
     return AnimatedContainer(
       duration: duration,
-      curve: Curves.easeInOut,
+      curve: AppCurves.emphasized,
       width: _expanded ? railWidthExpanded : railWidthCollapsed,
       child: bar,
     );
@@ -111,14 +120,13 @@ class _NavItem extends StatelessWidget {
   final FocusNode? focusNode;
 
   static const double size = kMinInteractiveDimension;
-  static const double _iconSize = 24;
   static const Size _indicatorSize = Size(16, 3);
 
   @override
   Widget build(BuildContext context) {
     return AppFocusable(
       onPressed: onTap,
-      semanticLabel: tab.label,
+      semanticLabel: tab.localizedLabel(context),
       selected: isActive,
       focusNode: focusNode,
       child: SizedBox.square(
@@ -128,7 +136,7 @@ class _NavItem extends StatelessWidget {
           children: [
             Icon(
               tab.icon,
-              size: _iconSize,
+              size: AppSizes.iconMd,
               color: isActive ? AppColors.primaryYellow : AppColors.white,
             ),
             // A second cue besides colour for the active tab.
@@ -138,11 +146,9 @@ class _NavItem extends StatelessWidget {
                 child: Container(
                   width: _indicatorSize.width,
                   height: _indicatorSize.height,
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     color: AppColors.primaryYellow,
-                    borderRadius: BorderRadius.all(
-                      Radius.circular(_indicatorSize.height / 2),
-                    ),
+                    borderRadius: AppRadius.pillAll,
                   ),
                 ),
               ),

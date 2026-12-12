@@ -37,12 +37,27 @@ class ErrorStateView extends StatelessWidget {
     super.key,
     required this.message,
     this.title,
+    this.icon = Icons.error_outline,
+    this.iconColor = AppColors.error,
     this.onRetry,
     this.onBack,
   });
 
+  /// Neutral offline state; uses a non-error cloud icon because being offline
+  /// is not a fault.
+  const ErrorStateView.offline({
+    super.key,
+    this.title = "You're offline",
+    this.message = 'Connect this device to a network, then try again.',
+    this.onRetry,
+    this.onBack,
+  }) : icon = Icons.cloud_off_rounded,
+       iconColor = AppColors.textSecondary;
+
   final String message;
   final String? title;
+  final IconData icon;
+  final Color iconColor;
   final VoidCallback? onRetry;
   final VoidCallback? onBack;
 
@@ -54,7 +69,7 @@ class ErrorStateView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline, color: AppColors.error, size: 48),
+            Icon(icon, color: iconColor, size: AppSizes.iconXl),
             AppSpacing.vGapLg,
             if (title case final title?) ...[
               Text(
