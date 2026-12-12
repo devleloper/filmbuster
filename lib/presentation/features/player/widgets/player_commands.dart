@@ -16,6 +16,9 @@ abstract interface class PlayerCommands {
 
   void selectQuality(PlayerSource source);
 
+  /// Sets a server-side bitrate cap in bits/sec, or `null` for Auto.
+  void selectMaxBitrate(int? maxBitrate);
+
   void selectAudioTrack(String id);
 
   /// Shows the subtitle track [id], or turns subtitles off when it is null.
@@ -23,5 +26,11 @@ abstract interface class PlayerCommands {
 
   void setFillsScreen(bool fillsScreen);
 
+  void adjustVolume(double delta);
+
+  void toggleMute();
+
   void enterVr();
+
+  void enterPip();
 }

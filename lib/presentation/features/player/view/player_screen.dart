@@ -1,16 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/injector.dart';
+import '../../../../core/mode/active_playback_registry.dart';
+import '../../../../core/mode/app_mode_controller.dart';
 import '../../../../core/router/back_navigation.dart';
 import '../../../../core/router/route_args.dart';
+import '../../../../domain/models/app_mode.dart';
 import '../../../../domain/models/player_source.dart';
+import '../../../../domain/repositories/app_preferences.dart';
+import '../../../../domain/repositories/cinema_repository.dart';
 import '../../../theme/app_theme.dart';
 import '../bloc/player_bloc.dart';
 import '../bloc/player_event.dart';
 import '../layouts/player_layout.dart';
 import '../services/playback_engine.dart';
+import '../services/player_platform_native.dart'
+    if (dart.library.js_interop) '../services/player_platform_web.dart';
 import '../vr/services/head_tracker.dart';
 import '../vr/services/vr_camera.dart';
 import '../vr/vr_entrance_route.dart';
@@ -31,8 +40,34 @@ class PlayerScreen extends StatefulWidget {
 
 class _PlayerScreenState extends State<PlayerScreen> implements PlayerCommands {
   late final PlaybackEngine _engine = getIt<PlaybackEngine>();
-  late final PlayerBloc _bloc = PlayerBloc(args: widget.args, engine: _engine)
-    ..add(const PlayerStarted());
+  late final PlayerBloc _bloc = _createBloc()..add(const PlayerStarted());
+
+  PlayerBloc _createBloc() {
+    final modeController = getIt.isRegistered<AppModeController>()
+        ? getIt<AppModeController>()
+        : null;
+    final cinema = getIt.isRegistered<CinemaRepository>()
+        ? getIt<CinemaRepository>()
+        : null;
+    final playbackRegistry = getIt.isRegistered<ActivePlaybackRegistry>()
+        ? getIt<ActivePlaybackRegistry>()
+        : null;
+    final preferences = getIt.isRegistered<AppPreferences>()
+        ? getIt<AppPreferences>()
+        : null;
+    final supportsTranscode =
+        modeController?.capabilities?.features.transcode ?? false;
+
+    return PlayerBloc(
+      args: widget.args,
+      engine: _engine,
+      cinemaRepository: cinema,
+      playbackRegistry: playbackRegistry,
+      preferences: preferences,
+      mode: modeController?.mode ?? AppMode.demo,
+      supportsBitrateCap: supportsTranscode,
+    );
+  }
 
   @override
   void initState() {
@@ -75,6 +110,10 @@ class _PlayerScreenState extends State<PlayerScreen> implements PlayerCommands {
       _bloc.add(PlayerQualitySwitchRequested(source));
 
   @override
+  void selectMaxBitrate(int? maxBitrate) =>
+      _bloc.add(PlayerBitrateCapSelected(maxBitrate));
+
+  @override
   void selectAudioTrack(String id) => _bloc.add(PlayerAudioTrackSelected(id));
 
   @override
@@ -84,6 +123,15 @@ class _PlayerScreenState extends State<PlayerScreen> implements PlayerCommands {
   @override
   void setFillsScreen(bool fillsScreen) =>
       _bloc.add(PlayerFillScreenChanged(fillsScreen));
+
+  @override
+  void adjustVolume(double delta) => _bloc.add(PlayerVolumeAdjusted(delta));
+
+  @override
+  void toggleMute() => _bloc.add(const PlayerMuteToggled());
+
+  @override
+  void enterPip() => unawaited(togglePictureInPicture());
 
   @override
   Future<void> enterVr() async {

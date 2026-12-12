@@ -28,6 +28,7 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
 
   final _statusController = StreamController<PlaybackStatus>.broadcast();
   final _tracksController = StreamController<PlayerTracks>.broadcast();
+  final _errorController = StreamController<String>.broadcast();
   final List<StreamSubscription<Object?>> _subscriptions = [];
 
   late mk.Player _player;
@@ -35,6 +36,7 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
   int _generation = 0;
   bool _created = false;
   bool _hardened = false;
+  double _volume = 100;
   PlaybackStatus _status = PlaybackStatus.empty;
 
   @override
@@ -50,10 +52,16 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
   PlaybackStatus get status => _status;
 
   @override
+  double get volume => _volume;
+
+  @override
   Stream<PlaybackStatus> get statusChanges => _statusController.stream;
 
   @override
   Stream<PlayerTracks> get trackChanges => _tracksController.stream;
+
+  @override
+  Stream<String> get errorMessages => _errorController.stream;
 
   @override
   void create() {
@@ -76,12 +84,27 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
   Future<void> pause() => _player.pause();
 
   @override
+  Future<void> setVolume(double volume) {
+    _volume = volume.clamp(0.0, 100.0);
+    return _player.setVolume(_volume);
+  }
+
+  @override
   Future<void> selectAudioTrack(String id) =>
       _player.setAudioTrack(mk.AudioTrack(id, null, null));
 
   @override
   Future<void> selectSubtitleTrack(String? id) => _player.setSubtitleTrack(
     id == null ? mk.SubtitleTrack.no() : mk.SubtitleTrack(id, null, null),
+  );
+
+  @override
+  Future<void> selectExternalSubtitleTrack(
+    String uri, {
+    String? title,
+    String? language,
+  }) => _player.setSubtitleTrack(
+    mk.SubtitleTrack.uri(uri, title: title, language: language),
   );
 
   @override
@@ -122,6 +145,7 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
     _detach();
     await _statusController.close();
     await _tracksController.close();
+    await _errorController.close();
     if (_created) await _disposeQuietly(_player);
   }
 
@@ -153,7 +177,10 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
         changes.listen(publishStatus),
       stream.tracks.listen(publishTracks),
       stream.track.listen(publishTracks),
-      stream.error.listen((message) => _log.warn('engine error: $message')),
+      stream.error.listen((message) {
+        _log.warn('engine error: $message');
+        if (!_errorController.isClosed) _errorController.add(message);
+      }),
     ]);
   }
 

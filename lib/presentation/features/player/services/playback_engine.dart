@@ -16,9 +16,15 @@ abstract interface class PlaybackEngine {
 
   PlaybackStatus get status;
 
+  /// Current output volume (`0.0..100.0`).
+  double get volume;
+
   Stream<PlaybackStatus> get statusChanges;
 
   Stream<PlayerTracks> get trackChanges;
+
+  /// Diagnostic stream of engine errors (such as expired signed URLs).
+  Stream<String> get errorMessages;
 
   void create();
 
@@ -30,10 +36,19 @@ abstract interface class PlaybackEngine {
 
   Future<void> pause();
 
+  Future<void> setVolume(double volume);
+
   Future<void> selectAudioTrack(String id);
 
   /// Shows the subtitle track [id], or none when [id] is null.
   Future<void> selectSubtitleTrack(String? id);
+
+  /// Loads and selects an external subtitle track (for example WebVTT).
+  Future<void> selectExternalSubtitleTrack(
+    String uri, {
+    String? title,
+    String? language,
+  });
 
   /// Makes the stream reconnect on network errors instead of ending
   /// playback. Applies once per player, after the first frames arrive.

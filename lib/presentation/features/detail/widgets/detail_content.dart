@@ -18,6 +18,7 @@ import '../bloc/detail_cubit.dart';
 import 'detail_cover.dart';
 import 'persons_reel.dart';
 import 'play_section.dart';
+import 'where_to_watch_section.dart';
 
 class DetailContent extends StatefulWidget {
   const DetailContent({
@@ -27,6 +28,13 @@ class DetailContent extends StatefulWidget {
     required this.onBack,
     required this.onPlay,
     required this.onRetrySources,
+    this.savedPosition,
+    this.onResume,
+    this.onOtherSources,
+    this.watchProviders = const WatchProvidersHidden(),
+    this.watchRegion = 'US',
+    this.onWatchRegionChanged,
+    this.onRetryWatchProviders,
   });
 
   static double coverHeightFor(ResponsiveBreakpoint breakpoint) =>
@@ -40,6 +48,13 @@ class DetailContent extends StatefulWidget {
   final VoidCallback onBack;
   final VoidCallback onPlay;
   final VoidCallback onRetrySources;
+  final Duration? savedPosition;
+  final VoidCallback? onResume;
+  final VoidCallback? onOtherSources;
+  final WatchProvidersStatus watchProviders;
+  final String watchRegion;
+  final ValueChanged<String>? onWatchRegionChanged;
+  final VoidCallback? onRetryWatchProviders;
 
   @override
   State<DetailContent> createState() => _DetailContentState();
@@ -112,8 +127,15 @@ class _DetailContentState extends State<DetailContent> {
           child: _DetailBody(
             detail: detail,
             sources: widget.sources,
+            savedPosition: widget.savedPosition,
             onPlay: widget.onPlay,
+            onResume: widget.onResume,
+            onOtherSources: widget.onOtherSources,
             onRetrySources: widget.onRetrySources,
+            watchProviders: widget.watchProviders,
+            watchRegion: widget.watchRegion,
+            onWatchRegionChanged: widget.onWatchRegionChanged,
+            onRetryWatchProviders: widget.onRetryWatchProviders,
           ),
         ),
       ],
@@ -125,14 +147,28 @@ class _DetailBody extends StatelessWidget {
   const _DetailBody({
     required this.detail,
     required this.sources,
+    required this.savedPosition,
     required this.onPlay,
+    required this.onResume,
+    required this.onOtherSources,
     required this.onRetrySources,
+    required this.watchProviders,
+    required this.watchRegion,
+    required this.onWatchRegionChanged,
+    required this.onRetryWatchProviders,
   });
 
   final TmdbMovieDetails detail;
   final SourcesStatus sources;
+  final Duration? savedPosition;
   final VoidCallback onPlay;
+  final VoidCallback? onResume;
+  final VoidCallback? onOtherSources;
   final VoidCallback onRetrySources;
+  final WatchProvidersStatus watchProviders;
+  final String watchRegion;
+  final ValueChanged<String>? onWatchRegionChanged;
+  final VoidCallback? onRetryWatchProviders;
 
   bool get _hasBundledImages =>
       TmdbImageUrl.isBundled(detail.posterPath) ||
@@ -159,9 +195,21 @@ class _DetailBody extends StatelessWidget {
               PlaySection(
                 title: detail.title,
                 sources: sources,
+                savedPosition: savedPosition,
                 onPlay: onPlay,
+                onResume: onResume,
+                onOtherSources: onOtherSources,
                 onRetry: onRetrySources,
               ),
+              if (watchProviders is! WatchProvidersHidden) ...[
+                WhereToWatchSection(
+                  status: watchProviders,
+                  region: watchRegion,
+                  onRegionChanged: onWatchRegionChanged ?? (_) {},
+                  onRetry: onRetryWatchProviders ?? () {},
+                ),
+                AppSpacing.vGapSm,
+              ],
               if (_hasBundledImages) const _DerivedImagesNote(),
               if (detail.trailers.isNotEmpty)
                 _TrailerLink(

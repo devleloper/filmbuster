@@ -7,6 +7,7 @@ import '../../../../widgets/app_icon_button.dart';
 enum PlayerControl {
   back,
   enterVr,
+  pip,
   fullscreen,
   centerPlayPause,
   seekBar,

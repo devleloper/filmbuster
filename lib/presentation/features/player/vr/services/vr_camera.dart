@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../../../core/logging/app_logger.dart';
@@ -13,17 +14,19 @@ import '../../../../../core/logging/app_logger.dart';
 class VrCamera {
   static const _log = AppLogger('VrCamera');
 
-  CameraController? _controller;
+  final _controller = ValueNotifier<CameraController?>(null);
   Future<void>? _opening;
   int _closeCount = 0;
 
-  /// The initialized controller, or null without camera permission or a
-  /// usable camera, or when [close] is called while it opens.
-  Future<CameraController?> open() async {
-    if (_controller?.value.isInitialized ?? false) return _controller;
-    final closeCount = _closeCount;
+  /// The initialized camera; null until [open] succeeds, and again before
+  /// [close] disposes it, so a preview never outlives its controller.
+  ValueListenable<CameraController?> get controller => _controller;
+
+  /// Starts the camera; [controller] stays null without camera permission
+  /// or a usable camera, or when [close] is called while it opens.
+  Future<void> open() async {
+    if (_controller.value != null) return;
     await (_opening ??= _initialize().whenComplete(() => _opening = null));
-    return closeCount == _closeCount ? _controller : null;
   }
 
   /// Releases the camera, once a pending [open] has finished; [open] may
@@ -31,12 +34,13 @@ class VrCamera {
   Future<void> close() async {
     _closeCount++;
     await _opening;
-    final controller = _controller;
-    _controller = null;
+    final controller = _controller.value;
+    _controller.value = null;
     await controller?.dispose();
   }
 
   Future<void> _initialize() async {
+    final closeCount = _closeCount;
     final permission = await Permission.camera.request();
     if (!permission.isGranted) return;
 
@@ -55,7 +59,11 @@ class VrCamera {
     );
     try {
       await controller.initialize();
-      _controller = controller;
+      if (closeCount == _closeCount) {
+        _controller.value = controller;
+      } else {
+        await controller.dispose();
+      }
     } catch (error) {
       _log.error('camera init failed', error);
       unawaited(controller.dispose());

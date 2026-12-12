@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/feedback/app_loading_indicator.dart';
 import '../../../widgets/feedback/app_snack_bar.dart';
@@ -43,8 +44,8 @@ class PlayerLayout extends StatelessWidget {
             buildWhen: (previous, current) => !current.sameSurfaceAs(previous),
             builder: (context, state) => AnimatedSwitcher(
               duration: AppMotion.of(context, AppDurations.slow),
-              switchInCurve: Curves.easeOut,
-              switchOutCurve: Curves.easeIn,
+              switchInCurve: AppCurves.standard,
+              switchOutCurve: AppCurves.exit,
               child: _content(context, state),
             ),
           ),
@@ -54,11 +55,19 @@ class PlayerLayout extends StatelessWidget {
   }
 
   Widget _content(BuildContext context, PlayerState state) {
-    if (state.loading) return const PlayerLoadingView();
+    if (state.loading) {
+      return Stack(
+        children: [
+          const PlayerLoadingView(),
+          if (state.waitingMessage case final message?)
+            _WaitingPill(message: message),
+        ],
+      );
+    }
 
     if (state.failure case final failure?) {
       return ErrorStateView(
-        title: 'Playback error',
+        title: context.l10n.playerErrorTitle,
         message: failure.message,
         onRetry: commands.retry,
         onBack: commands.back,
@@ -77,6 +86,8 @@ class PlayerLayout extends StatelessWidget {
         ),
         if (state.isSeekBuffering)
           const Positioned.fill(child: _SeekBufferingOverlay()),
+        if (state.waitingMessage case final message?)
+          _WaitingPill(message: message),
         VideoGestureControlLayer(
           child: BlocBuilder<PlayerBloc, PlayerState>(
             builder: (context, state) => PlayerOverlay(
@@ -86,6 +97,50 @@ class PlayerLayout extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _WaitingPill extends StatelessWidget {
+  const _WaitingPill({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final localizedMessage = switch (message) {
+      'Getting the file ready…' => l10n.playerWaitingFileReady,
+      'Waiting for the network…' => l10n.playerWaitingNetwork,
+      _ => message,
+    };
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: Center(
+          child: Semantics(
+            liveRegion: true,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.md,
+              ),
+              decoration: const BoxDecoration(
+                color: AppColors.scrimStrong,
+                borderRadius: AppRadius.pillAll,
+                boxShadow: AppShadows.overVideo,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpacing.md,
+                children: [
+                  const AppLoadingIndicator.small(),
+                  Text(localizedMessage, style: AppTextStyles.bodyMedium),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

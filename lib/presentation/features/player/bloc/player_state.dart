@@ -22,6 +22,11 @@ class PlayerState extends Equatable {
     this.sources = const [],
     this.notice,
     this.noticeId = 0,
+    this.waitingMessage,
+    this.maxBitrate,
+    this.supportsBitrateCap = false,
+    this.isMuted = false,
+    this.volume = 100,
   });
 
   final bool loading;
@@ -54,6 +59,19 @@ class PlayerState extends Equatable {
   /// shows again.
   final int noticeId;
 
+  /// Transient waiting pill shown over video on network interruption or
+  /// server-side stream preparation.
+  final String? waitingMessage;
+
+  /// Active server-side bitrate cap in bits/sec, or `null` for Auto.
+  final int? maxBitrate;
+
+  /// Whether the server supports transcode bitrate caps for this stream.
+  final bool supportsBitrateCap;
+
+  final bool isMuted;
+  final double volume;
+
   bool get hasVideo => playback != null;
 
   /// Ignores playback progress, which only moves the controls.
@@ -64,6 +82,7 @@ class PlayerState extends Equatable {
       engineGeneration == other.engineGeneration &&
       fillsScreen == other.fillsScreen &&
       isSeekBuffering == other.isSeekBuffering &&
+      waitingMessage == other.waitingMessage &&
       playback?.aspectRatio == other.playback?.aspectRatio;
 
   @override
@@ -83,6 +102,11 @@ class PlayerState extends Equatable {
     sources,
     notice,
     noticeId,
+    waitingMessage,
+    maxBitrate,
+    supportsBitrateCap,
+    isMuted,
+    volume,
   ];
 
   PlayerState copyWith({
@@ -99,6 +123,13 @@ class PlayerState extends Equatable {
     int? engineGeneration,
     bool? fillsScreen,
     String? notice,
+    String? waitingMessage,
+    bool clearWaitingMessage = false,
+    int? maxBitrate,
+    bool clearMaxBitrate = false,
+    bool? supportsBitrateCap,
+    bool? isMuted,
+    double? volume,
   }) {
     return PlayerState(
       loading: loading ?? this.loading,
@@ -118,6 +149,13 @@ class PlayerState extends Equatable {
       sources: sources,
       notice: notice ?? this.notice,
       noticeId: notice == null ? noticeId : noticeId + 1,
+      waitingMessage: clearWaitingMessage
+          ? null
+          : (waitingMessage ?? this.waitingMessage),
+      maxBitrate: clearMaxBitrate ? null : (maxBitrate ?? this.maxBitrate),
+      supportsBitrateCap: supportsBitrateCap ?? this.supportsBitrateCap,
+      isMuted: isMuted ?? this.isMuted,
+      volume: volume ?? this.volume,
     );
   }
 }
