@@ -1,0 +1,53 @@
+# Checks a pushed release tag vX.Y.Z: the tag matches the version in
+# pubspec.yaml, CHANGELOG.md has a dated section for it, and the client checks
+# pass on the tagged commit. It builds and publishes nothing.
+name: release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Match the tag with pubspec.yaml and CHANGELOG.md
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::Release tags look like vX.Y.Z; got ${TAG}"
+            exit 1
+          fi
+          version="${BASH_REMATCH[1]}"
+          pubspec="$(sed -n 's/^version: \([0-9][0-9.]*\)+[0-9][0-9]*$/\1/p' pubspec.yaml)"
+          if [[ "$pubspec" != "$version" ]]; then
+            echo "::error::Tag ${TAG} does not match version ${pubspec:-<none>} in pubspec.yaml"
+            exit 1
+          fi
+          tool/release_notes.sh "$version" >/dev/null
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: false
+
+      - name: Client checks
+        run: tool/ci.sh
