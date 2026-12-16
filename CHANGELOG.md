@@ -9,7 +9,7 @@ number `N` grows with every store or web build.
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-09
+## [1.0.0] - 2026-12-16
 
 First public release.
 
