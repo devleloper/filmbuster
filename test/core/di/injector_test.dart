@@ -20,8 +20,10 @@ import 'package:filmbuster/domain/repositories/movie_sources_repository.dart';
 import 'package:filmbuster/domain/repositories/open_movie_repository.dart';
 import 'package:filmbuster/domain/repositories/person_repository.dart';
 import 'package:filmbuster/presentation/features/player/services/playback_engine.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/disk_assets.dart';
 import '../../support/shared_preferences.dart';
 
 void main() {
@@ -44,6 +46,20 @@ void main() {
     expect(getIt<MovieSourcesRepository>(), same(getIt<OpenMovieRepository>()));
     expect(getIt.isRegistered<Dio>(), isFalse);
     expect(getIt.isRegistered<TmdbApiService>(), isFalse);
+  });
+
+  testWidgets('demo films speak the language of the interface, not of the '
+      'first preference', (tester) async {
+    tester.platformDispatcher.localesTestValue = const [
+      Locale('kk'),
+      Locale('ru'),
+    ];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    configureDependencies(mode: DataSourceMode.demo, bundle: DiskAssetBundle());
+
+    final films = await tester.runAsync(getIt<MovieRepository>().getPopular);
+
+    expect(films!.first.overview, matches(RegExp('[а-я]')));
   });
 
   test('live wires the API with the given base URL', () {

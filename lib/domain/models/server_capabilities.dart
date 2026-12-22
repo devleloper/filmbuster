@@ -51,15 +51,9 @@ class ServerCapabilities extends Equatable {
     );
   }
 
-  /// Human-readable summary of capabilities enabled on the server.
-  String describeFeatures() {
-    final labels = <String>[
-      if (providers.contains('openmovies')) 'Open movies',
-      if (providers.contains('publicdomain')) 'Public domain',
-      if (features.library) 'Library',
-    ];
-    return labels.isEmpty ? 'TMDB catalogue' : labels.join(' · ');
-  }
+  bool get hasOpenMovies => providers.contains('openmovies');
+
+  bool get hasPublicDomain => providers.contains('publicdomain');
 
   @override
   List<Object?> get props => [version, providers, features];

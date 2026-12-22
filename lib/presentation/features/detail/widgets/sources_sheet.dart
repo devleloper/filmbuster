@@ -1,63 +1,73 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' show Icons;
+import 'package:flutter/widgets.dart';
 
-import '../../../../core/utils/external_url.dart';
 import '../../../../core/utils/media_support.dart';
+import '../../../../domain/models/content_license.dart';
 import '../../../../domain/models/movie_source.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/app_buttons.dart';
+import '../../../widgets/attribution/license_credit.dart';
 import '../../../widgets/glass_sheet.dart';
 import '../../../widgets/selectable_row.dart';
-import '../../../widgets/text_link.dart';
 
-/// Presents the "Choose a source" modal when a title has multiple playable
-/// sources, returning the chosen [MovieSource] when the viewer activates Play.
+/// Asks which source to watch. Choosing a row only marks it; the result is
+/// the marked source once the viewer confirms, null when the sheet is closed.
 Future<MovieSource?> showSourcesSheet(
   BuildContext context, {
+  required String filmTitle,
   required List<MovieSource> sources,
   MovieSource? initialSource,
-}) {
-  return showGlassModal<MovieSource>(
-    context: context,
-    builder: (modalContext) => _SourcesSheetBody(
-      sources: sources,
-      initialSource: initialSource ?? sources.first,
-      onPlay: (selected) => Navigator.of(modalContext).pop(selected),
-    ),
-  );
-}
+}) => showGlassModal<MovieSource>(
+  context: context,
+  builder: (_) => _SourcesSheet(
+    filmTitle: filmTitle,
+    sources: sources,
+    initialSource: initialSource ?? sources.first,
+  ),
+);
 
-class _SourcesSheetBody extends StatefulWidget {
-  const _SourcesSheetBody({
+/// Variants of one release: they share the provider, the licence and the
+/// credit, so these are shown once.
+typedef _Release = ({
+  String providerName,
+  ContentLicense license,
+  String attribution,
+  Uri? sourcePageUrl,
+});
+
+class _SourcesSheet extends StatefulWidget {
+  const _SourcesSheet({
+    required this.filmTitle,
     required this.sources,
     required this.initialSource,
-    required this.onPlay,
   });
 
+  final String filmTitle;
   final List<MovieSource> sources;
   final MovieSource initialSource;
-  final ValueChanged<MovieSource> onPlay;
 
   @override
-  State<_SourcesSheetBody> createState() => _SourcesSheetBodyState();
+  State<_SourcesSheet> createState() => _SourcesSheetState();
 }
 
-class _SourcesSheetBodyState extends State<_SourcesSheetBody> {
+class _SourcesSheetState extends State<_SourcesSheet> {
   late MovieSource _selected = widget.initialSource;
 
-  bool _needsConversion(MovieSource source) =>
-      source.kind == SourceKind.stream &&
-      (source.delivery == SourceDelivery.hls ||
-          (kIsWeb && !isBrowserPlayable(source.mimeType, source.codecs)));
-
-  String _subtitleFor(AppLocalizations l10n, MovieSource source) {
-    final parts = <String>[
-      source.quality,
-      if (source.sizeBytes case final bytes?) _formatBytes(bytes),
-      if (_needsConversion(source)) l10n.detailConvertedForDevice,
-    ];
-    return parts.join(' · ');
+  Map<_Release, List<MovieSource>> get _releases {
+    final releases = <_Release, List<MovieSource>>{};
+    for (final source in widget.sources) {
+      releases
+          .putIfAbsent((
+            providerName: source.providerName,
+            license: source.license,
+            attribution: source.attribution,
+            sourcePageUrl: source.sourcePageUrl,
+          ), () => [])
+          .add(source);
+    }
+    return releases;
   }
 
   @override
@@ -65,47 +75,47 @@ class _SourcesSheetBodyState extends State<_SourcesSheetBody> {
     final l10n = context.l10n;
     return GlassSheet(
       title: l10n.detailChooseSourceTitle,
-      footer: SizedBox(
-        width: double.infinity,
-        child: PrimaryButton(
-          onPressed: () => widget.onPlay(_selected),
-          child: Text(l10n.actionPlay),
-        ),
+      footer: PrimaryButton(
+        icon: Icons.play_arrow,
+        onPressed: () => Navigator.of(context).pop(_selected),
+        child: Text(l10n.actionPlay),
       ),
       child: ListView(
         shrinkWrap: true,
-        padding: GlassSheet.listPadding,
+        padding: GlassSheet.listPadding.copyWith(bottom: 0),
         children: [
-          for (final source in widget.sources) ...[
-            SelectableRow(
-              title: source.providerName,
-              subtitle: _subtitleFor(l10n, source),
-              isSelected: source.id == _selected.id,
-              autofocus: source.id == _selected.id,
-              onTap: () => setState(() => _selected = source),
+          for (final MapEntry(key: release, value: variants)
+              in _releases.entries) ...[
+            Text(
+              '${widget.filmTitle}    /    ${release.providerName}',
+              style: AppTextStyles.action.copyWith(
+                color: AppColors.textCaption,
+              ),
             ),
-            Padding(
-              padding: const EdgeInsets.only(
-                left: AppSpacing.xxxl + AppSpacing.sm,
-                bottom: AppSpacing.sm,
+            const SizedBox(height: 17),
+            for (final source in variants) ...[
+              SelectableRow(
+                title: source.quality,
+                subtitle: _needsConversion(source)
+                    ? l10n.detailConvertedForDevice
+                    : null,
+                trailing: source.sizeBytes == null
+                    ? null
+                    : Text(
+                        l10n.fileSize(source.sizeBytes!),
+                        style: AppTextStyles.fileSize,
+                      ),
+                isSelected: source.id == _selected.id,
+                autofocus: source.id == widget.initialSource.id,
+                onTap: () => setState(() => _selected = source),
               ),
-              child: Wrap(
-                spacing: AppSpacing.sm,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    '${source.license.name} · ${source.attribution}',
-                    style: AppTextStyles.caption,
-                  ),
-                  if (source.sourcePageUrl case final pageUrl?)
-                    TextLink(
-                      label: pageUrl.host,
-                      style: AppTextStyles.caption,
-                      onTap: ExternalUrl.onTapFor(pageUrl),
-                      semanticHint: ExternalUrl.semanticHint,
-                    ),
-                ],
-              ),
+              AppSpacing.vGapXxxs,
+            ],
+            const SizedBox(height: 10),
+            LicenseCredit(
+              license: release.license,
+              attribution: release.attribution,
+              sourceUrl: release.sourcePageUrl,
             ),
           ],
         ],
@@ -113,10 +123,8 @@ class _SourcesSheetBodyState extends State<_SourcesSheetBody> {
     );
   }
 
-  static String _formatBytes(int bytes) {
-    const gb = 1024 * 1024 * 1024;
-    const mb = 1024 * 1024;
-    if (bytes >= gb) return '${(bytes / gb).toStringAsFixed(1)} GB';
-    return '${(bytes / mb).round()} MB';
-  }
+  static bool _needsConversion(MovieSource source) =>
+      source.kind == SourceKind.stream &&
+      (source.delivery == SourceDelivery.hls ||
+          (kIsWeb && !isBrowserPlayable(source.mimeType, source.codecs)));
 }

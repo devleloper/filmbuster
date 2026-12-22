@@ -72,10 +72,7 @@ class _LoadingBlock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppSpacing.md,
       children: [
-        Text(
-          context.l10n.detailWhereToWatchTitle,
-          style: AppTextStyles.titleMedium,
-        ),
+        Text(context.l10n.detailWhereToWatchTitle, style: AppTextStyles.action),
         ShimmerGroup(
           child: Wrap(
             spacing: AppSpacing.sm,
@@ -107,7 +104,7 @@ class _ErrorBlock extends StatelessWidget {
       spacing: AppSpacing.sm,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(l10n.detailWatchProvidersError, style: AppTextStyles.bodyMedium),
+        Text(l10n.detailWatchProvidersError, style: AppTextStyles.note),
         TextLink(label: l10n.actionRetry, icon: null, onTap: onRetry),
       ],
     );
@@ -139,10 +136,7 @@ class _LoadedBlock extends StatelessWidget {
           spacing: AppSpacing.md,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text(
-              l10n.detailWhereToWatchTitle,
-              style: AppTextStyles.titleMedium,
-            ),
+            Text(l10n.detailWhereToWatchTitle, style: AppTextStyles.action),
             TextLink(
               label: l10n.detailRegionButton(result.region),
               icon: Icons.chevron_right_rounded,
@@ -157,7 +151,7 @@ class _LoadedBlock extends StatelessWidget {
             children: [
               Text(
                 l10n.detailNotAvailableInRegion(result.region),
-                style: AppTextStyles.bodyMedium,
+                style: AppTextStyles.note,
               ),
               TextLink(
                 label: l10n.detailChangeRegion,
@@ -221,7 +215,7 @@ class _ProviderLogo extends StatelessWidget {
             fallback: Container(
               width: AppSizes.providerLogo,
               height: AppSizes.providerLogo,
-              color: AppColors.glassSurfaceStrong,
+              color: AppColors.surfaceRaised,
               alignment: Alignment.center,
               padding: const EdgeInsets.all(AppSpacing.xxs),
               child: Text(

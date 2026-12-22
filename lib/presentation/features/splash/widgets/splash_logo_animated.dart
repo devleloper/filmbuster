@@ -24,15 +24,7 @@ class SplashLogoAnimated extends StatefulWidget {
 
 class _SplashLogoAnimatedState extends State<SplashLogoAnimated>
     with SingleTickerProviderStateMixin {
-  static const _curve = Curves.easeInOutCubic;
-  static const _splashSize = Size(
-    HeaderLogoLayout.splashWidth,
-    HeaderLogoLayout.splashHeight,
-  );
-  static const _headerSize = Size(
-    HeaderLogoLayout.width,
-    HeaderLogoLayout.height,
-  );
+  static const _curve = AppCurves.enter;
 
   late final AnimationController _controller;
 
@@ -69,23 +61,27 @@ class _SplashLogoAnimatedState extends State<SplashLogoAnimated>
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final padding = MediaQuery.paddingOf(context);
-    final r = ResponsiveLayout.of(context);
+    final layout = ResponsiveLayout.of(context);
+    final headerLogo = HeaderLogoLayout.of(layout);
     // The splash sits above the shell, so it clears the rail itself.
-    final leftInset = DeviceDetector.isLeanback(context)
-        ? math.max(padding.left, AdaptiveScaffold.leanbackContentInset)
-        : padding.left;
-    final headerTopLeft = Offset(
-      leftInset + r.horizontalPadding,
-      padding.top + HeaderLogoLayout.top,
-    );
+    final left = DeviceDetector.isLeanback(context)
+        ? math.max(
+            layout.stillMargin,
+            AdaptiveScaffold.leanbackContentInset + AppSpacing.sm,
+          )
+        : layout.stillMargin;
+    final headerTopLeft = Offset(left, layout.headerTop + headerLogo.top);
 
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
         final t = _curve.transform(_controller.value);
         final backgroundOpacity = 1 - const Interval(0.5, 1).transform(t);
-        final logoSize = Size.lerp(_splashSize, _headerSize, t)!;
+        final logoSize = Size.lerp(
+          HeaderLogoLayout.splashSize,
+          headerLogo.size,
+          t,
+        )!;
         final centred = Alignment.center.inscribe(logoSize, Offset.zero & size);
         final logo = Offset.lerp(centred.topLeft, headerTopLeft, t)! & logoSize;
         return Stack(

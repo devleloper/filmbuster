@@ -1,8 +1,7 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart'
     show
         AnimationStyle,
+        Icons,
         Material,
         MaterialLocalizations,
         MaterialType,
@@ -11,15 +10,16 @@ import 'package:flutter/widgets.dart';
 
 import '../../core/utils/device_detector.dart';
 import '../../core/utils/responsive.dart';
+import '../../l10n/l10n.dart';
 import '../theme/app_theme.dart';
+import 'app_icon_button.dart';
+import 'glass_surface.dart';
 
-/// Presents modal content on a frosted surface: a content-sized bottom sheet on
-/// compact touch and pointer layouts, or a centred dialog (up to
-/// [AppSizes.dialogMaxWidth]) on medium+ widths and leanback layouts.
+/// Presents modal content on a frosted surface: a bottom sheet on phones, a
+/// centred dialog on wider windows and in leanback.
 ///
 /// When [title] is provided, the modal wraps [builder] (and optional [footer])
-/// in a [GlassSheet]. Transitions collapse to zero duration under reduced
-/// motion.
+/// in a [GlassSheet].
 Future<T?> showGlassModal<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -28,11 +28,12 @@ Future<T?> showGlassModal<T>({
   bool barrierDismissible = true,
   bool useRootNavigator = true,
   String? barrierLabel,
+  double maxWidth = AppSizes.dialogMaxWidth,
+  Color barrierColor = AppColors.scrimModal,
 }) {
   final useDialog =
       DeviceDetector.isLeanback(context) ||
-      ResponsiveLayout.of(context).breakpoint != ResponsiveBreakpoint.compact;
-  final reduced = AppMotion.reduced(context);
+      !ResponsiveLayout.of(context).isCompact;
 
   Widget buildContent(BuildContext modalContext) {
     final child = builder(modalContext);
@@ -45,16 +46,16 @@ Future<T?> showGlassModal<T>({
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.transparent,
-      barrierColor: AppColors.scrimStrong,
+      barrierColor: barrierColor,
       isDismissible: barrierDismissible,
       enableDrag: barrierDismissible,
       useRootNavigator: useRootNavigator,
-      sheetAnimationStyle: reduced
-          ? AnimationStyle.noAnimation
-          : const AnimationStyle(
-              duration: AppDurations.medium,
-              reverseDuration: AppDurations.fast,
-            ),
+      sheetAnimationStyle: AnimationStyle(
+        duration: AppMotion.fade(context, AppDurations.sheetEnter),
+        reverseDuration: AppMotion.fade(context, AppDurations.sheetExit),
+        curve: AppCurves.enter,
+        reverseCurve: AppCurves.exit,
+      ),
       builder: (sheetContext) {
         final maxHeight =
             MediaQuery.sizeOf(sheetContext).height *
@@ -65,11 +66,12 @@ Future<T?> showGlassModal<T>({
             constraints: BoxConstraints(maxHeight: maxHeight),
             child: _GlassModalScope(
               isDialog: false,
-              hasSurface: true,
-              child: GlassSheetSurface(
+              child: GlassSurface(
+                tint: GlassTint.dense,
                 borderRadius: AppRadius.sheetTop,
                 child: SafeArea(
                   top: false,
+                  minimum: const EdgeInsets.only(bottom: 10),
                   child: SizedBox(
                     width: double.infinity,
                     child: buildContent(sheetContext),
@@ -89,9 +91,9 @@ Future<T?> showGlassModal<T>({
     barrierLabel:
         barrierLabel ??
         MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: AppColors.scrimStrong,
+    barrierColor: barrierColor,
     useRootNavigator: useRootNavigator,
-    transitionDuration: reduced ? Duration.zero : AppDurations.medium,
+    transitionDuration: AppMotion.fade(context, AppDurations.dialogEnter),
     pageBuilder: (dialogContext, _, _) {
       final maxHeight =
           MediaQuery.sizeOf(dialogContext).height *
@@ -104,16 +106,15 @@ Future<T?> showGlassModal<T>({
           child: Center(
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: AppSizes.dialogMaxWidth,
+                maxWidth: maxWidth,
                 maxHeight: maxHeight,
               ),
               child: Material(
                 type: MaterialType.transparency,
                 child: _GlassModalScope(
                   isDialog: true,
-                  hasSurface: true,
-                  child: GlassSheetSurface(
-                    borderRadius: AppRadius.xlAll,
+                  child: GlassSurface(
+                    tint: GlassTint.dense,
                     child: SizedBox(
                       width: double.infinity,
                       child: buildContent(dialogContext),
@@ -127,35 +128,36 @@ Future<T?> showGlassModal<T>({
       );
     },
     transitionBuilder: (animContext, animation, _, child) {
-      if (AppMotion.reduced(animContext)) return child;
       final curved = CurvedAnimation(
         parent: animation,
-        curve: AppCurves.standard,
+        curve: AppCurves.enter,
         reverseCurve: AppCurves.exit,
       );
-      return FadeTransition(
-        opacity: curved,
-        child: ScaleTransition(
-          scale: Tween<double>(
-            begin: AppFocus.pressScale,
-            end: 1,
-          ).animate(curved),
-          child: child,
-        ),
+      final faded = FadeTransition(opacity: curved, child: child);
+      if (AppMotion.reduced(animContext)) return faded;
+      return ScaleTransition(
+        scale: Tween<double>(
+          begin: AppFocus.pressScale,
+          end: 1,
+        ).animate(curved),
+        child: faded,
       );
     },
   );
 }
 
-/// Frosted sheet with a title above a scrollable [child] and an optional pinned
-/// [footer], sized to its content up to [AppSizes.modalMaxHeightFactor].
+/// A title and a close button above a scrollable [child] and an optional
+/// pinned [footer], sized to its content.
+///
+/// [showGlassModal] puts it on a frosted surface; elsewhere it draws its own.
 class GlassSheet extends StatelessWidget {
   const GlassSheet({
     super.key,
     required this.title,
     required this.child,
     this.footer,
-    this.borderRadius,
+    this.onClose,
+    this.dense = false,
   });
 
   final String title;
@@ -165,16 +167,21 @@ class GlassSheet extends StatelessWidget {
   /// scrolling.
   final Widget? footer;
 
-  /// Overrides the surface corner radii when used outside [showGlassModal].
-  final BorderRadius? borderRadius;
+  /// Defaults to popping the route that shows the sheet.
+  final VoidCallback? onClose;
+
+  /// Tightens the header for a short menu.
+  final bool dense;
+
+  static const double horizontalPadding = AppSpacing.xxl;
 
   /// Padding for a list inside the sheet. The top inset keeps the focus ring
   /// of the first row clear of the list's clip edge.
   static const EdgeInsets listPadding = EdgeInsets.fromLTRB(
-    AppSpacing.xxxl,
+    horizontalPadding,
     AppFocus.ringExtent,
-    AppSpacing.xxxl,
-    AppSpacing.xl,
+    horizontalPadding,
+    AppSpacing.lg,
   );
 
   @override
@@ -182,123 +189,111 @@ class GlassSheet extends StatelessWidget {
     final scope = _GlassModalScope.maybeOf(context);
     final footer = this.footer;
 
-    final body = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final body = Stack(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xxxl,
-            AppSpacing.xl,
-            AppSpacing.xxxl,
-            AppSpacing.md,
-          ),
-          child: Text(title, style: AppTextStyles.titleLarge),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: dense
+                  ? const EdgeInsets.fromLTRB(AppSpacing.xl, 10, 8, 0)
+                  : const EdgeInsets.fromLTRB(
+                      horizontalPadding,
+                      AppSpacing.xl,
+                      10,
+                      AppSpacing.sm,
+                    ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(title, style: AppTextStyles.subsection),
+                    ),
+                  ),
+                  AppIconButton(
+                    icon: Icons.close,
+                    semanticLabel: context.l10n.actionClose,
+                    onPressed: onClose ?? () => Navigator.maybePop(context),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(child: child),
+            if (footer != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  horizontalPadding,
+                  AppSpacing.sm,
+                  horizontalPadding,
+                  AppSpacing.xxl,
+                ),
+                child: SizedBox(width: double.infinity, child: footer),
+              ),
+          ],
         ),
-        Flexible(child: child),
-        if (footer != null) _SheetFooter(child: footer),
+        if (scope != null && !scope.isDialog && !dense)
+          const Positioned(
+            top: 9,
+            left: 0,
+            right: 0,
+            child: Center(child: _Grabber()),
+          ),
       ],
     );
 
-    if (scope?.hasSurface ?? false) return body;
-
-    final maxHeight =
-        MediaQuery.sizeOf(context).height * AppSizes.modalMaxHeightFactor;
-    final radius = borderRadius ?? AppRadius.sheetTop;
-
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: GlassSheetSurface(
-        borderRadius: radius,
-        child: SafeArea(
-          top: false,
-          bottom: radius == AppRadius.sheetTop,
-          child: body,
-        ),
-      ),
-    );
+    if (scope != null) return body;
+    return GlassSurface(tint: GlassTint.dense, child: body);
   }
 }
 
-class _SheetFooter extends StatelessWidget {
-  const _SheetFooter({required this.child});
+/// The rows of a short menu inside a dense [GlassSheet].
+class GlassSheetOptions extends StatelessWidget {
+  const GlassSheetOptions({super.key, required this.children});
 
-  final Widget child;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: AppColors.border)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: child,
-        ),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.lg,
       ),
+      child: Column(spacing: AppSpacing.xxxs, children: children),
     );
   }
 }
 
-/// The frosted surface of a sheet, dialog, or status banner.
-class GlassSheetSurface extends StatelessWidget {
-  const GlassSheetSurface({
-    super.key,
-    this.padding = EdgeInsets.zero,
-    this.borderRadius = AppRadius.sheetTop,
-    required this.child,
-  });
+class _Grabber extends StatelessWidget {
+  const _Grabber();
 
-  final EdgeInsetsGeometry padding;
-  final BorderRadius borderRadius;
-  final Widget child;
-
-  static const double _blurSigma = 12;
-  static const BorderSide _edge = BorderSide(
-    width: 0.5,
-    color: AppColors.borderStrong,
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+    width: 44,
+    height: AppSpacing.xxs,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.indicator,
+        borderRadius: AppRadius.pillAll,
+      ),
+    ),
   );
-
-  @override
-  Widget build(BuildContext context) {
-    final border = borderRadius == AppRadius.sheetTop
-        ? const Border(top: _edge, left: _edge, right: _edge)
-        : const Border.fromBorderSide(_edge);
-
-    return ClipRRect(
-      borderRadius: borderRadius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: _blurSigma, sigmaY: _blurSigma),
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            color: AppColors.glassSheet,
-            borderRadius: borderRadius,
-            border: border,
-          ),
-          child: child,
-        ),
-      ),
-    );
-  }
 }
 
+/// Tells a [GlassSheet] that it already sits on a surface, and of which kind.
 class _GlassModalScope extends InheritedWidget {
-  const _GlassModalScope({
-    required this.isDialog,
-    required this.hasSurface,
-    required super.child,
-  });
+  const _GlassModalScope({required this.isDialog, required super.child});
 
   final bool isDialog;
-  final bool hasSurface;
 
   static _GlassModalScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_GlassModalScope>();
 
   @override
   bool updateShouldNotify(_GlassModalScope oldWidget) =>
-      oldWidget.isDialog != isDialog || oldWidget.hasSurface != hasSurface;
+      oldWidget.isDialog != isDialog;
 }

@@ -9,7 +9,7 @@ class AppProgressBar extends StatelessWidget {
     required this.value,
     this.height = AppSizes.progressTrack,
     this.trackColor = AppColors.scrimMedium,
-    this.fillColor = AppColors.primaryYellow,
+    this.fillColor = AppColors.accent,
     this.semanticLabel,
     this.semanticValue,
   });
@@ -44,7 +44,7 @@ class AppProgressBar extends StatelessWidget {
               widthFactor: clamped,
               heightFactor: 1,
               duration: AppMotion.of(context, AppDurations.fast),
-              curve: AppCurves.standard,
+              curve: AppCurves.enter,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: fillColor,

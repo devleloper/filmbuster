@@ -88,6 +88,8 @@ void main() {
         voteAverage: 7.9,
         releaseDate: '2016-11-10',
         overview: 'Linguist meets visitors.',
+        genres: ['Drama'],
+        runtime: 116,
       );
       expect(
         details.toSummary(),
@@ -99,6 +101,8 @@ void main() {
           voteAverage: 7.9,
           releaseDate: '2016-11-10',
           overview: 'Linguist meets visitors.',
+          genres: ['Drama'],
+          runtime: 116,
         ),
       );
     });

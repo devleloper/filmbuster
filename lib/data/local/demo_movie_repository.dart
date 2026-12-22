@@ -4,41 +4,54 @@ import '../../domain/models/tmdb_movie.dart';
 import '../../domain/models/tmdb_movie_details.dart';
 import '../../domain/repositories/movie_repository.dart';
 import 'bundled_catalog.dart';
+import 'catalog_contents.dart';
 
-/// Rails are deterministic orderings of the same bundled titles: popular is
-/// the curated order, top rated is newest first, trending is oldest first.
+/// Rails are orderings of the same bundled titles: popular is the curated
+/// order, top rated is newest first, trending is the showcase order.
 class DemoMovieRepository implements MovieRepository {
-  const DemoMovieRepository(this._catalog);
+  /// [languageCode] is asked on every read, so films loaded after a language
+  /// change have texts in the new language.
+  const DemoMovieRepository(
+    this._catalog, {
+    String Function() languageCode = _english,
+  }) : _languageCode = languageCode;
 
   static const int _fuzzyMatchThreshold = 60;
 
   final BundledCatalog _catalog;
+  final String Function() _languageCode;
+
+  static String _english() => 'en';
 
   @override
-  Future<List<TmdbMovie>> getPopular() => _summaries();
+  Future<List<TmdbMovie>> getPopular() =>
+      _summaries((catalog) => catalog.order);
 
   @override
-  Future<List<TmdbMovie>> getTopRated() => _byYear(newestFirst: true);
+  Future<List<TmdbMovie>> getTopRated() async {
+    final movies = await getPopular();
+    return movies..sort((a, b) {
+      final byYear = (b.releaseYear ?? 0).compareTo(a.releaseYear ?? 0);
+      return byYear != 0 ? byYear : a.title.compareTo(b.title);
+    });
+  }
 
   @override
-  Future<List<TmdbMovie>> getTrending() => _byYear(newestFirst: false);
+  Future<List<TmdbMovie>> getTrending() =>
+      _summaries((catalog) => catalog.showcase);
 
-  /// Every other catalogue title counts as similar; there are no trailers,
-  /// since demo mode works offline without TMDB videos.
+  /// Six films are no ground for recommendations, and trailers need TMDB, so
+  /// both stay empty.
   @override
   Future<TmdbMovieDetails> getDetails(int tmdbId) async {
-    final details = (await _catalog.load()).movies[tmdbId];
+    final details = (await _catalog.load()).movie(
+      tmdbId,
+      languageCode: _languageCode(),
+    );
     if (details == null) {
       throw const NotFoundFailure(message: NotFoundFailure.movieMessage);
     }
-    final similar = await _summaries();
-    return details.copyWith(
-      similar: [
-        for (final movie in similar)
-          if (movie.id != tmdbId) movie,
-      ],
-      trailers: const [],
-    );
+    return details;
   }
 
   /// Unranked: the caller orders the results.
@@ -46,7 +59,7 @@ class DemoMovieRepository implements MovieRepository {
   Future<List<TmdbMovie>> search(String query) async {
     final needle = query.trim().toLowerCase();
     if (needle.isEmpty) return const [];
-    final movies = await _summaries();
+    final movies = await getPopular();
     return [
       for (final movie in movies)
         if (_matchesTitle(movie.title, needle)) movie,
@@ -57,17 +70,14 @@ class DemoMovieRepository implements MovieRepository {
       title.toLowerCase().contains(needle) ||
       tokenSortSimilarity(needle, title) >= _fuzzyMatchThreshold;
 
-  Future<List<TmdbMovie>> _byYear({required bool newestFirst}) async {
-    final movies = await _summaries();
-    return movies..sort((a, b) {
-      final byYear = (a.releaseYear ?? 0).compareTo(b.releaseYear ?? 0);
-      final ordered = newestFirst ? -byYear : byYear;
-      return ordered != 0 ? ordered : a.title.compareTo(b.title);
-    });
-  }
-
-  Future<List<TmdbMovie>> _summaries() async {
+  Future<List<TmdbMovie>> _summaries(
+    List<int> Function(CatalogContents catalog) idsOf,
+  ) async {
     final catalog = await _catalog.load();
-    return [for (final movie in catalog.ordered) movie.toSummary()];
+    final languageCode = _languageCode();
+    return [
+      for (final id in idsOf(catalog))
+        catalog.movie(id, languageCode: languageCode)!.toSummary(),
+    ];
   }
 }

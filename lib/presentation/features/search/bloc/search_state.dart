@@ -8,7 +8,13 @@ sealed class SearchState extends Equatable {
 }
 
 class SearchInitial extends SearchState {
-  const SearchInitial();
+  const SearchInitial({this.suggestions = const []});
+
+  /// Films to pick from without typing.
+  final List<TmdbMovie> suggestions;
+
+  @override
+  List<Object?> get props => [suggestions];
 }
 
 class SearchLoading extends SearchState {

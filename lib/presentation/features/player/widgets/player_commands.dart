@@ -24,7 +24,10 @@ abstract interface class PlayerCommands {
   /// Shows the subtitle track [id], or turns subtitles off when it is null.
   void selectSubtitleTrack(String? id);
 
+  /// Zooms the video until it covers the window, or fits it back.
   void setFillsScreen(bool fillsScreen);
+
+  void toggleFullscreen();
 
   void adjustVolume(double delta);
 

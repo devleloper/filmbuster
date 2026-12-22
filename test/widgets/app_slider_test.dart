@@ -196,9 +196,9 @@ void main() {
             const Rect.fromLTRB(8, 22, _width / 2, 26),
             const Radius.circular(2),
           ),
-          color: AppColors.primaryYellow,
+          color: AppColors.accent,
         )
-        ..circle(x: _width / 2, y: 24, radius: 8, color: AppColors.white),
+        ..circle(x: _width / 2, y: 24, radius: 8, color: AppColors.textPrimary),
     );
   });
 
@@ -271,7 +271,7 @@ void main() {
       expect(
         find.byType(AppSlider),
         paints
-          ..circle(color: AppColors.white)
+          ..circle(color: AppColors.textPrimary)
           ..rrect(color: AppFocus.haloColor)
           ..rrect(color: AppFocus.ringColor),
       );

@@ -1,4 +1,5 @@
 import 'package:filmbuster/domain/models/tmdb_movie.dart';
+import 'package:filmbuster/presentation/widgets/app_progress_bar.dart';
 import 'package:filmbuster/presentation/widgets/movie_poster_card.dart';
 import 'package:filmbuster/presentation/widgets/movie_poster_reel.dart';
 import 'package:flutter/material.dart';
@@ -6,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app.dart';
 import '../support/mocks.dart';
-import '../support/opacity.dart';
 import '../support/test_view.dart';
 
 final _manyMovies = Fixtures.movies(20);
@@ -15,9 +15,7 @@ final _manyMovies = Fixtures.movies(20);
 Future<void> _pumpReel(WidgetTester tester) async {
   useViewSize(tester, referencePhone, pixelRatio: 3);
   await tester.pumpWidget(
-    inApp(
-      MoviePosterReel(movies: _manyMovies, onMovieTap: (_) {}, staggered: true),
-    ),
+    inApp(MoviePosterReel(movies: _manyMovies, onMovieTap: (_) {})),
   );
 }
 
@@ -34,9 +32,6 @@ Future<void> _flingToEnd(WidgetTester tester) async {
 
 int _mountedCards() =>
     find.byType(MoviePosterCard, skipOffstage: false).evaluate().length;
-
-double _firstCardOpacity(WidgetTester tester) =>
-    paintedOpacityOf(tester, find.byType(MoviePosterCard).first);
 
 void main() {
   group('with a few movies', () {
@@ -55,9 +50,45 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Open movie 2'));
+      await tester.tap(find.bySemanticsLabel('Open movie 2'));
 
       expect(opened, movies[1]);
+    });
+
+    testWidgets('its heading counts the movies for the eye only', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        inApp(
+          MoviePosterReel(movies: movies, title: 'Popular', onMovieTap: (_) {}),
+        ),
+      );
+
+      expect(find.text('03'), findsOneWidget);
+      expect(find.bySemanticsLabel('03'), findsNothing);
+      expect(
+        tester.getSemantics(find.text('Popular')),
+        isSemantics(label: 'Popular', isHeader: true),
+      );
+    });
+
+    testWidgets('watch progress is drawn and read out per movie', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        inApp(
+          MoviePosterReel(
+            movies: movies,
+            onMovieTap: (_) {},
+            progressOf: (movie) => movie.id == 2 ? 0.5 : null,
+            progressLabelOf: (movie) => 'halfway',
+          ),
+        ),
+      );
+
+      expect(find.byType(AppProgressBar), findsOneWidget);
+      expect(find.bySemanticsLabel('Open movie 1'), findsOneWidget);
+      expect(find.bySemanticsLabel('Open movie 2, halfway'), findsOneWidget);
     });
 
     testWidgets('renders nothing without movies', (tester) async {
@@ -77,50 +108,12 @@ void main() {
     });
   });
 
-  group('scrolling a long reel', () {
-    testWidgets('keeps only the cards near the viewport mounted', (
-      tester,
-    ) async {
-      await _pumpReel(tester);
-      await tester.pumpAndSettle();
+  testWidgets('scrolling a long reel keeps only the cards near the viewport '
+      'mounted', (tester) async {
+    await _pumpReel(tester);
 
-      await _flingToEnd(tester);
+    await _flingToEnd(tester);
 
-      expect(_mountedCards(), lessThanOrEqualTo(8));
-    });
-
-    testWidgets('the first cards fade in one after another', (tester) async {
-      await _pumpReel(tester);
-      await tester.pump();
-
-      expect(_firstCardOpacity(tester), lessThan(1));
-      await tester.pumpAndSettle();
-      expect(_firstCardOpacity(tester), 1);
-    });
-
-    testWidgets('cards scrolled back into view do not enter again', (
-      tester,
-    ) async {
-      await _pumpReel(tester);
-      await tester.pumpAndSettle();
-      await _flingToEnd(tester);
-
-      _reelPosition(tester).jumpTo(0);
-      await tester.pump();
-
-      expect(_firstCardOpacity(tester), 1);
-    });
-
-    testWidgets('cards appear without an entrance when motion is reduced', (
-      tester,
-    ) async {
-      reduceMotion(tester);
-
-      await _pumpReel(tester);
-      await tester.pump();
-
-      expect(_firstCardOpacity(tester), 1);
-      expect(tester.binding.hasScheduledFrame, isFalse);
-    });
+    expect(_mountedCards(), lessThanOrEqualTo(8));
   });
 }

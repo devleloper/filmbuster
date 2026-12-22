@@ -1,13 +1,14 @@
+import 'package:filmbuster/l10n/app_localizations.dart';
 import 'package:filmbuster/presentation/theme/app_theme.dart';
 import 'package:filmbuster/presentation/widgets/adaptive/adaptive_scaffold.dart';
 import 'package:filmbuster/presentation/widgets/app_focusable.dart';
 import 'package:filmbuster/presentation/widgets/navigation/app_tab.dart';
 import 'package:filmbuster/presentation/widgets/navigation/glass_nav_bar.dart';
-import 'package:filmbuster/presentation/widgets/navigation/gradient_bottom_fade.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/inter.dart';
 import '../../support/test_view.dart';
 
 const _poster = Key('first-poster');
@@ -15,9 +16,9 @@ const _background = Key('background');
 
 Widget _homeLikeBody() => Scaffold(
   backgroundColor: AppColors.transparent,
-  body: DecoratedBox(
+  body: ColoredBox(
     key: _background,
-    decoration: AppGradients.screenBackgroundDecoration,
+    color: AppColors.background,
     child: SafeArea(
       child: SizedBox(
         height: 300,
@@ -42,11 +43,15 @@ Future<void> _pump(
   AppTab currentTab = AppTab.home,
   List<AppTab> tabs = AppTab.defaultTabs,
   Map<AppTab, FocusNode> railFocusNodes = const {},
+  Locale locale = const Locale('en'),
 }) {
   useViewSize(tester, size);
   return tester.pumpWidget(
     MaterialApp(
       theme: buildAppTheme(),
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: AdaptiveScaffold(
         leanback: leanback,
         body: body ?? _homeLikeBody(),
@@ -60,6 +65,8 @@ Future<void> _pump(
 }
 
 void main() {
+  setUpAll(loadInter);
+
   const sizes = {
     'iPad Air 13 portrait': Size(1024, 1366),
     'iPad Air 13 landscape': Size(1366, 1024),
@@ -113,7 +120,7 @@ void main() {
       );
     });
 
-    testWidgets('the expanded rail keeps every item at full size', (
+    testWidgets('the rail keeps its place and size while focused', (
       tester,
     ) async {
       final home = FocusNode();
@@ -125,22 +132,12 @@ void main() {
         railFocusNodes: {AppTab.home: home},
         body: const SizedBox.expand(),
       );
+      final resting = tester.getRect(find.byType(GlassNavBar));
 
       home.requestFocus();
       await tester.pumpAndSettle();
 
-      final items = find.descendant(
-        of: find.byType(GlassNavBar),
-        matching: find.byType(AppFocusable),
-      );
-      expect(items, findsNWidgets(AppTab.defaultTabs.length));
-      for (final item in items.evaluate()) {
-        expect(
-          tester.getSize(find.byWidget(item.widget)),
-          const Size.square(kMinInteractiveDimension),
-        );
-      }
-      expect(tester.takeException(), isNull);
+      expect(tester.getRect(find.byType(GlassNavBar)), resting);
     });
 
     testWidgets('passes custom tabs through to the rail with full-size items', (
@@ -194,12 +191,15 @@ void main() {
     );
 
     final bar = tester.getRect(find.byType(GlassNavBar));
-    expect(bodyPadding.bottom, screen.height - bar.top);
+    expect(
+      bodyPadding.bottom,
+      greaterThanOrEqualTo(screen.height - bar.top + AppSpacing.sm),
+    );
     expect(bar.bottom, lessThan(screen.height - homeIndicator));
   });
 
-  testWidgets('leanback layout reports the dark lower half of the bottom fade '
-      'to the body as bottom padding', (tester) async {
+  testWidgets('leanback layout keeps the body off the bottom edge of the '
+      'screen', (tester) async {
     const screen = Size(1280, 800);
     late EdgeInsets bodyPadding;
     await _pump(
@@ -214,8 +214,7 @@ void main() {
       ),
     );
 
-    final fade = tester.getRect(find.byType(GradientBottomFade));
-    expect(bodyPadding.bottom, screen.height - fade.center.dy);
+    expect(bodyPadding.bottom, AppSpacing.giant);
   });
 
   testWidgets('the touch bar is as tall as GlassNavBar.barHeight', (
@@ -248,6 +247,30 @@ void main() {
     expect(tablet.width, phone.width);
     expect(tablet.center.dx, moreOrLessEquals(1366 / 2));
   });
+
+  for (final locale in AppLocalizations.supportedLocales) {
+    for (final width in [320.0, 360.0, 390.0]) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('the touch bottom bar fits a ${width.toInt()} dp phone at '
+            'text size $scale (${locale.languageCode})', (tester) async {
+          useTextScale(tester, scale);
+          await _pump(
+            tester,
+            Size(width, 640),
+            leanback: false,
+            locale: locale,
+            body: const SizedBox.expand(),
+          );
+          await tester.pump();
+
+          expect(tester.takeException(), isNull);
+          final bar = tester.getRect(find.byType(GlassNavBar));
+          expect(bar.left, greaterThanOrEqualTo(0));
+          expect(bar.right, lessThanOrEqualTo(width));
+        });
+      }
+    }
+  }
 
   testWidgets(
     'the touch bottom bar is not rebuilt while the keyboard slides in',
@@ -323,7 +346,7 @@ void main() {
 
     for (final tab in AppTab.defaultTabs) {
       testWidgets(
-        'Left from the first item focuses ${tab.label}, the current tab',
+        'Left from the first item focuses ${tab.name}, the current tab',
         (tester) async {
           final nodes = await pumpLeanback(tester, currentTab: tab);
           nodes[2].requestFocus();
@@ -349,31 +372,6 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pump();
       expect(nodes[0].hasPrimaryFocus, isTrue);
-    });
-  });
-
-  group('with reduced motion', () {
-    testWidgets('the leanback rail expands instantly', (tester) async {
-      final home = FocusNode();
-      addTearDown(home.dispose);
-      reduceMotion(tester);
-      await _pump(
-        tester,
-        const Size(1366, 1024),
-        leanback: true,
-        railFocusNodes: {AppTab.home: home},
-        body: const SizedBox.expand(),
-      );
-
-      home.requestFocus();
-      await tester.pump();
-      await tester.pump();
-
-      expect(tester.binding.hasScheduledFrame, isFalse);
-      expect(
-        tester.getSize(find.byType(GlassNavBar)).width,
-        GlassNavBar.railWidthExpanded,
-      );
     });
   });
 }

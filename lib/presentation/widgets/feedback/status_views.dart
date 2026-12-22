@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../theme/app_theme.dart';
 import '../app_buttons.dart';
 import 'app_loading_indicator.dart';
@@ -21,7 +22,7 @@ class LoadingStateView extends StatelessWidget {
             AppSpacing.vGapLg,
             Text(
               message,
-              style: AppTextStyles.bodyMuted,
+              style: AppTextStyles.note,
               textAlign: TextAlign.center,
             ),
           ],
@@ -47,8 +48,8 @@ class ErrorStateView extends StatelessWidget {
   /// is not a fault.
   const ErrorStateView.offline({
     super.key,
-    this.title = "You're offline",
-    this.message = 'Connect this device to a network, then try again.',
+    required String this.title,
+    required this.message,
     this.onRetry,
     this.onBack,
   }) : icon = Icons.cloud_off_rounded,
@@ -74,14 +75,14 @@ class ErrorStateView extends StatelessWidget {
             if (title case final title?) ...[
               Text(
                 title,
-                style: AppTextStyles.titleLarge,
+                style: AppTextStyles.subsection,
                 textAlign: TextAlign.center,
               ),
               AppSpacing.vGapSm,
             ],
             Text(
               message,
-              style: AppTextStyles.bodyMedium,
+              style: AppTextStyles.note,
               textAlign: TextAlign.center,
             ),
             if (onRetry != null || onBack != null) ...[
@@ -94,12 +95,12 @@ class ErrorStateView extends StatelessWidget {
                   if (onRetry != null)
                     PrimaryButton(
                       onPressed: onRetry,
-                      child: const Text('Retry'),
+                      child: Text(context.l10n.actionRetry),
                     ),
                   if (onBack != null)
                     SecondaryButton(
                       onPressed: onBack,
-                      child: const Text('Go Back'),
+                      child: Text(context.l10n.commonGoBack),
                     ),
                 ],
               ),
@@ -136,11 +137,11 @@ class EmptyStateView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: AppColors.textTertiary, size: 64),
+            Icon(icon, color: AppColors.textSecondary, size: 64),
             AppSpacing.vGapLg,
             Text(
               title,
-              style: AppTextStyles.headlineMedium.copyWith(
+              style: AppTextStyles.subsection.copyWith(
                 color: AppColors.textSecondary,
               ),
               textAlign: TextAlign.center,
@@ -149,7 +150,7 @@ class EmptyStateView extends StatelessWidget {
               AppSpacing.vGapSm,
               Text(
                 description,
-                style: AppTextStyles.bodyMuted,
+                style: AppTextStyles.note,
                 textAlign: TextAlign.center,
               ),
             ],

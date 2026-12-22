@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/app_focusable.dart';
 
@@ -57,7 +58,7 @@ class _CameraPermissionWarningState extends State<CameraPermissionWarning> {
                   AppSpacing.hGapSm,
                   Flexible(
                     child: Text(
-                      'Camera permission required. Tap to open settings.',
+                      context.l10n.vrCameraPermission,
                       style: AppTextStyles.caption.copyWith(
                         color: AppColors.error,
                       ),

@@ -12,11 +12,16 @@ class AttributionSection extends StatelessWidget {
     required this.title,
     required this.children,
     this.description,
+    this.titleStyle = AppTextStyles.subsection,
   });
+
+  /// Vertical distance between the parts of a section and between sections.
+  static const double gap = 22;
 
   final String title;
   final String? description;
   final List<Widget> children;
+  final TextStyle titleStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -30,13 +35,18 @@ class AttributionSection extends StatelessWidget {
           Semantics(
             container: true,
             header: true,
-            child: Text(title, style: AppTextStyles.titleLarge),
+            child: Text(title, style: titleStyle),
           ),
           if (description case final description?) ...[
-            AppSpacing.vGapXs,
-            Text(description, style: AppTextStyles.bodyMedium),
+            const SizedBox(height: gap),
+            Text(
+              description,
+              style: AppTextStyles.body.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
           ],
-          for (final child in children) ...[AppSpacing.vGapMd, child],
+          for (final child in children) ...[const SizedBox(height: gap), child],
         ],
       ),
     );

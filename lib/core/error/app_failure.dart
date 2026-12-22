@@ -134,6 +134,18 @@ class ParsingFailure extends AppFailure {
   }) : super(message ?? 'Unexpected response from the server.');
 }
 
+/// What keeps a film from starting.
+enum PlaybackProblem { noSource, noAddress, neverStarted }
+
+class PlaybackFailure extends AppFailure {
+  const PlaybackFailure(this.problem) : super('The film could not be played.');
+
+  final PlaybackProblem problem;
+
+  @override
+  String toString() => '$runtimeType: ${problem.name}';
+}
+
 class UnknownFailure extends AppFailure {
   const UnknownFailure({
     String? message,

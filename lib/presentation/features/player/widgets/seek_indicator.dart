@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
 
 /// A badge for a skip of [seconds] that pops up beside the screen centre and
@@ -77,11 +78,11 @@ class _SeekIndicatorState extends State<SeekIndicator>
                 children: [
                   Icon(
                     rewinds ? Icons.fast_rewind : Icons.fast_forward,
-                    color: AppColors.white,
+                    color: AppColors.textPrimary,
                     size: 40,
                   ),
                   Text(
-                    '${widget.seconds.abs()} s',
+                    context.l10n.playerSeconds(widget.seconds.abs()),
                     style: AppTextStyles.captionStrong,
                   ),
                 ],

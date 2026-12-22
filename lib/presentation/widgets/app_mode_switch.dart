@@ -5,13 +5,12 @@ import 'package:flutter/material.dart' show Icons, kMinInteractiveDimension;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../core/utils/device_detector.dart';
-import '../../core/utils/responsive.dart';
 import '../../domain/models/app_mode.dart';
 import '../../l10n/l10n.dart';
 import '../theme/app_theme.dart';
 import 'app_focusable.dart';
 import 'feedback/app_loading_indicator.dart';
+import 'glass_surface.dart';
 
 /// Segmented Demo / Cinema mode switch with a sliding yellow thumb, status
 /// glyph when Cinema has no server, and full keyboard/D-pad traversal.
@@ -67,30 +66,11 @@ class _AppModeSwitchState extends State<AppModeSwitch> {
     }
   }
 
-  TextStyle _labelStyle(BuildContext context) {
-    final r = ResponsiveLayout.of(context);
-    final isCompactTouch =
-        DeviceDetector.inputKindOf(context) == InputKind.touch &&
-        r.breakpoint == ResponsiveBreakpoint.compact;
-    return isCompactTouch
-        ? AppTextStyles.captionStrong
-        : r.scaleText(AppTextStyles.labelMedium);
-  }
-
-  double _glyphSize(BuildContext context) {
-    final r = ResponsiveLayout.of(context);
-    final isCompactTouch =
-        DeviceDetector.inputKindOf(context) == InputKind.touch &&
-        r.breakpoint == ResponsiveBreakpoint.compact;
-    return isCompactTouch ? AppSizes.iconSm : r.scaled(AppSizes.iconSm);
-  }
-
   @override
   Widget build(BuildContext context) {
     final targetProgress = widget.mode == AppMode.demo ? 0.0 : 1.0;
     final duration = AppMotion.of(context, AppDurations.fast);
-    final baseStyle = _labelStyle(context);
-    final glyphSize = _glyphSize(context);
+    const baseStyle = AppTextStyles.label;
     final switching = widget.isSwitching;
     final switchingToDemo = switching && widget.mode == AppMode.cinema;
     final switchingToCinema = switching && widget.mode == AppMode.demo;
@@ -127,11 +107,11 @@ class _AppModeSwitchState extends State<AppModeSwitch> {
 
     return Semantics(
       container: true,
-      label: 'App mode',
+      label: context.l10n.modeGroupLabel,
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(end: targetProgress),
         duration: duration,
-        curve: AppCurves.emphasized,
+        curve: AppCurves.enter,
         builder: (context, progress, _) {
           final demoUnselectedColor = _demoHovered && !switching
               ? AppColors.textPrimary
@@ -141,33 +121,29 @@ class _AppModeSwitchState extends State<AppModeSwitch> {
               : AppColors.textSecondary;
 
           final demoColor = Color.lerp(
-            AppColors.black,
+            AppColors.onAccent,
             demoUnselectedColor,
             progress,
           )!;
           final cinemaColor = Color.lerp(
             cinemaUnselectedColor,
-            AppColors.black,
+            AppColors.onAccent,
             progress,
           )!;
 
           return _SlidingPillLayout(
             progress: progress,
-            trackPadding: AppSpacing.xxxs,
+            trackPadding: AppSpacing.xxs,
             minHitSize: kMinInteractiveDimension,
             textDirection: Directionality.of(context),
             children: [
-              const DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: AppColors.glassSurfaceStrong,
-                  shape: StadiumBorder(
-                    side: BorderSide(color: AppColors.borderStrong),
-                  ),
-                ),
+              const GlassSurface(
+                borderRadius: AppRadius.pillAll,
+                child: SizedBox.expand(),
               ),
               const DecoratedBox(
                 decoration: ShapeDecoration(
-                  color: AppColors.primaryYellow,
+                  color: AppColors.accent,
                   shape: StadiumBorder(),
                 ),
               ),
@@ -198,7 +174,6 @@ class _AppModeSwitchState extends State<AppModeSwitch> {
                 hovered: _cinemaHovered && !cinemaSelected && !switching,
                 showSpinner: switchingToCinema,
                 showStatusGlyph: showNoServerGlyph,
-                statusGlyphSize: glyphSize,
                 textStyle: baseStyle.copyWith(color: cinemaColor),
                 focusNode: widget.cinemaFocusNode,
                 interactive: !cinemaSelected || cinemaNoServerAction,
@@ -236,7 +211,6 @@ class _ModeSegment extends StatelessWidget {
     required this.onPressed,
     required this.onHoverChanged,
     this.showStatusGlyph = false,
-    this.statusGlyphSize = AppSizes.iconSm,
     this.focusNode,
   });
 
@@ -247,19 +221,21 @@ class _ModeSegment extends StatelessWidget {
   final bool hovered;
   final bool showSpinner;
   final bool showStatusGlyph;
-  final double statusGlyphSize;
   final TextStyle textStyle;
   final bool interactive;
   final VoidCallback? onPressed;
   final ValueChanged<bool>? onHoverChanged;
   final FocusNode? focusNode;
 
+  static const double _labelPadding = 17.5;
+  static const double _glyphSize = 18;
+
   @override
   Widget build(BuildContext context) {
     final labelRow = Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.xs,
+        horizontal: _labelPadding,
+        vertical: AppSpacing.sm,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -269,7 +245,7 @@ class _ModeSegment extends StatelessWidget {
             const SizedBox(width: AppSpacing.xxs),
             Icon(
               Icons.cloud_off_rounded,
-              size: statusGlyphSize,
+              size: _glyphSize,
               applyTextScaling: true,
               color: textStyle.color,
             ),

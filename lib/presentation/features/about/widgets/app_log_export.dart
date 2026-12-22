@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/logging/log_buffer.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../widgets/app_buttons.dart';
 import '../../../widgets/feedback/app_snack_bar.dart';
 
@@ -15,7 +16,7 @@ class AppLogExport extends StatelessWidget {
   Future<void> _copy(BuildContext context) async {
     final text = log.export();
     if (text.isEmpty) {
-      _confirm(context, 'The app log is empty');
+      _confirm(context, context.l10n.aboutLogEmpty);
       return;
     }
     try {
@@ -23,11 +24,11 @@ class AppLogExport extends StatelessWidget {
     } on PlatformException {
       // A browser may deny clipboard access.
       if (context.mounted) {
-        showErrorSnackBar(context, "Couldn't copy the app log");
+        showErrorSnackBar(context, context.l10n.aboutLogCopyFailed);
       }
       return;
     }
-    if (context.mounted) _confirm(context, 'App log copied');
+    if (context.mounted) _confirm(context, context.l10n.aboutLogCopied);
   }
 
   static void _confirm(BuildContext context, String message) {
@@ -42,7 +43,7 @@ class AppLogExport extends StatelessWidget {
       alignment: AlignmentDirectional.centerStart,
       child: SecondaryButton(
         onPressed: () => _copy(context),
-        child: const Text('Copy app log'),
+        child: Text(context.l10n.aboutCopyLog),
       ),
     );
   }

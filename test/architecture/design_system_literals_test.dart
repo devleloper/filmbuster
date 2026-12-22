@@ -7,7 +7,6 @@ import '../support/source_files.dart';
 final _literals = <String, RegExp>{
   'Color(0x': RegExp(r'Color\(0x'),
   'Colors.': RegExp(r'(^|[^A-Za-z])Colors\.'),
-  'poppinsText(': RegExp(r'poppinsText\('),
   'Duration(': RegExp(r'Duration\((milli)?seconds'),
   'fontSize: <number>': RegExp(r'fontSize: \d'),
   'Radius.circular(<number>)': RegExp(r'(Border)?Radius\.circular\(\d'),
@@ -19,11 +18,10 @@ final _literals = <String, RegExp>{
 const _featureBudget = <String, int>{
   'Color(0x': 0,
   'Colors.': 0,
-  'poppinsText(': 0,
-  'Duration(': 31,
-  'fontSize: <number>': 2,
+  'Duration(': 29,
+  'fontSize: <number>': 1,
   'Radius.circular(<number>)': 3,
-  'TextStyle(': 4,
+  'TextStyle(': 1,
 };
 
 Map<String, List<String>> _findLiterals(String directory) {

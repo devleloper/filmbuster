@@ -73,16 +73,12 @@ void main() {
     await tester.pumpWidget(
       inApp(
         Center(
-          child: TextLink(
-            label: 'Source',
-            style: AppTextStyles.labelMedium.copyWith(fontSize: 12),
-            onTap: () {},
-          ),
+          child: TextLink(label: 'Source', onTap: () {}),
         ),
       ),
     );
 
-    expect(tester.getSize(find.byIcon(Icons.open_in_new_rounded)).height, 24);
+    expect(tester.getSize(find.byIcon(Icons.open_in_new)).height, 32);
   });
 
   testWidgets('shows the focus ring on focus and activates on Enter', (

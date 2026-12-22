@@ -97,6 +97,21 @@ class PlayerFillScreenChanged extends PlayerEvent {
   List<Object?> get props => [fillsScreen];
 }
 
+class PlayerFullscreenToggled extends PlayerEvent {
+  const PlayerFullscreenToggled();
+}
+
+/// Fullscreen changed without the player's button, such as by Escape in a
+/// browser or by the green button of a macOS window.
+class PlayerFullscreenChanged extends PlayerEvent {
+  const PlayerFullscreenChanged(this.isFullscreen);
+
+  final bool isFullscreen;
+
+  @override
+  List<Object?> get props => [isFullscreen];
+}
+
 class PlayerVolumeAdjusted extends PlayerEvent {
   const PlayerVolumeAdjusted(this.delta);
 

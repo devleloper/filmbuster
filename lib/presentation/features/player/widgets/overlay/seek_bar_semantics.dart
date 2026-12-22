@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../../l10n/l10n.dart';
 import '../../models/playback_status.dart';
 import '../../models/seek_steps.dart';
 import '../../utils/duration_format.dart';
@@ -22,12 +23,15 @@ class SeekBarSemantics extends StatelessWidget {
   final ValueChanged<int> onSeekBy;
   final Widget child;
 
-  String _describe(Duration position) =>
-      '${formatPlaybackDuration(position)} of '
-      '${formatPlaybackDuration(status.duration)}';
+  String _describe(AppLocalizations l10n, Duration position) =>
+      l10n.playerElapsed(
+        formatPlaybackDuration(position),
+        formatPlaybackDuration(status.duration),
+      );
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final duration = status.duration;
     final current = pendingSeekTarget ?? status.position;
     final seekable = duration > Duration.zero;
@@ -36,13 +40,13 @@ class SeekBarSemantics extends StatelessWidget {
     return Semantics(
       container: true,
       slider: true,
-      label: 'Seek',
-      value: _describe(current),
+      label: l10n.playerSeek,
+      value: _describe(l10n, current),
       increasedValue: seekable
-          ? _describe(status.clampToMedia(current + step))
+          ? _describe(l10n, status.clampToMedia(current + step))
           : null,
       decreasedValue: seekable
-          ? _describe(status.clampToMedia(current - step))
+          ? _describe(l10n, status.clampToMedia(current - step))
           : null,
       onIncrease: seekable ? () => onSeekBy(skipSeconds) : null,
       onDecrease: seekable ? () => onSeekBy(-skipSeconds) : null,

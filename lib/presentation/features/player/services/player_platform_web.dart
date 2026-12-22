@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:js_interop';
+import 'dart:ui' show Size;
 
 import '../../../../domain/models/playback_session.dart';
 
@@ -36,6 +38,44 @@ PlaybackProfile detectPlaybackProfile() {
 
 /// Feature-detects browser Picture-in-Picture support.
 bool isPictureInPictureSupported() => _pictureInPictureEnabled?.toDart ?? false;
+
+@JS('document.fullscreenEnabled')
+external JSBoolean? get _fullscreenEnabled;
+
+@JS('document.fullscreenElement')
+external JSAny? get _fullscreenElement;
+
+@JS('document.addEventListener')
+external void _addDocumentListener(JSString type, JSFunction listener);
+
+@JS('document.removeEventListener')
+external void _removeDocumentListener(JSString type, JSFunction listener);
+
+/// Whether fullscreen gives the video more room than the page has. Safari on
+/// an iPhone has no fullscreen for a page.
+bool fullscreenEnlarges(Size window) => _fullscreenEnabled?.toDart ?? false;
+
+/// Reports when the page enters or leaves fullscreen, whoever asked for it,
+/// and when the browser refuses to enter it.
+Stream<bool> get fullscreenChanges {
+  late final StreamController<bool> changes;
+  final types = ['fullscreenchange'.toJS, 'fullscreenerror'.toJS];
+  final listener = ((JSAny? _) => changes.add(_fullscreenElement != null)).toJS;
+  changes = StreamController(
+    onListen: () {
+      for (final type in types) {
+        _addDocumentListener(type, listener);
+      }
+    },
+    onCancel: () {
+      for (final type in types) {
+        _removeDocumentListener(type, listener);
+      }
+      unawaited(changes.close());
+    },
+  );
+  return changes.stream;
+}
 
 /// Toggles browser Picture-in-Picture on the active video element.
 Future<bool> togglePictureInPicture() async {

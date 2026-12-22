@@ -33,7 +33,7 @@ void main() {
     );
 
     expect(find.text('Cannot connect to the server.'), findsOneWidget);
-    expect(find.text('Go Back'), findsNothing);
+    expect(find.text('Go back'), findsNothing);
     await tester.tap(find.text('Retry'));
     expect(retries, 1);
   });
@@ -92,7 +92,15 @@ void main() {
       'offline copy', (tester) async {
     var retries = 0;
     await tester.pumpWidget(
-      inApp(Center(child: ErrorStateView.offline(onRetry: () => retries++))),
+      inApp(
+        Center(
+          child: ErrorStateView.offline(
+            title: "You're offline",
+            message: 'Connect this device to a network, then try again.',
+            onRetry: () => retries++,
+          ),
+        ),
+      ),
     );
 
     final icon = tester.widget<Icon>(find.byIcon(Icons.cloud_off_rounded));
@@ -100,6 +108,10 @@ void main() {
     expect(icon.color, isNot(AppColors.error));
     expect(icon.size, AppSizes.iconXl);
     expect(find.text("You're offline"), findsOneWidget);
+    expect(
+      find.text('Connect this device to a network, then try again.'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Retry'));
     expect(retries, 1);

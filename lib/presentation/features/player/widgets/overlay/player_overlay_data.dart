@@ -1,4 +1,5 @@
 import '../../../../../domain/models/player_source.dart';
+import '../../../../../domain/models/tmdb_movie.dart';
 import '../../bloc/player_state.dart';
 import '../../models/playback_status.dart';
 import '../../models/player_tracks.dart';
@@ -9,50 +10,84 @@ class PlayerOverlayData {
     required this.status,
     this.tracks = PlayerTracks.empty,
     this.sources = const [],
+    this.sourceSizes = const {},
     this.currentSource,
     this.isSwitchingQuality = false,
+    this.isBuffering = false,
     this.fillsScreen = false,
+    this.isFullscreen = false,
+    this.fullscreenZooms = false,
     this.pendingSeekTarget,
-    this.artworkPath,
     this.movieTitle,
-    this.waitingMessage,
+    this.movie,
     this.maxBitrate,
     this.supportsBitrateCap = false,
-    this.isMuted = false,
+    this.supportsPip = false,
+    this.supportsVr = false,
   });
 
   /// The controls for [state], which has video once loading is over.
-  PlayerOverlayData.of(PlayerState state)
-    : this(
-        status: state.playback!,
-        tracks: state.tracks,
-        sources: state.sources,
-        currentSource: state.currentSource,
-        isSwitchingQuality: state.isSwitchingQuality,
-        fillsScreen: state.fillsScreen,
-        pendingSeekTarget: state.pendingSeekTarget,
-        artworkPath: state.artworkPath,
-        movieTitle: state.movieTitle,
-        waitingMessage: state.waitingMessage,
-        maxBitrate: state.maxBitrate,
-        supportsBitrateCap: state.supportsBitrateCap,
-        isMuted: state.isMuted,
-      );
+  PlayerOverlayData.of(
+    PlayerState state, {
+    TmdbMovie? movie,
+    Map<String, int> sourceSizes = const {},
+    required bool supportsPip,
+    required bool supportsVr,
+    required bool fullscreenZooms,
+  }) : this(
+         status: state.playback!,
+         tracks: state.tracks,
+         sources: state.sources,
+         sourceSizes: sourceSizes,
+         currentSource: state.currentSource,
+         isSwitchingQuality: state.isSwitchingQuality,
+         isBuffering: state.isBuffering,
+         fillsScreen: state.fillsScreen,
+         isFullscreen: state.isFullscreen,
+         fullscreenZooms: fullscreenZooms,
+         pendingSeekTarget: state.pendingSeekTarget,
+         movieTitle: state.movieTitle,
+         movie: movie,
+         maxBitrate: state.maxBitrate,
+         supportsBitrateCap: state.supportsBitrateCap,
+         supportsPip: supportsPip,
+         supportsVr: supportsVr,
+       );
 
   final PlaybackStatus status;
   final PlayerTracks tracks;
   final List<PlayerSource> sources;
+
+  /// File sizes in bytes by the URL of the source, as far as they are known.
+  final Map<String, int> sourceSizes;
   final PlayerSource? currentSource;
   final bool isSwitchingQuality;
+  final bool isBuffering;
+
+  /// The video is zoomed until it covers the window.
   final bool fillsScreen;
+  final bool isFullscreen;
+
+  /// The window has no more room to take, so the fullscreen control zooms the
+  /// video instead.
+  final bool fullscreenZooms;
 
   /// Where the viewer asked to seek, until playback gets there.
   final Duration? pendingSeekTarget;
 
-  final String? artworkPath;
   final String? movieTitle;
-  final String? waitingMessage;
+  final TmdbMovie? movie;
   final int? maxBitrate;
   final bool supportsBitrateCap;
-  final bool isMuted;
+  final bool supportsPip;
+  final bool supportsVr;
+
+  /// The fullscreen control offers the way back.
+  bool get isEnlarged => isFullscreen || fillsScreen;
+
+  /// The fullscreen control changes the zoom and not fullscreen.
+  bool get fullscreenControlZooms =>
+      !isFullscreen && (fillsScreen || fullscreenZooms);
+
+  bool get hasQualityChoice => sources.isNotEmpty || supportsBitrateCap;
 }

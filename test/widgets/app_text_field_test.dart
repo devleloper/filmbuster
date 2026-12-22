@@ -5,11 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app.dart';
-import '../support/poppins.dart';
+import '../support/inter.dart';
 import '../support/test_view.dart';
 
 void main() {
-  setUpAll(loadPoppins);
+  setUpAll(loadInter);
 
   testWidgets('renders label above the field, hint, and helper text', (
     tester,

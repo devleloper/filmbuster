@@ -2,34 +2,31 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../../theme/app_durations.dart';
+
+/// Why the controls stay on screen for now.
+enum OverlayHold { paused, seeking, menu, screenReader }
+
 /// Whether the player controls are on screen. They hide on their own
-/// [idleTimeout] after the last [show].
+/// [idleTimeout] after the last [show], unless something holds them.
 class OverlayVisibilityController extends ChangeNotifier {
   OverlayVisibilityController() {
     _restartTimer();
   }
 
-  static const idleTimeout = Duration(seconds: 3);
+  static const idleTimeout = AppDurations.playerIdle;
 
+  final Set<OverlayHold> _holds = {};
   bool _visible = true;
-  bool _pinned = false;
   Timer? _timer;
 
   bool get visible => _visible;
 
-  /// Keeps the controls on screen with no auto-hide, for screen reader
-  /// users. Unpinning restarts the auto-hide timer.
-  bool get pinned => _pinned;
-
-  set pinned(bool value) {
-    if (_pinned == value) return;
-    _pinned = value;
-    if (value) {
-      _timer?.cancel();
-      _setVisible(true);
-    } else if (_visible) {
-      _restartTimer();
-    }
+  void setHeld(OverlayHold reason, {required bool held}) {
+    final changed = held ? _holds.add(reason) : _holds.remove(reason);
+    if (!changed) return;
+    if (held && reason == OverlayHold.screenReader) _setVisible(true);
+    _restartTimer();
   }
 
   void show() {
@@ -37,15 +34,13 @@ class OverlayVisibilityController extends ChangeNotifier {
     _restartTimer();
   }
 
+  /// Hides the controls at once. For screen reader users they stay: once
+  /// gone, they would leave nothing to focus.
   void hide() {
+    if (_holds.contains(OverlayHold.screenReader)) return;
     _timer?.cancel();
-    if (!_pinned) _setVisible(false);
+    _setVisible(false);
   }
-
-  /// Suspends the auto-hide until [release].
-  void hold() => _timer?.cancel();
-
-  void release() => _restartTimer();
 
   void _setVisible(bool value) {
     if (_visible == value) return;
@@ -55,7 +50,7 @@ class OverlayVisibilityController extends ChangeNotifier {
 
   void _restartTimer() {
     _timer?.cancel();
-    if (!_pinned) _timer = Timer(idleTimeout, hide);
+    if (_visible && _holds.isEmpty) _timer = Timer(idleTimeout, hide);
   }
 
   @override

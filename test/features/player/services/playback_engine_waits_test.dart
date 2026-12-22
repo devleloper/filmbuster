@@ -86,6 +86,12 @@ void main() {
       );
     });
 
+    test('is false while the previous stream reports from far ahead', () async {
+      reportSoon(_playing);
+
+      expect(await engine.playsOnPastWithin(Duration.zero, _within), isFalse);
+    });
+
     test('is true once playback moves past the proof distance', () async {
       reportSoon(
         _playing.copyWith(

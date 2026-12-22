@@ -5,10 +5,10 @@ breaking the rest of it. It covers the shape of the code and the rules that
 keep it that way. The code's doc comments are the API reference.
 
 Filmbuster is a Flutter app for iOS, Android, macOS and the web. It browses
-movie metadata and plays openly licensed films. Without configuration it runs
-on a bundled catalogue (demo mode); given a backend URL it reads TMDB data
-through that backend (live mode). The same build adapts to touch screens,
-desktops and TV remotes.
+movie metadata and plays films. It starts on a bundled catalogue of openly
+licensed films (Demo); in the app the viewer can switch it to a server of
+their own, which supplies TMDB data and films (Cinema). The same build adapts
+to touch screens, desktops and TV remotes.
 
 ## Layers
 
@@ -52,7 +52,9 @@ lib/
 │  ├─ config/         AppConfig (compile-time values), DataSourceMode
 │  ├─ di/             injector.dart, the composition root
 │  ├─ error/          AppFailure and its subtypes, the uncaught-error handlers
-│  ├─ licenses/       license texts Flutter's NOTICES lacks, content credits
+│  ├─ licenses/       license texts Flutter's NOTICES lacks
+│  ├─ mode/           AppModeController, which switches between Demo and
+│  │                  Cinema at run time, and ends playback before it
 │  ├─ logging/        AppLogger (prints in debug builds, keeps the recent
 │  │                  lines in memory in every build for About to copy,
 │  │                  strips URL queries), LogBuffer
@@ -65,11 +67,12 @@ lib/
 │  │                  AppMode, …
 │  └─ repositories/   MovieRepository, PersonRepository,
 │                     MovieSourcesRepository, OpenMovieRepository,
-│                     AppPreferences
+│                     CinemaRepository, AppPreferences
 ├─ data/
 │  ├─ local/          BundledCatalog, the demo repositories, AppPreferencesImpl
 │  ├─ remote/         TmdbApiService, MovieSourcesApiService, api_guard.dart
 │  └─ repositories/   live repository implementations
+├─ l10n/              ARB files, generated texts, wording of errors and terms
 └─ presentation/
    ├─ theme/          design tokens
    ├─ widgets/        design-system components and shared widgets
@@ -129,38 +132,46 @@ AppFailure (sealed)
 ├─ NotFoundFailure    404, or nothing usable in the answer
 ├─ ValidationFailure  the server rejected the request
 ├─ ParsingFailure     the payload does not match the contract
+├─ PlaybackFailure    a film that cannot be played
 └─ UnknownFailure     anything else
 ```
 
 `guardApiCall` in `data/remote/api_guard.dart` wraps each API call and uses
-`FailureMapper` to convert transport errors. Each failure carries a `message`
-written for the user; views show that message and never a stringified
-exception. In a `catch` block, use `error.toAppFailure(stackTrace)`.
+`FailureMapper` to convert transport errors. Views show
+`context.l10n.failure(failure)`, the only source of failure copy in every
+language, and never a stringified exception or the failure's own `message`,
+which is for logs. In a `catch` block, use `error.toAppFailure(stackTrace)`.
 
 Parsing is strict. A response of the wrong shape is a `ParsingFailure`, never
 an empty list, so a broken backend is reported instead of showing "nothing
 found".
 
-## Data sources: demo and live
+## Data sources: Demo and Cinema
 
-One compile-time value picks the data source. An empty or missing
-`API_BASE_URL` means demo mode; any other value means live mode.
-`AppConfig.dataSource` derives the mode, and `core/di/injector.dart` is the
-only place that branches on it.
+The viewer picks the data source at run time. The app starts in Demo;
+`AppModeController` in `core/mode/` switches to Cinema once the viewer has
+accepted the consent, and remembers the choice. Until a server answers, Home
+shows how to connect one. The server address is entered in the app, or
+pre-filled from `API_BASE_URL`.
 
-| Interface | Demo | Live |
+`core/di/injector.dart` is the only place that branches on the mode. It keeps
+the registrations of a mode in a `get_it` scope of their own, and a switch
+replaces that scope, so the modes share no cache, watch history or session.
+
+| Interface | Demo | Cinema |
 | --- | --- | --- |
 | `MovieRepository` | `DemoMovieRepository` | `MovieRepositoryImpl` |
 | `PersonRepository` | `DemoPersonRepository` | `PersonRepositoryImpl` |
 | `MovieSourcesRepository` | `BundledCatalog` | `MovieSourcesRepositoryImpl` |
 | `OpenMovieRepository` | `BundledCatalog` | `BundledCatalog` |
 
-- Demo mode registers no `Dio`, so it cannot send a request. Live mode never
+- Demo mode registers no `Dio`, so it cannot send a request. Cinema never
   falls back to bundled data.
 - Widgets learn the mode only from values their `*Screen` passes in, such as
   `HomeLayout(isDemo:)`.
-- `assets/demo/catalog.json` holds movie details in the API's shape plus an
-  `openMovie` block with license, attribution, source page and streams.
+- `assets/demo/catalog.json` holds movie details in the API's shape, plus a
+  tagline, the studio, Russian translations and an `openMovie` block with
+  license, attribution, source page and streams.
   `BundledCatalog` parses it once and checks every reference; a damaged file
   is a `ParsingFailure`. The catalogue contains only CC BY and public-domain
   films, each credited in the app and in `NOTICE`, and no TMDB data.
@@ -199,8 +210,8 @@ current tab, under the tab bar.
 
 Route arguments are typed objects passed as `extra` and declared in
 `core/router/route_args.dart`. `extra` is lost on deep links and web reloads,
-so a route that cannot work without it redirects: `/player` without
-`PlayerRouteArgs` goes to Home. Back buttons call `context.popOrGoHome()`,
+so a route that cannot work without it leaves: `/player` without
+`PlayerRouteArgs` goes back, or to Home when there is nothing behind it. Back buttons call `context.popOrGoHome()`,
 which also works when a screen was opened directly from a link.
 
 ## Layout modes
@@ -214,7 +225,7 @@ from the input kind, not the screen width:
 | --- | --- | --- |
 | `directional` (TV remote, D-pad) | `MediaQuery.navigationModeOf` is `directional` | leanback |
 | `touch` | iOS and Android | touch, at any width |
-| `pointer` | macOS, Windows, Linux | leanback from 900 dp, touch below |
+| `pointer` | macOS, Windows, Linux | leanback from 1000 dp, touch below |
 
 `main.dart` switches the app to directional navigation on an Android TV
 (`DeviceDetector.detectTelevision`) or when built with
@@ -225,31 +236,33 @@ Leanback layouts must work with arrows and Enter alone: every control takes
 focus, and traversal order is set with `FocusTraversalOrder` where the visual
 order is not enough. In leanback the tabs move to a side rail.
 `AdaptiveScaffold` reports the space its navigation covers to the body as
-safe-area padding: in leanback the rail on the left and the dark lower half
-of the bottom fade, on touch layouts the bottom bar. Lists inside a tab use
+safe-area padding: in leanback the rail on the left and a margin at the
+bottom, on touch layouts the bottom bar. Lists inside a tab use
 `SafeArea(bottom: false)` and pad their end with
 `MediaQuery.paddingOf(context).bottom`. The tabs are the `AppTab` values;
 the router builds one shell branch per value, in that order.
 
 **How big: breakpoints.** `ResponsiveLayout.of(context)` maps the window width
-to a breakpoint (compact, medium, large, xlarge) with a `scaleFactor`, page
-gutters and the poster card size. Scale a dimension with `r.scaled(base)`
-and a text style with `r.scaleText(style)`. A size that belongs to one
-feature lives in that feature and switches on `r.breakpoint`. Body text is
-capped at `ResponsiveLayout.maxTextWidth`. A horizontal rail such as
-`MoviePosterReel` or `PersonsReel` spans the full width and insets its title
-and first card by the page gutter itself, so screens place it unpadded.
+to a breakpoint: compact below 650 dp, medium below 1000 dp, expanded from
+there. The pointer layout changes at the same 1000 dp, so the side rail and
+the wide page geometry always come together. Each breakpoint has its own
+margins, gutters and poster size in logical pixels; nothing is multiplied by
+the window size. A size that belongs to one feature lives in that feature
+(`ShowcaseMetrics`, `FilmPageMetrics`) and depends on the breakpoint and, where
+a page has to fit a low window, on its height. Text is capped at
+`ResponsiveLayout.maxTextWidth`. A horizontal rail such as `MoviePosterReel`
+spans the full width and insets its title and first card by the page margin
+itself, so screens place it unpadded.
 
 ## Design system
 
 The app draws its own components. `MaterialApp`, `Scaffold` and `Navigator`
 are used as infrastructure, but Material visuals such as `AppBar`,
-`ElevatedButton` or `Slider` are not. `SliverAppBar` is used on Detail for
-its collapsing behaviour only; its content is design-system widgets.
+`ElevatedButton` or `Slider` are not.
 
 **Tokens** in `presentation/theme/`: `AppColors`, `AppGradients`,
-`AppTextStyles`, `AppSpacing`, `AppRadius`, `AppDurations`, `AppShadows`,
-`AppFocus` (the focus ring) and `AppMotion` (durations that collapse to zero
+`AppTextStyles`, `AppSpacing`, `AppRadius`, `AppDurations`, `AppCurves`,
+`AppShadows`, `AppFocus` (the focus ring) and `AppMotion` (durations that collapse to zero
 when the user reduces motion). Use a token before writing a literal.
 `test/architecture/design_system_literals_test.dart` keeps a budget of the
 literals left in `features/`; it may go down, never up. A literal that is
@@ -261,16 +274,20 @@ genuinely one-off carries a `// design-literal: <reason>` comment.
   semantics and the focus ring for any custom control), `AppIconButton`,
   `PrimaryButton`, `SecondaryButton`, `FocusableLiftCard`, `SelectableRow`,
   `AppSlider`, `TextLink`.
-- Containers: `AppHeader`, `AppCard`, `GlassSheet`, `AdaptiveScaffold`,
-  `GlassNavBar`.
+- Containers: `AppHeader`, `GlassSurface` (frosted, or opaque when the user
+  asks for more contrast), `GlassSheet`, `AdaptiveScaffold`, `GlassNavBar`.
 - Media: `MediaImage` (decodes at display size, handles bundled and network
   images; every poster, backdrop and portrait goes through it),
-  `MoviePosterCard`, `MoviePosterReel`, `RatingLabel`, `StaggeredEntrance`.
+  `FilmStill`, `MoviePosterCard`, `MoviePosterReel`, `FilmList` with
+  `FilmCard` and `FilmRow`, `RatingLabel`.
+- Light: `AmbientLight` tints a page with the tone of a film's picture.
+  `AmbientPalette` samples a small copy of the picture and caches the tone;
+  graphite stands in until it is known.
 - Feedback: `LoadingStateView`, `ErrorStateView` and `EmptyStateView` replace
   a screen's content; `AppLoadingIndicator`, `ShimmerGroup` and
   `showErrorSnackBar`.
 - Attribution: `TmdbAttribution`, `LicenseCredit`, `AttributionSection`,
-  `CreditTile`, `DemoBadge`, `showAppLicensePage`.
+  `CreditTile`, `showAppLicensePage`.
 
 New controls build on `AppFocusable` so that focus, keyboard activation and
 the focus ring behave the same everywhere. Every interactive element has a
@@ -290,13 +307,21 @@ PlayerScreen            creates PlayerBloc with a PlaybackEngine from getIt,
    ├─ PlaybackEngine    interface; MediaKitPlaybackEngine is the only
    │                    adapter around media_kit's Player
    ├─ SeekCoordinator   one seek at a time, escalating recovery
+   ├─ SourceSwitcher    opens another quality at the same position and goes
+   │                    back to the working one when it does not start
    ├─ StallWatchdog     asks for recovery when buffering lasts too long
-   └─ ProgressThrottle  picks the engine statuses worth a new state
+   ├─ ProgressThrottle  picks the engine statuses worth a new state
+   ├─ ServerSessionController
+   │                    opens and renews a session on the server for sources
+   │                    that need one, and maps its time to the film's
+   └─ WatchPositionSaver
+                        keeps the position for Continue watching
 ```
 
 The player receives a ready `PlayerSource` and the movie's other sources in
-`PlayerRouteArgs`. It depends on no repository and does not know where a
-source came from.
+`PlayerRouteArgs`. It does not look for sources itself. In Cinema it uses
+`CinemaRepository` for one thing, the server's playback sessions; in Demo it
+gets none.
 
 **Engine boundary.** `PlaybackEngine` owns the `media_kit` player. It
 publishes status (`PlaybackStatus`) and tracks (`PlayerTracks`) as broadcast
@@ -371,7 +396,7 @@ cases to the maps there).
   (catalogue from disk, answered synchronously because real asset I/O does
   not complete inside the tester's fake clock) or register mocked
   repositories in `getIt` directly.
-- Layout tests that measure text load the real font with `loadPoppins()`;
+- Layout tests that measure text load the real font with `loadInter()`;
   the default test font would hide or invent overflows. Other shared helpers
   live in `test/support/`: `inApp` puts a widget on a themed screen,
   `test_view.dart` sets the screen size, text scale and reduced motion,
@@ -387,10 +412,11 @@ widget behaviour and semantics (not pixels).
 
 ## Running locally
 
-`flutter run` with no configuration starts demo mode: the bundled catalogue,
-no backend and no key. Only video playback uses the network.
+`flutter run` with no configuration starts in Demo: the bundled catalogue, no
+backend and no key. Only video playback uses the network.
 
-For live data, run the backend and pass its URL at build time, either with
+For Cinema, run a server, switch to Cinema in the app and enter the server's
+address. A build can fill it in beforehand, either with
 `--dart-define=API_BASE_URL=...` or from a local, git-ignored copy of
 `.env.example` with `--dart-define-from-file=.env`. Nothing is read from a
 file at runtime, and every value is readable in the compiled app, so these

@@ -3,17 +3,20 @@ import 'package:filmbuster/presentation/features/home/layouts/home_layout.dart';
 import 'package:filmbuster/presentation/features/splash/widgets/splash_logo_animated.dart';
 import 'package:filmbuster/presentation/theme/app_theme.dart';
 import 'package:filmbuster/presentation/widgets/adaptive/adaptive_scaffold.dart';
+import 'package:filmbuster/presentation/widgets/app_buttons.dart';
 import 'package:filmbuster/presentation/widgets/app_logo.dart';
 import 'package:filmbuster/presentation/widgets/movie_poster_card.dart';
 import 'package:filmbuster/presentation/widgets/navigation/app_tab.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/app.dart';
+import '../../../support/focus.dart';
+import '../../../support/inter.dart';
 import '../../../support/mocks.dart';
-import '../../../support/poppins.dart';
 import '../../../support/test_view.dart';
 
 const _sizes = {'portrait': Size(1024, 1366), 'landscape': Size(1366, 1024)};
@@ -57,7 +60,39 @@ Future<void> _pumpHome(WidgetTester tester, Size size) async {
 }
 
 void main() {
-  setUpAll(loadPoppins);
+  setUpAll(loadInter);
+
+  for (final window in const [
+    Size(960, 540),
+    Size(1280, 720),
+    Size(1440, 900),
+    Size(1920, 1080),
+  ]) {
+    testWidgets('moving down to a shelf shows the title and the facts of the '
+        'focused film in a ${window.width.toInt()}x${window.height.toInt()} '
+        'window', (tester) async {
+      await _pumpHome(tester, window);
+      final details = find.byType(PrimaryButton);
+      while (!focusIsIn(details)) {
+        await pressTab(tester);
+      }
+
+      final focused = find.byElementPredicate(
+        (element) =>
+            element.widget is MoviePosterCard &&
+            focusIsIn(find.byElementPredicate((other) => other == element)),
+      );
+      for (var i = 0; i < 3 && focused.evaluate().isEmpty; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
+      }
+
+      final card = tester.getRect(focused);
+      expect(card.top, greaterThanOrEqualTo(0));
+      expect(card.bottom, lessThanOrEqualTo(window.height));
+      await unmountApp(tester);
+    });
+  }
 
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
     testWidgets('Home content starts right of the leanback rail ($name)', (
@@ -76,7 +111,7 @@ void main() {
       }
       expect(tester.getRect(find.byType(AppLogo)).left, greaterThan(_rail));
       expect(
-        tester.getRect(find.byIcon(Icons.info_outline_rounded)).right,
+        tester.getRect(find.bySemanticsLabel('About')).right,
         lessThanOrEqualTo(size.width),
       );
       await unmountApp(tester);

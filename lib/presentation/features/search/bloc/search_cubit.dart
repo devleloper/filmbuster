@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 
 import '../../../../core/error/app_failure.dart';
+import '../../../../core/logging/app_logger.dart';
 import '../../../../core/utils/text_similarity.dart';
 import '../../../../domain/models/tmdb_movie.dart';
 import '../../../../domain/repositories/movie_repository.dart';
@@ -11,6 +12,7 @@ part 'search_state.dart';
 class SearchCubit extends Cubit<SearchState> {
   SearchCubit(this._movies) : super(const SearchInitial());
 
+  static const _log = AppLogger('Search');
   static const _closeMatch = 80;
 
   final MovieRepository _movies;
@@ -19,12 +21,28 @@ class SearchCubit extends Cubit<SearchState> {
   /// replaces a newer one.
   int _generation = 0;
 
+  List<TmdbMovie> _suggestions = const [];
+
+  /// Suggestions are extra: when they cannot be loaded, the page only asks
+  /// for a title.
+  Future<void> loadSuggestions() async {
+    try {
+      _suggestions = await _movies.getPopular();
+    } catch (error, stackTrace) {
+      _log.error('Suggestions did not load', error, stackTrace);
+      return;
+    }
+    if (!isClosed && state is SearchInitial) _showSuggestions();
+  }
+
+  void _showSuggestions() => emit(SearchInitial(suggestions: _suggestions));
+
   Future<void> search(String query) async {
     final trimmed = query.trim();
     final generation = ++_generation;
 
     if (trimmed.isEmpty) {
-      emit(const SearchInitial());
+      _showSuggestions();
       return;
     }
 

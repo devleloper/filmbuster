@@ -87,8 +87,17 @@ class MovieSource extends Equatable {
     );
   }
 
-  PlayerSource toPlayerSource() =>
-      PlayerSource(url: url.toString(), label: '$quality · $providerName');
+  /// Named by its quality, and by its provider too when another source
+  /// [among] the film's has the same quality.
+  PlayerSource toPlayerSource({List<MovieSource> among = const []}) {
+    final isAmbiguous = among.any(
+      (other) => other.id != id && other.quality == quality,
+    );
+    return PlayerSource(
+      url: url.toString(),
+      label: isAmbiguous ? '$quality · $providerName' : quality,
+    );
+  }
 
   @override
   List<Object?> get props => [

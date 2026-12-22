@@ -5,6 +5,7 @@ import '../../../../core/di/injector.dart';
 import '../../../../core/mode/app_mode_controller.dart';
 import '../../../../domain/models/app_mode.dart';
 import '../../../../domain/repositories/cinema_repository.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../widgets/cinema/connect_server_view.dart';
 import '../../../widgets/glass_sheet.dart';
 import '../bloc/about_cubit.dart';
@@ -20,7 +21,7 @@ class AboutScreen extends StatelessWidget {
   ) async {
     await showGlassModal<void>(
       context: context,
-      title: 'Server',
+      title: context.l10n.aboutServerTitle,
       builder: (modalContext) => ConnectServerView(
         prober: prober,
         initialAddress: controller.serverAddress,
@@ -28,6 +29,7 @@ class AboutScreen extends StatelessWidget {
         sameOriginMode: controller.isSameOriginWeb,
         sameOriginUri: controller.sameOriginUri,
         showBackToDemo: false,
+        inSheet: true,
         onConnected: (uri, capabilities) {
           Navigator.of(modalContext).pop();
           controller.connectServer(uri, capabilities);
@@ -66,8 +68,12 @@ class AboutScreen extends StatelessWidget {
               ? AboutServerInfo(
                   address: modeController.serverAddress,
                   isConnected: modeController.isServerConnected,
-                  featuresSummary: modeController.capabilities
-                      ?.describeFeatures(),
+                  featuresSummary: switch (modeController.capabilities) {
+                    final capabilities? => context.l10n.serverFeatures(
+                      capabilities,
+                    ),
+                    null => null,
+                  },
                   canChangeServer:
                       !modeController.isSameOriginWeb && prober != null,
                   onChangeServer: prober == null

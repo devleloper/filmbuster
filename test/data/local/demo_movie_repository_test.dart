@@ -19,20 +19,50 @@ void main() {
     expect((await movies.getPopular()).map((m) => m.id), order);
   });
 
-  test('top rated is newest first, trending oldest first', () async {
-    final top = (await movies.getTopRated()).map((m) => m.releaseYear!);
-    final trending = (await movies.getTrending()).map((m) => m.releaseYear!);
-    expect(top.toList(), [...top]..sort((a, b) => b.compareTo(a)));
-    expect(trending.toList(), [...trending]..sort());
+  test('top rated is newest first', () async {
+    final years = (await movies.getTopRated()).map((m) => m.releaseYear!);
+    expect(years.toList(), [...years]..sort((a, b) => b.compareTo(a)));
   });
 
-  test('details list the other titles as similar', () async {
+  test('trending is the showcase order', () async {
+    final showcase = (await catalog.load()).showcase;
+    expect((await movies.getTrending()).map((m) => m.id), showcase);
+  });
+
+  test('details suggest no similar titles and no trailers', () async {
     final detail = await movies.getDetails(45745);
     expect(detail.title, 'Sintel');
     expect(detail.crew.single.job, 'Director');
-    expect(detail.similar.map((m) => m.id), isNot(contains(45745)));
-    expect(detail.similar, hasLength((await catalog.load()).order.length - 1));
+    expect(detail.similar, isEmpty);
     expect(detail.trailers, isEmpty);
+  });
+
+  test('overviews follow the language without a restart', () async {
+    var language = 'en';
+    final localized = DemoMovieRepository(
+      catalog,
+      languageCode: () => language,
+    );
+    final cyrillic = RegExp('[а-яё]', caseSensitive: false);
+    expect(
+      (await localized.getDetails(45745)).overview,
+      isNot(contains(cyrillic)),
+    );
+
+    language = 'ru';
+
+    expect((await localized.getDetails(45745)).overview, contains(cyrillic));
+    for (final movie in await localized.getPopular()) {
+      expect(movie.overview, contains(cyrillic), reason: movie.title);
+    }
+  });
+
+  test('a language without a translation gets the English overview', () async {
+    final german = DemoMovieRepository(catalog, languageCode: () => 'de');
+    expect(
+      (await german.getDetails(45745)).overview,
+      (await movies.getDetails(45745)).overview,
+    );
   });
 
   test('an unknown id is NotFoundFailure', () async {

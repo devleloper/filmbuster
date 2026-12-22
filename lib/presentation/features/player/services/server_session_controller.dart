@@ -6,6 +6,7 @@ import '../../../../domain/models/playback_session.dart';
 import '../../../../domain/repositories/cinema_repository.dart';
 import '../../../theme/app_durations.dart';
 import '../models/playback_status.dart';
+import '../models/player_notice.dart';
 import '../models/player_tracks.dart';
 
 /// Outcome of requesting or renewing a server-side playback session.
@@ -65,6 +66,12 @@ class ServerSessionController {
   String? _selectedExternalSubtitleId;
   bool _externalSubtitlesOff = false;
 
+  /// What the engine reported of the session's stream when another source
+  /// took its place; null while the session's own stream is open.
+  PlaybackStatus? _suspendedAt;
+
+  int _openingId = 0;
+  bool _isOpening = false;
   Timer? _retryDelayTimer;
   Completer<void>? _retryDelayCompleter;
   bool _disposed = false;
@@ -73,8 +80,20 @@ class ServerSessionController {
 
   PlaybackSession? get activeSession => _activeSession;
 
+  /// Address of the session's stream, or null without a session.
+  String? get streamUrl => _activeSession?.primaryUrl?.toString();
+
+  /// Whether a session has been asked for and its stream is about to replace
+  /// the open one.
+  bool get isOpening => _isOpening;
+
+  bool get isSuspended => _suspendedAt != null;
+
+  /// Whether the open stream is a server playlist with a timeline of its own.
   bool get isHlsSession =>
-      isEnabled && _activeSession?.delivery == SourceDelivery.hls;
+      isEnabled &&
+      !isSuspended &&
+      _activeSession?.delivery == SourceDelivery.hls;
 
   Duration get sessionOffset => _sessionOffset;
 
@@ -91,7 +110,7 @@ class ServerSessionController {
 
   /// Whether an engine error message indicates an expired signed stream link.
   bool isExpiredLinkError(String message) {
-    if (!isEnabled) return false;
+    if (!isEnabled || _activeSession == null || isSuspended) return false;
     final lower = message.toLowerCase();
     return lower.contains('403') ||
         lower.contains('forbidden') ||
@@ -160,10 +179,6 @@ class ServerSessionController {
   Duration engineStartFor(PlaybackSession session, Duration requestedStart) =>
       session.delivery == SourceDelivery.hls ? Duration.zero : requestedStart;
 
-  Duration effectivePosition(PlaybackStatus raw) => isHlsSession
-      ? clampToMedia(_sessionOffset + raw.position, raw)
-      : raw.position;
-
   Duration effectiveDuration(PlaybackStatus raw) {
     if (!isHlsSession) return raw.duration;
     final fromEngine = _sessionOffset + raw.duration;
@@ -179,6 +194,51 @@ class ServerSessionController {
     return target;
   }
 
+  /// The engine's time for [position] of the film.
+  Duration engineTimeOf(Duration position) {
+    if (!isHlsSession) return position;
+    final local = position - _sessionOffset;
+    return local > Duration.zero ? local : Duration.zero;
+  }
+
+  /// Stops applying the session's timeline because another source opens. The
+  /// session stays, so that playback can return to it with [resume].
+  void suspend(PlaybackStatus raw) {
+    if (_activeSession != null) _suspendedAt ??= raw;
+  }
+
+  /// Applies the session's timeline again. Returns where its stream can start:
+  /// at [position], or where it was left when its playlist does not reach that
+  /// far.
+  Duration resume(Duration position) {
+    final left = _suspendedAt;
+    _suspendedAt = null;
+    if (left == null ||
+        !isHlsSession ||
+        localHlsSeekTarget(position, left) != null) {
+      return position;
+    }
+    return _sessionOffset + left.position;
+  }
+
+  /// Gives up a suspended session once the other source has taken over.
+  void releaseSuspended() {
+    final session = _activeSession;
+    final cinema = _cinema;
+    if (session == null || cinema == null || !isSuspended) return;
+    _forgetSession();
+    _releaseSession(session.id, cinema);
+  }
+
+  void _forgetSession() {
+    _activeSession = null;
+    _suspendedAt = null;
+    _sessionOffset = Duration.zero;
+    _sessionDuration = null;
+    selectedAudioId = null;
+    _selectedExternalSubtitleId = null;
+  }
+
   /// Translates engine-local HLS timestamps into absolute media coordinates.
   PlaybackStatus mapStatus(PlaybackStatus raw) {
     if (!isHlsSession) return raw;
@@ -187,6 +247,14 @@ class ServerSessionController {
       duration: effectiveDuration(raw),
       buffer: clampToMedia(_sessionOffset + raw.buffer, raw),
     );
+  }
+
+  /// The engine's time for a seek to [target], or null when only a new session
+  /// gets there: the playlist does not reach that far, or its stream is about
+  /// to give way to a session still being opened.
+  Duration? engineSeekTarget(Duration target, PlaybackStatus raw) {
+    if (isOpening) return null;
+    return isHlsSession ? localHlsSeekTarget(target, raw) : target;
   }
 
   /// Returns the engine-local seek target when [target] lies inside the active
@@ -203,12 +271,13 @@ class ServerSessionController {
   }
 
   /// Negotiates a fresh server playback session starting at [startAt], retrying
-  /// transient 503 `source-not-ready` and network failures up to 3 times.
+  /// transient 503 `source-not-ready` and network failures up to 3 times. A
+  /// later call, or [cancelOpening], takes over from one still under way.
   Future<ServerSessionResult> open({
     required Duration startAt,
     int? maxBitrate,
     String? audioTrackId,
-    required void Function(String message) onWaiting,
+    required void Function(PlayerWait wait) onWaiting,
     required void Function() onClearWaiting,
   }) async {
     final cinema = _cinema;
@@ -217,8 +286,13 @@ class ServerSessionController {
       return const ServerSessionCancelled();
     }
 
+    cancelOpening();
+    _isOpening = true;
+    final openingId = _openingId;
+    bool isCancelled() => _disposed || openingId != _openingId;
+
     var attempts = 0;
-    while (!_disposed) {
+    while (!isCancelled()) {
       try {
         final session = await cinema.createPlaybackSession(
           sourceId: sourceId,
@@ -229,14 +303,16 @@ class ServerSessionController {
           maxBitrate: maxBitrate,
           audioTrackId: audioTrackId ?? selectedAudioId,
         );
-        if (_disposed) {
+        if (isCancelled()) {
           unawaited(
             cinema.deletePlaybackSession(session.id).catchError((_) {}),
           );
           return const ServerSessionCancelled();
         }
+        _isOpening = false;
         final previous = _activeSession;
         _activeSession = session;
+        _suspendedAt = null;
         if (session.delivery == SourceDelivery.hls) {
           _sessionOffset = startAt;
           final knownDuration = session.duration;
@@ -254,7 +330,7 @@ class ServerSessionController {
         onClearWaiting();
         return ServerSessionOpened(session);
       } catch (error, stackTrace) {
-        if (_disposed) return const ServerSessionCancelled();
+        if (isCancelled()) return const ServerSessionCancelled();
         final failure = error.toAppFailure(stackTrace);
         final isNotReady =
             failure.problemType == ProblemTypes.sourceNotReady ||
@@ -265,22 +341,27 @@ class ServerSessionController {
         if ((isNotReady || isTransientNetwork) &&
             attempts < _maxNotReadyRetries) {
           attempts++;
-          onWaiting(
-            isNotReady ? 'Getting the file ready…' : 'Waiting for the network…',
-          );
+          onWaiting(isNotReady ? PlayerWait.fileReady : PlayerWait.network);
           final rawDelay = failure.retryAfter ?? _notReadyRetryDelay;
           final delay = rawDelay > AppDurations.maxRetryDelay
               ? AppDurations.maxRetryDelay
               : rawDelay;
-          final completed = await _waitCancellable(delay);
-          if (!completed || _disposed) return const ServerSessionCancelled();
+          await _waitCancellable(delay);
           continue;
         }
+        _isOpening = false;
         onClearWaiting();
         return ServerSessionFailed(failure);
       }
     }
     return const ServerSessionCancelled();
+  }
+
+  /// Drops the answer of an [open] still under way.
+  void cancelOpening() {
+    _openingId++;
+    _isOpening = false;
+    _cancelRetryWait();
   }
 
   /// Cancels any pending retry wait and releases the active server session.
@@ -303,9 +384,8 @@ class ServerSessionController {
     }
   }
 
-  Future<bool> _waitCancellable(Duration delay) async {
-    if (_disposed) return false;
-    if (delay <= Duration.zero) return true;
+  Future<void> _waitCancellable(Duration delay) async {
+    if (delay <= Duration.zero) return;
     final completer = Completer<void>();
     _retryDelayCompleter = completer;
     _retryDelayTimer?.cancel();
@@ -317,7 +397,6 @@ class ServerSessionController {
     if (identical(_retryDelayCompleter, completer)) {
       _retryDelayCompleter = null;
     }
-    return !_disposed;
   }
 
   void _cancelRetryWait() {

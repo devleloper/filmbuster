@@ -12,6 +12,8 @@ class TmdbMovieDetails extends Equatable {
     required this.id,
     required this.title,
     this.overview,
+    this.tagline,
+    this.studio,
     this.releaseDate,
     this.voteAverage,
     this.posterPath,
@@ -27,6 +29,13 @@ class TmdbMovieDetails extends Equatable {
   final int id;
   final String title;
   final String? overview;
+
+  /// One or two sentences that make a viewer curious; shorter than
+  /// [overview].
+  final String? tagline;
+
+  /// Who made the movie, when the catalogue names it.
+  final String? studio;
   final String? releaseDate;
   final double? voteAverage;
   final String? posterPath;
@@ -50,6 +59,8 @@ class TmdbMovieDetails extends Equatable {
       id: json['id'] as int,
       title: json['title'] as String,
       overview: json['overview'] as String?,
+      tagline: json['tagline'] as String?,
+      studio: json['studio'] as String?,
       releaseDate: json['releaseDate'] as String?,
       voteAverage: (json['voteAverage'] as num?)?.toDouble(),
       posterPath: json['posterPath'] as String?,
@@ -80,15 +91,23 @@ class TmdbMovieDetails extends Equatable {
     voteAverage: voteAverage,
     releaseDate: releaseDate,
     overview: overview,
+    tagline: tagline,
+    studio: studio,
+    genres: genres,
+    runtime: runtime,
   );
 
   TmdbMovieDetails copyWith({
+    String? overview,
+    String? tagline,
     List<TmdbMovie>? similar,
     List<TmdbTrailer>? trailers,
   }) => TmdbMovieDetails(
     id: id,
     title: title,
-    overview: overview,
+    overview: overview ?? this.overview,
+    tagline: tagline ?? this.tagline,
+    studio: studio,
     releaseDate: releaseDate,
     voteAverage: voteAverage,
     posterPath: posterPath,
@@ -106,6 +125,8 @@ class TmdbMovieDetails extends Equatable {
     id,
     title,
     overview,
+    tagline,
+    studio,
     releaseDate,
     voteAverage,
     posterPath,

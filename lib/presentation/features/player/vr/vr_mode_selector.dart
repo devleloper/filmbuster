@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/app_buttons.dart';
-import '../../../widgets/glass_sheet.dart';
+import '../../../widgets/glass_surface.dart';
 import 'camera_background.dart';
 import 'camera_permission_warning.dart';
 import 'services/vr_camera.dart';
@@ -41,7 +42,8 @@ class _VrModeSelectorSheetState extends State<_VrModeSelectorSheet> {
   Widget build(BuildContext context) {
     final spatial = _mode == VrMode.spatial;
 
-    return GlassSheetSurface(
+    return GlassSurface(
+      borderRadius: AppRadius.sheetTop,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.xxl,
         AppSpacing.lg,
@@ -57,18 +59,15 @@ class _VrModeSelectorSheetState extends State<_VrModeSelectorSheet> {
             children: [
               const Center(child: _DragHandle()),
               AppSpacing.vGapLg,
-              const Text('VR Cinema Mode', style: AppTextStyles.titleLarge),
+              Text(context.l10n.vrTitle, style: AppTextStyles.subsection),
               AppSpacing.vGapXxs,
-              const Text(
-                'Choose your environment',
-                style: AppTextStyles.bodyMedium,
-              ),
+              Text(context.l10n.vrChooseEnvironment, style: AppTextStyles.note),
               AppSpacing.vGapXl,
               Row(
                 children: [
                   Expanded(
                     child: VrModeCard(
-                      title: 'Black Screen',
+                      title: context.l10n.vrBlackScreen,
                       icon: Icons.dark_mode_rounded,
                       isSelected: !spatial,
                       onTap: () => _select(VrMode.blackScreen),
@@ -87,7 +86,7 @@ class _VrModeSelectorSheetState extends State<_VrModeSelectorSheet> {
                   AppSpacing.hGapMd,
                   Expanded(
                     child: VrModeCard(
-                      title: 'Spatial',
+                      title: context.l10n.vrSpatial,
                       icon: Icons.camera_rounded,
                       isSelected: spatial,
                       onTap: () => _select(VrMode.spatial),
@@ -120,21 +119,12 @@ class _VrModeSelectorSheetState extends State<_VrModeSelectorSheet> {
               SizedBox(
                 width: double.infinity,
                 child: PrimaryButton(
-                  borderRadius: AppRadius.mdAll,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                  icon: Icons.headset,
                   onPressed: () => Navigator.pop(
                     context,
                     VrModeSelection(mode: _mode, spatialDimming: _dimming),
                   ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.headset, size: 20, color: AppColors.black),
-                      AppSpacing.hGapSm,
-                      Text('Enter VR', style: AppTextStyles.labelMedium),
-                    ],
-                  ),
+                  child: Text(context.l10n.vrEnter),
                 ),
               ),
               AppSpacing.vGapLg,

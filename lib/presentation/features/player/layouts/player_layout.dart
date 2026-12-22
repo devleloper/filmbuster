@@ -1,16 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/utils/device_detector.dart';
+import '../../../../domain/models/tmdb_movie.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
-import '../../../widgets/feedback/app_loading_indicator.dart';
-import '../../../widgets/feedback/app_snack_bar.dart';
-import '../../../widgets/feedback/status_views.dart';
 import '../bloc/player_bloc.dart';
 import '../bloc/player_state.dart';
+import '../services/player_platform_native.dart'
+    if (dart.library.js_interop) '../services/player_platform_web.dart';
+import '../utils/player_text.dart';
+import '../widgets/buffering_indicator.dart';
 import '../widgets/overlay/player_overlay_data.dart';
+import '../widgets/overlay/player_stage.dart';
+import '../widgets/overlay/player_top_controls.dart';
+import '../widgets/playback_error_view.dart';
+import '../widgets/player_backdrop.dart';
 import '../widgets/player_commands.dart';
-import '../widgets/player_loading_view.dart';
+import '../widgets/player_error_panel.dart';
 import '../widgets/player_overlay.dart';
 import '../widgets/player_video_surface.dart';
 import '../widgets/video_gesture_control_layer.dart';
@@ -20,80 +27,134 @@ class PlayerLayout extends StatelessWidget {
     super.key,
     required this.commands,
     required this.videoController,
+    this.movie,
+    this.sourceSizes = const {},
   });
 
   final PlayerCommands commands;
 
   final VideoControllerSource videoController;
 
+  /// Null when the caller knows no more than the title.
+  final TmdbMovie? movie;
+
+  /// File sizes in bytes by the URL of the source, as far as they are known.
+  final Map<String, int> sourceSizes;
+
   @override
   Widget build(BuildContext context) {
-    return BlocListener<PlayerBloc, PlayerState>(
-      listenWhen: (previous, current) =>
-          current.notice != null && current.noticeId != previous.noticeId,
-      listener: (context, state) => showErrorSnackBar(context, state.notice!),
-      child: DecoratedBox(
-        decoration: AppGradients.screenBackgroundDecoration,
-        child: Theme(
-          data: Theme.of(context).copyWith(
-            splashFactory: NoSplash.splashFactory,
-            highlightColor: AppColors.transparent,
-          ),
+    // Notices appear on the nearest scaffold. Without one here that is the
+    // page under the player, where nobody sees them.
+    return ScaffoldMessenger(
+      child: Scaffold(
+        backgroundColor: AppColors.black,
+        resizeToAvoidBottomInset: false,
+        body: _Notices(
           // Playback progress rebuilds only the controls, below.
           child: BlocBuilder<PlayerBloc, PlayerState>(
             buildWhen: (previous, current) => !current.sameSurfaceAs(previous),
-            builder: (context, state) => AnimatedSwitcher(
-              duration: AppMotion.of(context, AppDurations.slow),
-              switchInCurve: AppCurves.standard,
-              switchOutCurve: AppCurves.exit,
-              child: _content(context, state),
-            ),
+            builder: _buildStage,
           ),
         ),
       ),
     );
   }
 
-  Widget _content(BuildContext context, PlayerState state) {
-    if (state.loading) {
-      return Stack(
-        children: [
-          const PlayerLoadingView(),
-          if (state.waitingMessage case final message?)
-            _WaitingPill(message: message),
-        ],
-      );
-    }
-
-    if (state.failure case final failure?) {
-      return ErrorStateView(
-        title: context.l10n.playerErrorTitle,
-        message: failure.message,
-        onRetry: commands.retry,
-        onBack: commands.back,
-      );
-    }
-
-    // Loading ends with the first frames or with a failure.
-    final playback = state.playback!;
+  Widget _buildStage(BuildContext context, PlayerState state) {
+    final stage = PlayerStage.of(context);
     return Stack(
+      fit: StackFit.expand,
       children: [
-        PlayerVideoSurface(
-          key: ValueKey(state.engineGeneration),
-          controller: videoController(),
-          aspectRatio: playback.aspectRatio,
-          fillsScreen: state.fillsScreen,
+        if (stage.isPortrait && !state.fillsScreen)
+          PlayerBackdrop(movie: movie, videoFrame: stage.videoFrame),
+        AnimatedSwitcher(
+          duration: AppMotion.fade(context, AppDurations.medium),
+          switchInCurve: AppCurves.enter,
+          switchOutCurve: AppCurves.exit,
+          child: state.loading || state.failure != null
+              ? _BeforePlayback(state: state, movie: movie, commands: commands)
+              : _Playback(
+                  state: state,
+                  movie: movie,
+                  sourceSizes: sourceSizes,
+                  commands: commands,
+                  videoController: videoController,
+                ),
         ),
-        if (state.isSeekBuffering)
-          const Positioned.fill(child: _SeekBufferingOverlay()),
-        if (state.waitingMessage case final message?)
-          _WaitingPill(message: message),
-        VideoGestureControlLayer(
-          child: BlocBuilder<PlayerBloc, PlayerState>(
-            builder: (context, state) => PlayerOverlay(
-              data: PlayerOverlayData.of(state),
-              commands: commands,
+      ],
+    );
+  }
+}
+
+/// Shows the player's notices over [child].
+class _Notices extends StatelessWidget {
+  const _Notices({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<PlayerBloc, PlayerState>(
+      listenWhen: (previous, current) =>
+          current.notice != null && current.noticeId != previous.noticeId,
+      listener: (context, state) => showPlayerError(
+        context,
+        context.l10n.playerNotice(
+          state.notice!,
+          quality: state.currentSource?.label ?? '',
+        ),
+        bottomInset: PlayerStage.of(context).noticeInset,
+      ),
+      child: child,
+    );
+  }
+}
+
+/// The film is loading or could not be loaded.
+class _BeforePlayback extends StatelessWidget {
+  const _BeforePlayback({
+    required this.state,
+    required this.movie,
+    required this.commands,
+  });
+
+  final PlayerState state;
+  final TmdbMovie? movie;
+  final PlayerCommands commands;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final failure = state.failure;
+    final waiting = state.waiting;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (failure != null)
+          ColoredBox(
+            color: AppColors.scrimStrong,
+            child: PlaybackErrorView(
+              reason: l10n.failure(failure),
+              onRetry: commands.retry,
             ),
+          )
+        else
+          Positioned.fromRect(
+            rect: PlayerStage.of(context).videoFrame,
+            child: Center(
+              child: BufferingIndicator(
+                label: waiting == null
+                    ? l10n.playerLoading
+                    : l10n.playerWait(waiting),
+              ),
+            ),
+          ),
+        Align(
+          alignment: Alignment.topCenter,
+          child: PlayerTopControls(
+            title: state.movieTitle,
+            movie: movie,
+            onBack: commands.back,
           ),
         ),
       ],
@@ -101,58 +162,64 @@ class PlayerLayout extends StatelessWidget {
   }
 }
 
-class _WaitingPill extends StatelessWidget {
-  const _WaitingPill({required this.message});
+class _Playback extends StatelessWidget {
+  const _Playback({
+    required this.state,
+    required this.movie,
+    required this.sourceSizes,
+    required this.commands,
+    required this.videoController,
+  });
 
-  final String message;
+  final PlayerState state;
+  final TmdbMovie? movie;
+  final Map<String, int> sourceSizes;
+  final PlayerCommands commands;
+  final VideoControllerSource videoController;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final localizedMessage = switch (message) {
-      'Getting the file ready…' => l10n.playerWaitingFileReady,
-      'Waiting for the network…' => l10n.playerWaitingNetwork,
-      _ => message,
-    };
-    return Positioned.fill(
-      child: IgnorePointer(
-        child: Center(
-          child: Semantics(
-            liveRegion: true,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: AppSpacing.md,
+    final videoFrame = PlayerStage.of(context).videoFrame;
+    return Stack(
+      children: [
+        Positioned.fromRect(
+          rect: state.fillsScreen
+              ? Offset.zero & MediaQuery.sizeOf(context)
+              : videoFrame,
+          child: PlayerVideoSurface(
+            key: ValueKey(state.engineGeneration),
+            controller: videoController(),
+            aspectRatio: state.playback!.aspectRatio,
+            fillsScreen: state.fillsScreen,
+          ),
+        ),
+        VideoGestureControlLayer(
+          child: BlocBuilder<PlayerBloc, PlayerState>(
+            builder: (context, state) => PlayerOverlay(
+              data: PlayerOverlayData.of(
+                state,
+                movie: movie,
+                sourceSizes: sourceSizes,
+                supportsPip: isPictureInPictureSupported(),
+                supportsVr: DeviceDetector.supportsVrCinema,
+                fullscreenZooms: !fullscreenEnlarges(
+                  MediaQuery.sizeOf(context),
+                ),
               ),
-              decoration: const BoxDecoration(
-                color: AppColors.scrimStrong,
-                borderRadius: AppRadius.pillAll,
-                boxShadow: AppShadows.overVideo,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: AppSpacing.md,
-                children: [
-                  const AppLoadingIndicator.small(),
-                  Text(localizedMessage, style: AppTextStyles.bodyMedium),
-                ],
-              ),
+              commands: commands,
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _SeekBufferingOverlay extends StatelessWidget {
-  const _SeekBufferingOverlay();
-
-  @override
-  Widget build(BuildContext context) {
-    return const ColoredBox(
-      color: AppColors.scrimSoft,
-      child: Center(child: AppLoadingIndicator()),
+        if (state.isBuffering)
+          Positioned.fromRect(
+            rect: videoFrame,
+            child: Center(
+              child: BufferingIndicator(
+                label: context.l10n.playerWait(state.waiting),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

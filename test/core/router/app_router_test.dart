@@ -21,7 +21,9 @@ import '../../support/app.dart';
 import '../../support/fake_playback_engine.dart';
 
 const _bigBuckBunny = 10378;
+const _sintel = 45745;
 const _director = 1;
+const _sintelDirector = 3;
 
 /// A source the player rejects at once, so no playback starts.
 const _emptySource = PlayerRouteArgs(
@@ -35,6 +37,10 @@ void main() {
 
   setUp(() => router = buildRouter());
   tearDown(() => router.dispose());
+
+  void useFakePlayback() => getIt
+    ..unregister<PlaybackEngine>()
+    ..registerFactory<PlaybackEngine>(FakePlaybackEngine.new);
 
   Future<void> pumpApp(WidgetTester tester) async {
     await pumpRouterApp(tester, router);
@@ -51,6 +57,38 @@ void main() {
   }
 
   String location() => router.routerDelegate.currentConfiguration.uri.path;
+
+  testWidgets('another film in the address replaces the film on the page', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    router.go(AppRoutes.detail(_bigBuckBunny));
+    await pumpASecond(tester);
+    expect(find.text('Big Buck Bunny'), findsWidgets);
+
+    router.go(AppRoutes.detail(_sintel));
+    await pumpASecond(tester);
+
+    expect(find.text('Sintel'), findsWidgets);
+    expect(find.text('Big Buck Bunny'), findsNothing);
+    await unmountApp(tester);
+  });
+
+  testWidgets('another person in the address replaces the person on the page', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    router.go(AppRoutes.person(_director));
+    await pumpASecond(tester);
+    final first = tester.widget<PersonScreen>(find.byType(PersonScreen)).id;
+
+    router.go(AppRoutes.person(_sintelDirector));
+    await pumpASecond(tester);
+
+    expect(first, _director);
+    expect(find.text('Colin Levy'), findsWidgets);
+    await unmountApp(tester);
+  });
 
   testWidgets('/player without PlayerRouteArgs redirects to home', (
     tester,
@@ -73,6 +111,47 @@ void main() {
     await tester.pump();
 
     expect(location(), AppRoutes.home);
+    await unmountApp(tester);
+  });
+
+  testWidgets('going back in the browser over a closed player shows the film', (
+    tester,
+  ) async {
+    useFakePlayback();
+    final history = <Map<Object?, Object?>>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.navigation, (call) async {
+      if (call.method == 'routeInformationUpdated') {
+        history.add(call.arguments as Map<Object?, Object?>);
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.navigation, null),
+    );
+    await pumpApp(tester);
+    await open(tester, AppRoutes.detail(_bigBuckBunny));
+    await open(tester, AppRoutes.player, extra: _emptySource);
+    final playerEntry = history.last;
+    router.pop();
+    await pumpASecond(tester);
+
+    await messenger.handlePlatformMessage(
+      SystemChannels.navigation.name,
+      SystemChannels.navigation.codec.encodeMethodCall(
+        MethodCall('pushRouteInformation', {
+          'location': playerEntry['uri'],
+          'state': playerEntry['state'],
+        }),
+      ),
+      (_) {},
+    );
+    await pumpASecond(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PlayerScreen), findsNothing);
+    expect(find.byType(DetailScreen), findsOneWidget);
+    expect(history.last['replace'], isTrue);
     await unmountApp(tester);
   });
 
@@ -112,9 +191,7 @@ void main() {
     }
 
     testWidgets('Player', (tester) async {
-      getIt
-        ..unregister<PlaybackEngine>()
-        ..registerFactory<PlaybackEngine>(FakePlaybackEngine.new);
+      useFakePlayback();
       await pumpApp(tester);
 
       await open(tester, AppRoutes.player, extra: _emptySource);

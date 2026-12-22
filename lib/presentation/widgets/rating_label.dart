@@ -20,7 +20,7 @@ class RatingLabel extends StatelessWidget {
           Icons.star,
           size: style.fontSize,
           applyTextScaling: true,
-          color: AppColors.primaryYellow,
+          color: AppColors.accent,
         ),
         Text(rating.toStringAsFixed(1), style: style),
       ],

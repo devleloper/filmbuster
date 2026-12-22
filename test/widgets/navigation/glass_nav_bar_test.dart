@@ -1,3 +1,4 @@
+import 'package:filmbuster/presentation/theme/app_theme.dart';
 import 'package:filmbuster/presentation/widgets/navigation/app_tab.dart';
 import 'package:filmbuster/presentation/widgets/navigation/glass_nav_bar.dart';
 import 'package:flutter/material.dart';
@@ -6,45 +7,81 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app.dart';
 import '../../support/focus.dart';
+import '../../support/inter.dart';
+import '../../support/test_view.dart';
+
+/// Containers that draw something visible inside the item labelled [label].
+Finder _marksIn(String label, bool Function(Container) test) => find.descendant(
+  of: find.bySemanticsLabel(label),
+  matching: find.byWidgetPredicate((w) => w is Container && test(w)),
+);
 
 void main() {
+  setUpAll(loadInter);
+
   final layouts = {
-    'bar': (ValueChanged<AppTab> onTap) =>
-        GlassNavBar(currentTab: AppTab.home, onTap: onTap),
-    'rail': (ValueChanged<AppTab> onTap) =>
-        GlassNavBar.rail(currentTab: AppTab.home, onTap: onTap, expanded: true),
+    'bar': (AppTab current, ValueChanged<AppTab> onTap) =>
+        GlassNavBar(currentTab: current, onTap: onTap),
+    'rail': (AppTab current, ValueChanged<AppTab> onTap) =>
+        GlassNavBar.rail(currentTab: current, onTap: onTap),
   };
   for (final MapEntry(key: layout, value: build) in layouts.entries) {
-    testWidgets('labels its tabs and marks the active one ($layout)', (
-      tester,
-    ) async {
-      final tapped = <AppTab>[];
-      await tester.pumpWidget(inApp(Center(child: build(tapped.add))));
+    group('the $layout', () {
+      testWidgets('labels its tabs and marks the active one', (tester) async {
+        await tester.pumpWidget(
+          inApp(Center(child: build(AppTab.home, (_) {}))),
+        );
 
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('Home')),
-        isSemantics(isButton: true, hasSelectedState: true, isSelected: true),
-      );
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('Search')),
-        isSemantics(isButton: true, isSelected: false),
-      );
+        expect(
+          tester.getSemantics(find.bySemanticsLabel('Home')),
+          isSemantics(isButton: true, hasSelectedState: true, isSelected: true),
+        );
+        expect(
+          tester.getSemantics(find.bySemanticsLabel('Search')),
+          isSemantics(isButton: true, isSelected: false),
+        );
+      });
 
-      await pressTab(tester, 2);
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      expect(tapped, [AppTab.search]);
-    });
+      testWidgets('switches tabs by tap and by keyboard', (tester) async {
+        final tapped = <AppTab>[];
+        await tester.pumpWidget(
+          inApp(Center(child: build(AppTab.home, tapped.add))),
+        );
 
-    testWidgets('pads its tabs evenly on every side ($layout)', (tester) async {
-      await tester.pumpWidget(inApp(Center(child: build((_) {}))));
+        await tester.tap(find.bySemanticsLabel('Search'));
+        await pressTab(tester, 2);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
 
-      final bar = tester.getRect(find.byType(GlassNavBar));
-      final home = tester.getRect(find.bySemanticsLabel('Home'));
-      expect(home.top - bar.top, home.left - bar.left);
+        expect(tapped, [AppTab.search, AppTab.search]);
+      });
+
+      testWidgets('gives every tab a 48 dp target', (tester) async {
+        await tester.pumpWidget(
+          inApp(Center(child: build(AppTab.search, (_) {}))),
+        );
+
+        for (final label in ['Home', 'Search']) {
+          final size = tester.getSize(find.bySemanticsLabel(label));
+          expect(size.width, greaterThanOrEqualTo(kMinInteractiveDimension));
+          expect(size.height, greaterThanOrEqualTo(kMinInteractiveDimension));
+        }
+      });
+
+      testWidgets('centres its tabs', (tester) async {
+        await tester.pumpWidget(
+          inApp(Center(child: build(AppTab.home, (_) {}))),
+        );
+
+        final panel = tester.getRect(find.byType(GlassNavBar));
+        final home = tester.getRect(find.bySemanticsLabel('Home'));
+        final search = tester.getRect(find.bySemanticsLabel('Search'));
+        expect(home.left - panel.left, panel.right - search.right);
+        expect(home.top - panel.top, panel.bottom - search.bottom);
+      });
     });
   }
 
-  testWidgets('marks the active tab with more than colour', (tester) async {
+  testWidgets('the bar puts a pill behind the active tab only', (tester) async {
     await tester.pumpWidget(
       inApp(
         Center(
@@ -53,95 +90,69 @@ void main() {
       ),
     );
 
-    final indicator = find.byWidgetPredicate(
-      (widget) =>
-          widget is Container &&
-          widget.constraints == BoxConstraints.tight(const Size(16, 3)),
-    );
-    expect(indicator, findsOneWidget);
-    expect(
-      find.ancestor(of: indicator, matching: find.bySemanticsLabel('Search')),
-      findsOneWidget,
-    );
+    bool isPill(Container container) =>
+        (container.decoration as BoxDecoration?)?.color ==
+        AppColors.selectedFill;
+    expect(_marksIn('Search', isPill), findsOneWidget);
+    expect(_marksIn('Home', isPill), findsNothing);
   });
 
-  testWidgets('the rail is narrower while collapsed', (tester) async {
-    Future<double> railWidth({required bool expanded}) async {
-      await tester.pumpWidget(
-        inApp(
-          Align(
-            alignment: Alignment.centerLeft,
-            child: GlassNavBar.rail(
-              currentTab: AppTab.home,
-              onTap: (_) {},
-              expanded: expanded,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      return tester.getSize(find.byType(GlassNavBar)).width;
-    }
-
-    expect(await railWidth(expanded: true), GlassNavBar.railWidthExpanded);
-    expect(await railWidth(expanded: false), GlassNavBar.railWidthCollapsed);
-  });
-
-  testWidgets('defaults to Home and Search and supports custom tab subsets', (
+  testWidgets('the rail puts a yellow mark beside the active tab only', (
     tester,
   ) async {
-    final tapped = <AppTab>[];
     await tester.pumpWidget(
       inApp(
         Center(
-          child: GlassNavBar(currentTab: AppTab.home, onTap: tapped.add),
+          child: GlassNavBar.rail(currentTab: AppTab.search, onTap: (_) {}),
         ),
       ),
     );
-    expect(find.bySemanticsLabel('Home'), findsOneWidget);
-    expect(find.bySemanticsLabel('Search'), findsOneWidget);
 
+    Finder markIn(String label) => find.descendant(
+      of: find.bySemanticsLabel(label),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is DecoratedBox &&
+            (widget.decoration as BoxDecoration).color == AppColors.accent,
+      ),
+    );
+    expect(markIn('Search'), findsOneWidget);
+    expect(markIn('Home'), findsNothing);
+  });
+
+  testWidgets('shows only the given tabs', (tester) async {
     await tester.pumpWidget(
       inApp(
         Center(
           child: GlassNavBar(
             currentTab: AppTab.home,
             tabs: const [AppTab.home],
-            onTap: tapped.add,
+            onTap: (_) {},
           ),
         ),
       ),
     );
+
     expect(find.bySemanticsLabel('Home'), findsOneWidget);
     expect(find.bySemanticsLabel('Search'), findsNothing);
-    await tester.tap(find.bySemanticsLabel('Home'));
-    expect(tapped, [AppTab.home]);
   });
 
-  for (final expanded in [false, true]) {
-    testWidgets('rail items stay at least 48x48 dp when expanded=$expanded', (
+  testWidgets('the bar shows its labels in full at double text size', (
+    tester,
+  ) async {
+    await expectFitsCompactPhoneAtDoubleText(
       tester,
-    ) async {
-      await tester.pumpWidget(
-        inApp(
-          Align(
-            alignment: Alignment.centerLeft,
-            child: GlassNavBar.rail(
-              currentTab: AppTab.search,
-              tabs: AppTab.values,
-              expanded: expanded,
-              onTap: (_) {},
-            ),
-          ),
+      inApp(
+        Center(
+          child: GlassNavBar(currentTab: AppTab.home, onTap: (_) {}),
         ),
-      );
-      await tester.pumpAndSettle();
+      ),
+    );
 
-      for (final tab in AppTab.values) {
-        final size = tester.getSize(find.bySemanticsLabel(tab.label));
-        expect(size.width, greaterThanOrEqualTo(kMinInteractiveDimension));
-        expect(size.height, greaterThanOrEqualTo(kMinInteractiveDimension));
-      }
-    });
-  }
+    final panel = tester.getRect(find.byType(GlassNavBar));
+    for (final label in ['Home', 'Search']) {
+      final text = tester.getRect(find.text(label));
+      expect(panel.expandToInclude(text), panel, reason: label);
+    }
+  });
 }

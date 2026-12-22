@@ -128,84 +128,64 @@ void main() {
     });
   });
 
-  group('checkbox variant', () {
-    testWidgets('shows a checkmark when selected and is not in a mutually '
-        'exclusive group', (tester) async {
-      var taps = 0;
-      Widget buildRow({required bool checked}) => inApp(
-        Center(
-          child: SelectableRow(
-            title: 'I have the right to access this content',
-            isSelected: checked,
-            isCheckbox: true,
-            onTap: () => taps++,
-          ),
-        ),
-      );
+  testWidgets('marks only the chosen option with a check', (tester) async {
+    await tester.pumpWidget(
+      inApp(Center(child: rows(onTaps: [() {}, () {}, () {}]))),
+    );
 
-      await tester.pumpWidget(buildRow(checked: false));
-      expect(find.byIcon(Icons.check_rounded), findsNothing);
-      expect(
-        tester.getSemantics(
-          find.bySemanticsLabel('I have the right to access this content'),
-        ),
-        isSemantics(
-          hasCheckedState: true,
-          isChecked: false,
-          isInMutuallyExclusiveGroup: false,
-        ),
-      );
+    expect(
+      find.descendant(
+        of: find.widgetWithText(SelectableRow, 'English'),
+        matching: find.byIcon(Icons.check),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.check), findsOneWidget);
+  });
 
-      await tester.tap(find.text('I have the right to access this content'));
-      expect(taps, 1);
-
-      await tester.pumpWidget(buildRow(checked: true));
-      await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
-      expect(
-        tester.getSemantics(
-          find.bySemanticsLabel('I have the right to access this content'),
+  testWidgets('without onTap is announced as disabled and skipped by '
+      'traversal', (tester) async {
+    await tester.pumpWidget(
+      inApp(
+        const Center(
+          child: SelectableRow(title: '4K', isSelected: false, onTap: null),
         ),
-        isSemantics(
-          hasCheckedState: true,
-          isChecked: true,
-          isInMutuallyExclusiveGroup: false,
-        ),
-      );
-    });
+      ),
+    );
 
-    for (final scale in [1.5, 2.0]) {
-      testWidgets('renders radio and checkbox rows without overflow at text '
-          'scale $scale', (tester) async {
-        useViewSize(tester, compactPhone);
-        useTextScale(tester, scale);
-        await tester.pumpWidget(
-          inApp(
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SelectableRow(
-                    title: 'I have the right to access this content',
-                    subtitle: 'Required before adding this item',
-                    isSelected: true,
-                    isCheckbox: true,
-                    onTap: () {},
-                  ),
-                  SelectableRow(
-                    title: 'Big.Buck.Bunny.2008.1080p.mkv',
-                    subtitle: '1.4 GB · Plays directly',
-                    isSelected: false,
-                    onTap: () {},
-                  ),
-                ],
-              ),
+    await pressTab(tester);
+
+    expect(focusIsIn(find.byType(SelectableRow)), isFalse);
+    expect(
+      tester.getSemantics(find.byType(SelectableRow)),
+      isSemantics(
+        label: '4K',
+        hasEnabledState: true,
+        isEnabled: false,
+        hasTapAction: false,
+      ),
+    );
+  });
+
+  for (final scale in [1.5, 2.0]) {
+    testWidgets('fits a narrow phone at text scale $scale', (tester) async {
+      useViewSize(tester, compactPhone);
+      useTextScale(tester, scale);
+      await tester.pumpWidget(
+        inApp(
+          Center(
+            child: SelectableRow(
+              title: 'Big Buck Bunny, original English soundtrack',
+              subtitle: 'Stereo, plays directly on this device',
+              trailing: const Text('1080p'),
+              isSelected: true,
+              onTap: () {},
             ),
           ),
-        );
+        ),
+      );
 
-        expect(tester.takeException(), isNull);
-      });
-    }
-  });
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

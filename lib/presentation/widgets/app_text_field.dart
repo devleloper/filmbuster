@@ -1,10 +1,5 @@
 import 'package:flutter/material.dart'
-    show
-        Icons,
-        InputBorder,
-        InputDecoration,
-        TextField,
-        kMinInteractiveDimension;
+    show Icons, InputBorder, InputDecoration, TextField;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -22,6 +17,7 @@ class AppTextField extends StatefulWidget {
     this.hintText,
     this.helperText,
     this.errorText,
+    this.leading,
     this.trailing,
     this.keyboardType,
     this.textInputAction,
@@ -48,6 +44,9 @@ class AppTextField extends StatefulWidget {
   final String? helperText;
   final String? errorText;
 
+  /// Optional icon before the text.
+  final Widget? leading;
+
   /// Optional action placed at the trailing edge inside the input container.
   final Widget? trailing;
   final TextInputType? keyboardType;
@@ -72,6 +71,9 @@ class AppTextField extends StatefulWidget {
 }
 
 class _AppTextFieldState extends State<AppTextField> {
+  static const double _minHeight = 50;
+  static const BorderRadius _radius = AppRadius.sheetAll;
+
   FocusNode? _ownedFocusNode;
   bool _hasFocus = false;
   late FocusHighlightMode _highlightMode;
@@ -134,8 +136,8 @@ class _AppTextFieldState extends State<AppTextField> {
     final borderColor = hasError
         ? AppColors.error
         : _hasFocus
-        ? AppColors.primaryYellow
-        : AppColors.borderStrong;
+        ? AppColors.focus
+        : AppColors.border;
     final borderWidth = hasError || _hasFocus ? 1.5 : 1.0;
 
     return Column(
@@ -143,22 +145,18 @@ class _AppTextFieldState extends State<AppTextField> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (label != null && label.isNotEmpty) ...[
-          ExcludeSemantics(
-            child: Text(label, style: AppTextStyles.labelMedium),
-          ),
+          ExcludeSemantics(child: Text(label, style: AppTextStyles.label)),
           AppSpacing.vGapXs,
         ],
         CustomPaint(
           foregroundPainter: _showFocusRing
-              ? const _FieldFocusRingPainter(AppRadius.mdAll)
+              ? const _FieldFocusRingPainter(_radius)
               : null,
           child: Container(
-            constraints: const BoxConstraints(
-              minHeight: kMinInteractiveDimension,
-            ),
+            constraints: const BoxConstraints(minHeight: _minHeight),
             decoration: BoxDecoration(
-              color: AppColors.glassSurfaceStrong,
-              borderRadius: AppRadius.mdAll,
+              color: AppColors.field,
+              borderRadius: _radius,
               border: Border.all(color: borderColor, width: borderWidth),
             ),
             child: Row(
@@ -166,6 +164,11 @@ class _AppTextFieldState extends State<AppTextField> {
                   ? CrossAxisAlignment.center
                   : CrossAxisAlignment.start,
               children: [
+                if (widget.leading case final leading?)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 14),
+                    child: ExcludeSemantics(child: leading),
+                  ),
                 Expanded(
                   child: Semantics(
                     label: widget.semanticLabel ?? label,
@@ -188,15 +191,15 @@ class _AppTextFieldState extends State<AppTextField> {
                       onSubmitted: widget.onSubmitted,
                       inputFormatters: widget.inputFormatters,
                       autofillHints: widget.autofillHints,
-                      style: AppTextStyles.bodyLarge.copyWith(
+                      style: AppTextStyles.action.copyWith(
                         color: widget.readOnly || !widget.enabled
                             ? AppColors.textSecondary
                             : AppColors.textPrimary,
                       ),
                       decoration: InputDecoration(
                         hintText: widget.hintText,
-                        hintStyle: AppTextStyles.bodyLarge.copyWith(
-                          color: AppColors.textMuted,
+                        hintStyle: AppTextStyles.action.copyWith(
+                          color: AppColors.textSecondary,
                         ),
                         border: InputBorder.none,
                         isDense: true,

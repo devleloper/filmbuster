@@ -38,6 +38,9 @@ abstract interface class PlaybackEngine {
 
   Future<void> setVolume(double volume);
 
+  /// Takes the whole screen, on phones turned to landscape, or gives it back.
+  Future<void> setFullscreen(bool fullscreen);
+
   Future<void> selectAudioTrack(String id);
 
   /// Shows the subtitle track [id], or none when [id] is null.

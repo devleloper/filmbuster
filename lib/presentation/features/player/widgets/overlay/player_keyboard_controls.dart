@@ -17,6 +17,10 @@ class _ToggleFullscreenIntent extends Intent {
   const _ToggleFullscreenIntent();
 }
 
+class _ToggleZoomIntent extends Intent {
+  const _ToggleZoomIntent();
+}
+
 class _ToggleMuteIntent extends Intent {
   const _ToggleMuteIntent();
 }
@@ -26,11 +30,11 @@ class _OpenSubtitlesIntent extends Intent {
 }
 
 /// The player's keys. Enter, Space or the D-pad centre toggles playback once
-/// per press, Escape goes back, `F` toggles fullscreen, `M` toggles mute, and
-/// `C` opens subtitles. While [focusNode] itself has focus, Left and Right seek
-/// for as long as they are held, Up reveals hidden controls (or raises volume
-/// while visible), and Down lowers volume; on a focused control the arrows move
-/// focus instead.
+/// per press, Escape goes back, `F` toggles fullscreen, `Z` zooms the video to
+/// fill the window, `M` toggles mute, and `C` opens subtitles. While
+/// [focusNode] itself has focus, Left and Right seek for as long as they are
+/// held, Up reveals hidden controls (or raises volume while visible), and Down
+/// lowers volume; on a focused control the arrows move focus instead.
 class PlayerKeyboardControls extends StatefulWidget {
   const PlayerKeyboardControls({
     super.key,
@@ -42,6 +46,7 @@ class PlayerKeyboardControls extends StatefulWidget {
     required this.child,
     this.controlsVisible = false,
     this.onToggleFullscreen,
+    this.onToggleZoom,
     this.onToggleMute,
     this.onOpenSubtitles,
     this.onAdjustVolume,
@@ -57,6 +62,7 @@ class PlayerKeyboardControls extends StatefulWidget {
   final VoidCallback onShowControls;
   final bool controlsVisible;
   final VoidCallback? onToggleFullscreen;
+  final VoidCallback? onToggleZoom;
   final VoidCallback? onToggleMute;
   final VoidCallback? onOpenSubtitles;
   final ValueChanged<double>? onAdjustVolume;
@@ -87,6 +93,8 @@ class _PlayerKeyboardControlsState extends State<PlayerKeyboardControls> {
     const SingleActivator(LogicalKeyboardKey.goBack): const _BackIntent(),
     const SingleActivator(LogicalKeyboardKey.keyF, includeRepeats: false):
         const _ToggleFullscreenIntent(),
+    const SingleActivator(LogicalKeyboardKey.keyZ, includeRepeats: false):
+        const _ToggleZoomIntent(),
     const SingleActivator(LogicalKeyboardKey.keyM, includeRepeats: false):
         const _ToggleMuteIntent(),
     const SingleActivator(LogicalKeyboardKey.keyC, includeRepeats: false):
@@ -162,6 +170,12 @@ class _PlayerKeyboardControlsState extends State<PlayerKeyboardControls> {
           _ToggleFullscreenIntent: CallbackAction<_ToggleFullscreenIntent>(
             onInvoke: (_) {
               widget.onToggleFullscreen?.call();
+              return null;
+            },
+          ),
+          _ToggleZoomIntent: CallbackAction<_ToggleZoomIntent>(
+            onInvoke: (_) {
+              widget.onToggleZoom?.call();
               return null;
             },
           ),

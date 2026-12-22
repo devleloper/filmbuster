@@ -7,16 +7,21 @@ import '../../domain/models/open_movie.dart';
 import '../../domain/models/tmdb_movie_details.dart';
 import '../../domain/models/tmdb_person_details.dart';
 
+/// Texts of a movie by language code.
+typedef _Translations = Map<String, ({String? tagline, String? overview})>;
+
 /// The parsed `catalog.json`. Every reference is checked while parsing, so
 /// a [CatalogContents] is always internally consistent.
 class CatalogContents {
   const CatalogContents._({
     required this.order,
+    required this.showcase,
     required this.movies,
+    required Map<int, _Translations> translations,
     required this.people,
     required this.openMovies,
     required this.sources,
-  });
+  }) : _translations = translations;
 
   static const int _schemaVersion = 1;
   static const String _providerId = 'bundled';
@@ -24,12 +29,24 @@ class CatalogContents {
 
   /// Curated order of all movie ids.
   final List<int> order;
+
+  /// The order in which the Home showcase presents the movies.
+  final List<int> showcase;
   final Map<int, TmdbMovieDetails> movies;
+
+  final Map<int, _Translations> _translations;
   final Map<int, TmdbPersonDetails> people;
   final Map<int, OpenMovie> openMovies;
   final Map<int, List<MovieSource>> sources;
 
-  List<TmdbMovieDetails> get ordered => [for (final id in order) movies[id]!];
+  /// The movie with its texts in [languageCode] when they are translated.
+  TmdbMovieDetails? movie(int id, {required String languageCode}) {
+    final texts = _translations[id]?[languageCode];
+    return movies[id]?.copyWith(
+      tagline: texts?.tagline,
+      overview: texts?.overview,
+    );
+  }
 
   /// Throws [FormatException] or [TypeError] for any schema violation.
   factory CatalogContents.parse(String raw) {
@@ -41,6 +58,7 @@ class CatalogContents {
 
     final people = _people(json['people']);
     final movies = <int, TmdbMovieDetails>{};
+    final translations = <int, _Translations>{};
     final openMovies = <int, OpenMovie>{};
     final sources = <int, List<MovieSource>>{};
     for (final item in json['movies'] as List<dynamic>) {
@@ -56,17 +74,31 @@ class CatalogContents {
       }
       final open = parseJsonObject(entry['openMovie']);
       movies[details.id] = details;
+      translations[details.id] = _translationsOf(entry['translations']);
       openMovies[details.id] = _openMovie(details, open);
       sources[details.id] = _sources(open);
     }
 
     return CatalogContents._(
-      order: _order(json['order'] as List<dynamic>, movies.keys),
+      order: _order(json, 'order', movies.keys),
+      showcase: _order(json, 'showcase', movies.keys),
       movies: Map.unmodifiable(movies),
+      translations: Map.unmodifiable(translations),
       people: Map.unmodifiable(people),
       openMovies: Map.unmodifiable(openMovies),
       sources: Map.unmodifiable(sources),
     );
+  }
+
+  static _Translations _translationsOf(Object? raw) {
+    final languages = parseJsonObject(raw ?? const <String, dynamic>{});
+    return languages.map((languageCode, texts) {
+      final entry = parseJsonObject(texts);
+      return MapEntry(languageCode, (
+        tagline: entry['tagline'] as String?,
+        overview: entry['overview'] as String?,
+      ));
+    });
   }
 
   static Map<int, TmdbPersonDetails> _people(Object? raw) {
@@ -80,11 +112,17 @@ class CatalogContents {
     return people;
   }
 
-  static List<int> _order(List<dynamic> raw, Iterable<int> movieIds) {
-    final order = raw.cast<int>().toList(growable: false);
+  static List<int> _order(
+    Map<String, dynamic> json,
+    String key,
+    Iterable<int> movieIds,
+  ) {
+    final order = (json[key] as List<dynamic>).cast<int>().toList(
+      growable: false,
+    );
     if (order.length != movieIds.length ||
         !order.toSet().containsAll(movieIds)) {
-      throw const FormatException('order must list every movie exactly once');
+      throw FormatException('$key must list every movie exactly once');
     }
     return order;
   }
@@ -108,6 +146,8 @@ class CatalogContents {
       attribution: open['attribution'] as String,
       license: ContentLicense.fromJson(parseJsonObject(open['license'])),
       sourceUrl: parseAbsoluteUrl(open['sourcePageUrl'] as String),
+      posterPath: details.posterPath,
+      stillPath: details.backdropPath,
     );
   }
 
@@ -137,6 +177,7 @@ class CatalogContents {
       'quality': quality,
       'mimeType': stream['mimeType'],
       'codecs': stream['codecs'],
+      'sizeBytes': stream['sizeBytes'],
       'license': open['license'],
       'attribution': open['attribution'],
       'sourcePageUrl': open['sourcePageUrl'],

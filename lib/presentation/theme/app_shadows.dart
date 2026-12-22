@@ -13,6 +13,25 @@ abstract final class AppShadows {
     ),
   ];
 
+  /// Under glass. Drawn outside only: glass lets the shadow through.
+  static const List<BoxShadow> glass = [
+    BoxShadow(
+      color: AppColors.shadow,
+      blurRadius: 18,
+      offset: Offset(0, 6),
+      blurStyle: BlurStyle.outer,
+    ),
+  ];
+
+  /// Under a poster that lies on a still.
+  static const List<BoxShadow> poster = [
+    BoxShadow(
+      color: AppColors.shadowStrong,
+      blurRadius: 26,
+      offset: Offset(0, 10),
+    ),
+  ];
+
   /// Separates floating messages from the content under them.
   static const List<BoxShadow> floating = [
     BoxShadow(

@@ -156,7 +156,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get selfHostGuideLink => 'Открыть руководство по установке';
 
   @override
-  String get selfHostAppsLink => 'Скачать приложения для Android и macOS';
+  String get selfHostAppsLink => 'Собрать приложения для Android и macOS';
 
   @override
   String get connectTitle => 'Подключите сервер';
@@ -178,6 +178,32 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get connectServerAddressHelper =>
       'Используйте https. Обычный http работает только для адресов в домашней сети.';
+
+  @override
+  String get serverAddressEmpty => 'Введите адрес сервера.';
+
+  @override
+  String get serverAddressMalformed =>
+      'Это не похоже на веб-адрес. Пример: https://media.home.arpa';
+
+  @override
+  String get serverAddressPublicHttp =>
+      'Для серверов вне домашней сети нужен https.';
+
+  @override
+  String get serverAddressQuery => 'Уберите всё после ? или #.';
+
+  @override
+  String get serverFeatureOpenMovies => 'Открытые фильмы';
+
+  @override
+  String get serverFeaturePublicDomain => 'Общественное достояние';
+
+  @override
+  String get serverFeatureLibrary => 'Медиатека';
+
+  @override
+  String get serverFeatureCatalogue => 'Каталог TMDB';
 
   @override
   String get connectAction => 'Подключить';
@@ -412,4 +438,508 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get playerErrorTitle => 'Ошибка воспроизведения';
+
+  @override
+  String get modeGroupLabel => 'Режим приложения';
+
+  @override
+  String get commonLoading => 'Загрузка';
+
+  @override
+  String get commonNoPoster => 'Нет постера';
+
+  @override
+  String get commonGoBack => 'Вернуться';
+
+  @override
+  String metaMinutes(int minutes) {
+    return '$minutes мин';
+  }
+
+  @override
+  String get carouselPosition => 'Фильм на витрине';
+
+  @override
+  String carouselSlide(int index, int count) {
+    return '$index из $count';
+  }
+
+  @override
+  String get carouselPause => 'Остановить витрину';
+
+  @override
+  String get carouselResume => 'Запустить витрину';
+
+  @override
+  String get carouselPrevious => 'Предыдущий фильм';
+
+  @override
+  String get carouselNext => 'Следующий фильм';
+
+  @override
+  String carouselOpenFilm(String title) {
+    return 'Открыть «$title»';
+  }
+
+  @override
+  String carouselShowFilm(String title) {
+    return 'Показать «$title»';
+  }
+
+  @override
+  String get homeFilmDetails => 'Подробнее';
+
+  @override
+  String get homeNext => 'Далее';
+
+  @override
+  String fileSizeMegabytes(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString МБ';
+  }
+
+  @override
+  String fileSizeGigabytes(double count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+          locale: localeName,
+          decimalDigits: 1,
+        );
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString ГБ';
+  }
+
+  @override
+  String get homeRefresh => 'Обновить каталог';
+
+  @override
+  String get homeOpenMovies => 'Открытые фильмы';
+
+  @override
+  String get homePopular => 'Популярное';
+
+  @override
+  String get homeTopRated => 'Высокий рейтинг';
+
+  @override
+  String get homeTrending => 'В тренде сегодня';
+
+  @override
+  String get homeEmptyTitle => 'Пока показывать нечего';
+
+  @override
+  String get homeEmptyBody => 'Каталог пришёл пустым. Попробуйте чуть позже.';
+
+  @override
+  String get searchTitle => 'Поиск';
+
+  @override
+  String get searchHint => 'Название фильма';
+
+  @override
+  String get searchSubmit => 'Найти';
+
+  @override
+  String get searchClear => 'Очистить';
+
+  @override
+  String get searchReset => 'Очистить поиск';
+
+  @override
+  String get searchUnavailable => 'Поиск недоступен';
+
+  @override
+  String get searchEmptyBody => 'Введите название фильма';
+
+  @override
+  String get searchNoResultsTitle => 'Ничего не найдено';
+
+  @override
+  String get searchNoResultsBody => 'Проверьте название или введите другое.';
+
+  @override
+  String searchResultCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Найдено $count фильма',
+      many: 'Найдено $count фильмов',
+      few: 'Найдено $count фильма',
+      one: 'Найден $count фильм',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get searchNeedsServerTitle => 'Подключите сервер, чтобы искать';
+
+  @override
+  String get searchNeedsServerBody =>
+      'Адрес сервера Filmbuster можно ввести на Главной.';
+
+  @override
+  String get detailNoOverview => 'Описания нет.';
+
+  @override
+  String get detailCrewTitle => 'Команда фильма';
+
+  @override
+  String get detailCastAndCrewTitle => 'Актёры и команда';
+
+  @override
+  String get detailSimilarTitle => 'Похожие фильмы';
+
+  @override
+  String get detailSourcesUnavailable => 'Источники недоступны.';
+
+  @override
+  String get detailNoSources => 'Для этого фильма пока нет источников.';
+
+  @override
+  String get detailRetrySources => 'Загрузить источники снова';
+
+  @override
+  String detailLicenseLink(String name) {
+    return 'Лицензия: $name';
+  }
+
+  @override
+  String detailSourceLink(String name) {
+    return 'Источник: $name';
+  }
+
+  @override
+  String get attributionModified => 'Постер и кадр обрезаны и масштабированы.';
+
+  @override
+  String get personFilmography => 'Фильмография';
+
+  @override
+  String get personNoFilms => 'Фильмы не указаны.';
+
+  @override
+  String get playerPlay => 'Воспроизвести';
+
+  @override
+  String get playerPause => 'Пауза';
+
+  @override
+  String get playerSeek => 'Перемотка';
+
+  @override
+  String playerSkipBack(int seconds) {
+    return 'Назад на $seconds секунд';
+  }
+
+  @override
+  String playerSkipForward(int seconds) {
+    return 'Вперёд на $seconds секунд';
+  }
+
+  @override
+  String playerElapsed(String position, String duration) {
+    return '$position из $duration';
+  }
+
+  @override
+  String get playerShowControls => 'Показать управление';
+
+  @override
+  String playerQualityButton(String quality) {
+    return 'Качество: $quality';
+  }
+
+  @override
+  String playerTrackNumber(int number) {
+    return 'Дорожка $number';
+  }
+
+  @override
+  String playerTrackLanguage(String language) {
+    return 'Язык: $language';
+  }
+
+  @override
+  String get playerLoading => 'Загрузка фильма';
+
+  @override
+  String get playerBuffering => 'Буферизация…';
+
+  @override
+  String get playerErrorNoSource =>
+      'Для этого фильма нет подходящего источника.';
+
+  @override
+  String get playerErrorNoUrl => 'Сервер не вернул адрес для этого источника.';
+
+  @override
+  String get playerErrorNeverStarted =>
+      'Источник не запустился. Попробуйте другой.';
+
+  @override
+  String get playerErrorSourceStalled =>
+      'Источник перестал отвечать. Попробуйте другой.';
+
+  @override
+  String get playerErrorStalled =>
+      'Плеер перестал отвечать. Подключаемся снова.';
+
+  @override
+  String playerErrorQualitySwitch(String quality) {
+    return 'Смена не удалась. Сохранено $quality';
+  }
+
+  @override
+  String get playerErrorLoad => 'Не удалось загрузить фильм';
+
+  @override
+  String get vrChooseEnvironment => 'Выберите обстановку';
+
+  @override
+  String get vrBlackScreen => 'Чёрный экран';
+
+  @override
+  String get vrSpatial => 'Пространство';
+
+  @override
+  String get vrEnter => 'Войти в VR';
+
+  @override
+  String get vrDimming => 'Затемнение фона';
+
+  @override
+  String get vrBright => 'Светло';
+
+  @override
+  String get vrDark => 'Темно';
+
+  @override
+  String get vrRecenter => 'Центр';
+
+  @override
+  String vrDimmingLevel(int percent) {
+    return 'Затемнение: $percent%';
+  }
+
+  @override
+  String get vrHoldToExit => 'Удерживайте для выхода…';
+
+  @override
+  String get vrCameraPermission =>
+      'Нужен доступ к камере. Нажмите, чтобы открыть настройки.';
+
+  @override
+  String get aboutDataSourceTitle => 'Источник данных';
+
+  @override
+  String get aboutTmdbLink => 'Сайт The Movie Database';
+
+  @override
+  String get aboutOpenMoviesTitle => 'Открытые фильмы';
+
+  @override
+  String get aboutOpenMoviesBody =>
+      'Фильмы Blender Foundation воспроизводятся из открытых публикаций. Постеры и кадры обрезаны и масштабированы.';
+
+  @override
+  String aboutDirectedBy(String name) {
+    return 'Режиссёр — $name';
+  }
+
+  @override
+  String get aboutSourceLink => 'Источник';
+
+  @override
+  String aboutLicenseLink(String name) {
+    return 'Лицензия $name';
+  }
+
+  @override
+  String get aboutLicensesTitle => 'Лицензии';
+
+  @override
+  String get aboutOpenSourceLicenses => 'Лицензии открытого ПО';
+
+  @override
+  String aboutVersion(String version, String build) {
+    return 'Версия $version ($build)';
+  }
+
+  @override
+  String get aboutDiagnosticsTitle => 'Диагностика';
+
+  @override
+  String get aboutDiagnosticsBody =>
+      'Последние записи журнала хранятся только на этом устройстве. Скопируйте их, чтобы приложить к сообщению об ошибке.';
+
+  @override
+  String get aboutCopyLog => 'Скопировать журнал';
+
+  @override
+  String get aboutLogCopied => 'Журнал скопирован';
+
+  @override
+  String get aboutLogEmpty => 'Журнал пуст';
+
+  @override
+  String get aboutLogCopyFailed => 'Не удалось скопировать журнал';
+
+  @override
+  String get failureNetwork =>
+      'Не удалось подключиться к серверу. Проверьте соединение.';
+
+  @override
+  String get failureTimeout =>
+      'Сервер слишком долго не отвечает. Попробуйте снова.';
+
+  @override
+  String get failureServer => 'Ошибка сервера. Попробуйте позже.';
+
+  @override
+  String get failureForbidden => 'Сервер отказал в доступе.';
+
+  @override
+  String get failureNotFound => 'Здесь ничего не найдено.';
+
+  @override
+  String get failureMovieNotFound => 'Фильм не найден.';
+
+  @override
+  String get failurePersonNotFound => 'Человек не найден.';
+
+  @override
+  String get failureValidation =>
+      'Неверный запрос. Проверьте введённые данные.';
+
+  @override
+  String get failureParsing => 'Неожиданный ответ сервера.';
+
+  @override
+  String get failureUnknown => 'Что-то пошло не так. Попробуйте снова.';
+
+  @override
+  String get genreAction => 'Боевик';
+
+  @override
+  String get genreAdventure => 'Приключения';
+
+  @override
+  String get genreAnimation => 'Анимация';
+
+  @override
+  String get genreComedy => 'Комедия';
+
+  @override
+  String get genreCrime => 'Криминал';
+
+  @override
+  String get genreDocumentary => 'Документальный';
+
+  @override
+  String get genreDrama => 'Драма';
+
+  @override
+  String get genreFamily => 'Семейный';
+
+  @override
+  String get genreFantasy => 'Фэнтези';
+
+  @override
+  String get genreHistory => 'История';
+
+  @override
+  String get genreHorror => 'Ужасы';
+
+  @override
+  String get genreMusic => 'Музыка';
+
+  @override
+  String get genreMystery => 'Детектив';
+
+  @override
+  String get genreRomance => 'Мелодрама';
+
+  @override
+  String get genreScienceFiction => 'Фантастика';
+
+  @override
+  String get genreTvMovie => 'Телефильм';
+
+  @override
+  String get genreThriller => 'Триллер';
+
+  @override
+  String get genreWar => 'Военный';
+
+  @override
+  String get genreWestern => 'Вестерн';
+
+  @override
+  String get genreShort => 'Короткометражный';
+
+  @override
+  String get jobDirector => 'Режиссёр';
+
+  @override
+  String get jobScreenplay => 'Сценарий';
+
+  @override
+  String get jobWriter => 'Сценарист';
+
+  @override
+  String get jobProducer => 'Продюсер';
+
+  @override
+  String get jobExecutiveProducer => 'Исполнительный продюсер';
+
+  @override
+  String get jobOriginalMusicComposer => 'Композитор';
+
+  @override
+  String get jobDirectorofPhotography => 'Оператор';
+
+  @override
+  String get jobEditor => 'Монтаж';
+
+  @override
+  String get jobNovel => 'Автор романа';
+
+  @override
+  String get jobStory => 'Автор сюжета';
+
+  @override
+  String get jobCharacters => 'Автор персонажей';
+
+  @override
+  String get departmentActing => 'Актёр';
+
+  @override
+  String get departmentDirecting => 'Режиссёр';
+
+  @override
+  String get departmentWriting => 'Сценарист';
+
+  @override
+  String get departmentProduction => 'Продюсер';
+
+  @override
+  String get departmentSound => 'Звук';
+
+  @override
+  String get departmentCamera => 'Оператор';
+
+  @override
+  String get departmentEditing => 'Монтаж';
+
+  @override
+  String playerSeconds(int seconds) {
+    return '$seconds с';
+  }
+
+  @override
+  String get vrTitle => 'VR-кинотеатр';
 }

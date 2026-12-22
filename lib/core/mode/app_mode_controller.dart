@@ -48,7 +48,7 @@ class AppModeController extends ChangeNotifier {
   Uri? _serverAddress;
   bool _isSwitching = false;
   bool _isServerConnected;
-  String? _connectionError;
+  ServerProbeFailure? _connectionError;
   int _scopeGeneration = 0;
   String? _acceptedConsentVersion;
 
@@ -57,7 +57,7 @@ class AppModeController extends ChangeNotifier {
   Uri? get serverAddress => _serverAddress;
   bool get isSwitching => _isSwitching;
   bool get isServerConnected => _isServerConnected;
-  String? get connectionError => _connectionError;
+  ServerProbeFailure? get connectionError => _connectionError;
   int get scopeGeneration => _scopeGeneration;
   String? get acceptedConsentVersion => _acceptedConsentVersion;
 
@@ -119,12 +119,12 @@ class AppModeController extends ChangeNotifier {
         _capabilities = capabilities;
         _isServerConnected = true;
         _connectionError = null;
-      case ServerProbeFailure(:final detail):
+      case final ServerProbeFailure failure:
         await _applyScope(AppMode.cinema, null);
         _mode = AppMode.cinema;
         _capabilities = null;
         _isServerConnected = false;
-        _connectionError = detail ?? "Can't reach the server";
+        _connectionError = failure;
     }
     notifyListeners();
   }
@@ -210,14 +210,14 @@ class AppModeController extends ChangeNotifier {
                 _isServerConnected = true;
                 _connectionError = null;
                 _scopeGeneration++;
-              case ServerProbeFailure(:final detail):
+              case final ServerProbeFailure failure:
                 await _applyScope(AppMode.cinema, null);
                 await _preferences.setMode(AppMode.cinema);
                 _mode = AppMode.cinema;
                 _serverAddress = effectiveUrl;
                 _capabilities = null;
                 _isServerConnected = false;
-                _connectionError = detail ?? "Can't reach the server";
+                _connectionError = failure;
                 _scopeGeneration++;
             }
           }

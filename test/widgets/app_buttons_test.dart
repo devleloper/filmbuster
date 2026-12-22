@@ -1,5 +1,8 @@
+import 'package:filmbuster/presentation/theme/app_theme.dart';
 import 'package:filmbuster/presentation/widgets/app_buttons.dart';
 import 'package:filmbuster/presentation/widgets/app_icon_button.dart';
+import 'package:filmbuster/presentation/widgets/feedback/app_loading_indicator.dart';
+import 'package:filmbuster/presentation/widgets/glass_surface.dart';
 import 'package:flutter/gestures.dart' show kPressTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -153,15 +156,36 @@ void main() {
     );
   });
 
-  testWidgets('keeps a 48 dp target with a small padding', (tester) async {
+  testWidgets('the glass button works like the plain one', (tester) async {
+    var taps = 0;
     await tester.pumpWidget(
       inApp(
         Center(
-          child: PrimaryButton(
-            onPressed: () {},
-            padding: EdgeInsets.zero,
-            child: const Text('Go'),
+          child: SecondaryButton.glass(
+            onPressed: () => taps++,
+            child: const Text('Start over'),
           ),
+        ),
+      ),
+    );
+
+    expect(find.byType(GlassSurface), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byType(SecondaryButton)),
+      isSemantics(label: 'Start over', isButton: true, hasTapAction: true),
+    );
+    await tester.tap(find.text('Start over'));
+    await pressTab(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+
+    expect(taps, 2);
+  });
+
+  testWidgets('keeps a 48 dp target with a short label', (tester) async {
+    await tester.pumpWidget(
+      inApp(
+        Center(
+          child: PrimaryButton(onPressed: () {}, child: const Text('Go')),
         ),
       ),
     );
@@ -169,6 +193,66 @@ void main() {
     final size = tester.getSize(find.byType(PrimaryButton));
     expect(size.width, greaterThanOrEqualTo(kMinInteractiveDimension));
     expect(size.height, greaterThanOrEqualTo(kMinInteractiveDimension));
+  });
+
+  testWidgets('shows an icon before the label', (tester) async {
+    await tester.pumpWidget(
+      inApp(
+        Center(
+          child: PrimaryButton(
+            onPressed: () {},
+            icon: Icons.play_arrow,
+            child: const Text('Watch'),
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      tester.getCenter(find.byIcon(Icons.play_arrow)).dx,
+      lessThan(tester.getTopLeft(find.text('Watch')).dx),
+    );
+  });
+
+  testWidgets('shows a spinner instead of the icon and ignores presses while '
+      'loading', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      inApp(
+        Center(
+          child: PrimaryButton(
+            onPressed: () => taps++,
+            icon: Icons.play_arrow,
+            loading: true,
+            child: const Text('Watch'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Watch'));
+    expect(taps, 0);
+    expect(find.byType(AppLoadingIndicator), findsOneWidget);
+    expect(find.byIcon(Icons.play_arrow), findsNothing);
+    expect(
+      tester.getSemantics(find.byType(PrimaryButton)),
+      isSemantics(hasEnabledState: true, isEnabled: false, hasTapAction: false),
+    );
+  });
+
+  testWidgets('wraps a long label at double text size', (tester) async {
+    await expectFitsCompactPhoneAtDoubleText(
+      tester,
+      inApp(
+        Center(
+          child: PrimaryButton(
+            onPressed: () {},
+            icon: Icons.play_arrow,
+            child: const Text('Continue watching from 12:34'),
+          ),
+        ),
+      ),
+    );
   });
 
   group('with reduced motion', () {
@@ -182,12 +266,18 @@ void main() {
         ),
       );
 
+      final restingLabel = tester.getRect(find.text('Go'));
       final gesture = await tester.startGesture(
         tester.getCenter(find.byType(PrimaryButton)),
       );
       await tester.pump(kPressTimeout);
       await tester.pump();
+      final pressedLabel = tester.getRect(find.text('Go'));
+      expect(pressedLabel.top, greaterThan(restingLabel.top));
 
+      await tester.pump(AppDurations.instant);
+      await tester.pump();
+      expect(tester.getRect(find.text('Go')), pressedLabel);
       expect(tester.binding.hasScheduledFrame, isFalse);
       await gesture.up();
     });

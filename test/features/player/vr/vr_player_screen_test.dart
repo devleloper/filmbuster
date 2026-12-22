@@ -109,6 +109,18 @@ Future<List<String>> _pumpSpatialScreen(
   return haptics;
 }
 
+/// The orientations the app asks the platform for, latest last.
+List<List<Object?>> _recordOrientations(TestDefaultBinaryMessenger messenger) {
+  final requests = <List<Object?>>[];
+  messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    if (call.method == 'SystemChrome.setPreferredOrientations') {
+      requests.add(call.arguments as List<Object?>);
+    }
+    return null;
+  });
+  return requests;
+}
+
 Future<void> _doubleTap(WidgetTester tester) async {
   await tester.tap(find.byType(VrPlayerScreen));
   await tester.pump(kDoubleTapMinTime);
@@ -183,6 +195,28 @@ void main() {
     expect(haptics, [_recenter]);
     await unmountApp(tester);
   });
+
+  for (final (isFullscreen, orientations) in const [
+    (true, [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]),
+    (false, DeviceOrientation.values),
+  ]) {
+    testWidgets('a player that ${isFullscreen ? 'was' : 'was not'} fullscreen '
+        'is so again after VR', (tester) async {
+      await _pumpSpatialScreen(
+        tester,
+        state: _playing.copyWith(isFullscreen: isFullscreen),
+      );
+      final requests = _recordOrientations(
+        tester.binding.defaultBinaryMessenger,
+      );
+
+      await unmountApp(tester);
+
+      expect(requests, [
+        [for (final orientation in orientations) '$orientation'],
+      ]);
+    });
+  }
 
   testWidgets('a hold let go before exit leaves the dimming alone', (
     tester,

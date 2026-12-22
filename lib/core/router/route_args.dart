@@ -2,13 +2,15 @@ import 'package:equatable/equatable.dart';
 
 import '../../domain/models/playback_session.dart';
 import '../../domain/models/player_source.dart';
+import '../../domain/models/tmdb_movie.dart';
 
 class PlayerRouteArgs extends Equatable {
   const PlayerRouteArgs({
     required this.source,
     this.sources = const [],
+    this.sourceSizes = const {},
     this.movieTitle,
-    this.artworkPath,
+    this.movie,
     this.movieId,
     this.sourceId,
     this.initialPosition,
@@ -21,10 +23,13 @@ class PlayerRouteArgs extends Equatable {
   /// Every playable source of the movie, offered as quality options.
   final List<PlayerSource> sources;
 
+  /// File sizes in bytes by the URL of the source, as far as they are known.
+  final Map<String, int> sourceSizes;
+
   final String? movieTitle;
 
-  /// The movie's backdrop or poster, shown while the viewer seeks.
-  final String? artworkPath;
+  /// The film itself, for its pictures, year and genre.
+  final TmdbMovie? movie;
 
   /// TMDB movie id used for per-mode playback position persistence.
   final int? movieId;
@@ -45,8 +50,9 @@ class PlayerRouteArgs extends Equatable {
   List<Object?> get props => [
     source,
     sources,
+    sourceSizes,
     movieTitle,
-    artworkPath,
+    movie,
     movieId,
     sourceId,
     initialPosition,

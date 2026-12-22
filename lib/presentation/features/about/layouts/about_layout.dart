@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -5,18 +7,22 @@ import '../../../../core/logging/app_logger.dart';
 import '../../../../core/router/back_navigation.dart';
 import '../../../../core/utils/external_url.dart';
 import '../../../../core/utils/responsive.dart';
+import '../../../../domain/models/open_movie.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
+import '../../../widgets/ambient/screen_light.dart';
 import '../../../widgets/app_header.dart';
-import '../../../widgets/app_logo.dart';
 import '../../../widgets/attribution/app_license_page.dart';
 import '../../../widgets/attribution/attribution_section.dart';
 import '../../../widgets/attribution/tmdb_attribution.dart';
 import '../../../widgets/feedback/status_views.dart';
 import '../../../widgets/text_link.dart';
 import '../bloc/about_cubit.dart';
+import '../widgets/about_banner.dart';
 import '../widgets/app_log_export.dart';
+import '../widgets/app_version.dart';
 import '../widgets/open_movie_credit.dart';
+import '../widgets/poster_collage.dart';
 
 /// Server status details rendered in About when the app is in Cinema mode.
 class AboutServerInfo {
@@ -40,20 +46,28 @@ class AboutLayout extends StatelessWidget {
 
   final AboutServerInfo? serverInfo;
 
-  static const String _appName = 'Filmbuster';
-  static final Uri _tmdbHome = Uri.https('www.themoviedb.org', '/');
-
-  static const double _logoWidth = 160;
-  static const double _logoHeight = 30;
+  static const double _collageGap = 42;
+  static const double _collageTop = 72;
 
   @override
   Widget build(BuildContext context) {
-    final r = ResponsiveLayout.of(context);
-    final server = serverInfo;
+    final layout = ResponsiveLayout.of(context);
+    final movies = _newestFirst(context.watch<AboutCubit>().state);
+
+    final documentEnd =
+        layout.leadingMargin +
+        math.min(
+          ResponsiveLayout.maxDocumentWidth,
+          layout.size.width - layout.pageMargins.horizontal,
+        );
+    final collageStart = documentEnd + _collageGap;
+    final collageFits =
+        collageStart + PosterCollage.width + layout.trailingMargin <=
+        layout.size.width;
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
+      body: ScreenLight(
         child: Column(
           children: [
             AppHeader(
@@ -61,67 +75,111 @@ class AboutLayout extends StatelessWidget {
               onBack: context.popOrGoHome,
             ),
             Expanded(
-              child: ListView(
-                padding: EdgeInsets.symmetric(
-                  horizontal: r.horizontalPadding,
-                  vertical: AppSpacing.lg,
-                ),
+              child: Stack(
                 children: [
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: AppLogo(width: _logoWidth, height: _logoHeight),
+                  _Document(
+                    margins: EdgeInsets.only(
+                      left: layout.leadingMargin,
+                      right: layout.size.width - documentEnd,
+                    ),
+                    bannerStill: movies.firstOrNull?.stillPath,
+                    serverInfo: serverInfo,
                   ),
-                  if (server != null) ...[
-                    AppSpacing.vGapXl,
-                    _ServerSection(info: server),
-                  ],
-                  AppSpacing.vGapXl,
-                  AttributionSection(
-                    title: 'Data source',
-                    children: [
-                      TmdbAttribution(
-                        // TMDB asks for its logo to be less prominent than the
-                        // app's own.
-                        logoHeight: _logoHeight / 2,
-                        link: TextLink(
-                          label: 'themoviedb.org',
-                          onTap: ExternalUrl.onTapFor(_tmdbHome),
-                          semanticLabel: 'The Movie Database website',
-                          semanticHint: ExternalUrl.semanticHint,
-                        ),
+                  if (collageFits)
+                    Positioned(
+                      left: collageStart,
+                      top: _collageTop,
+                      child: PosterCollage(
+                        posterPaths: [
+                          for (final movie in movies) ?movie.posterPath,
+                        ],
                       ),
-                    ],
-                  ),
-                  AppSpacing.vGapXl,
-                  const _OpenMoviesSection(),
-                  AppSpacing.vGapXl,
-                  AttributionSection(
-                    title: 'Licenses',
-                    children: [
-                      TextLink(
-                        label: 'Open-source licenses',
-                        icon: Icons.chevron_right_rounded,
-                        onTap: () => showAppLicensePage(
-                          context,
-                          applicationName: _appName,
-                        ),
-                      ),
-                    ],
-                  ),
-                  AppSpacing.vGapXl,
-                  AttributionSection(
-                    title: 'Diagnostics',
-                    description:
-                        'The app keeps its recent log on this device only. '
-                        'Copy it to attach to a bug report.',
-                    children: [AppLogExport(log: AppLogger.recent)],
-                  ),
+                    ),
                 ],
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  static List<OpenMovie> _newestFirst(AboutState state) => switch (state) {
+    AboutSuccess(:final movies) => [
+      ...movies,
+    ]..sort((a, b) => b.year.compareTo(a.year)),
+    AboutLoading() || AboutFailure() => const [],
+  };
+}
+
+class _Document extends StatelessWidget {
+  const _Document({
+    required this.margins,
+    required this.bannerStill,
+    required this.serverInfo,
+  });
+
+  final EdgeInsets margins;
+  final String? bannerStill;
+  final AboutServerInfo? serverInfo;
+
+  static const String _appName = 'Filmbuster';
+  static final Uri _tmdbHome = Uri.https('www.themoviedb.org', '/');
+
+  static const double _tmdbLogoHeight = 16.2;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final sections = [
+      if (serverInfo case final info?) _ServerSection(info: info),
+      AttributionSection(
+        title: l10n.aboutDataSourceTitle,
+        children: [
+          TmdbAttribution(
+            logoHeight: _tmdbLogoHeight,
+            link: TextLink(
+              label: 'themoviedb.org',
+              onTap: ExternalUrl.onTapFor(_tmdbHome),
+              semanticLabel: l10n.aboutTmdbLink,
+              semanticHint: ExternalUrl.semanticHint,
+            ),
+          ),
+        ],
+      ),
+      const _OpenMoviesSection(),
+      AttributionSection(
+        title: l10n.aboutLicensesTitle,
+        children: [
+          TextLink(
+            label: l10n.aboutOpenSourceLicenses,
+            icon: Icons.chevron_right_rounded,
+            onTap: () => showAppLicensePage(context, applicationName: _appName),
+          ),
+        ],
+      ),
+      AttributionSection(
+        title: l10n.aboutDiagnosticsTitle,
+        description: l10n.aboutDiagnosticsBody,
+        children: [
+          const AppVersion(),
+          AppLogExport(log: AppLogger.recent),
+        ],
+      ),
+    ];
+
+    return ListView(
+      padding: margins.copyWith(
+        top: AppSpacing.md,
+        bottom: AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        AboutBanner(stillPath: bannerStill),
+        for (final section in sections) ...[
+          const SizedBox(height: AttributionSection.gap),
+          section,
+        ],
+      ],
     );
   }
 }
@@ -144,7 +202,7 @@ class _ServerSection extends StatelessWidget {
       title: l10n.aboutServerTitle,
       description: info.address?.toString() ?? l10n.aboutServerNoAddress,
       children: [
-        Text(statusLine, style: AppTextStyles.bodyMedium),
+        Text(statusLine, style: AppTextStyles.note),
         if (info.canChangeServer && info.onChangeServer != null)
           TextLink(
             label: l10n.aboutServerChange,
@@ -163,14 +221,14 @@ class _OpenMoviesSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AboutCubit>().state;
     return AttributionSection(
-      title: 'Open movies',
-      description:
-          'Films by Blender Foundation, played from their public releases.',
+      title: context.l10n.aboutOpenMoviesTitle,
+      titleStyle: AppTextStyles.section,
+      description: context.l10n.aboutOpenMoviesBody,
       children: switch (state) {
         AboutLoading() => const [LoadingStateView()],
-        AboutFailure(:final message) => [
+        AboutFailure(:final failure) => [
           ErrorStateView(
-            message: message,
+            message: context.l10n.failure(failure),
             onRetry: context.read<AboutCubit>().load,
           ),
         ],

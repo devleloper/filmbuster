@@ -70,18 +70,13 @@ final class ServerProbeSuccess extends ServerProbeResult {
 }
 
 final class ServerProbeFailure extends ServerProbeResult {
-  const ServerProbeFailure({
-    required this.kind,
-    this.reportedVersion,
-    this.detail,
-  });
+  const ServerProbeFailure({required this.kind, this.reportedVersion});
 
   final ServerProbeErrorKind kind;
   final String? reportedVersion;
-  final String? detail;
 
   @override
-  List<Object?> get props => [kind, reportedVersion, detail];
+  List<Object?> get props => [kind, reportedVersion];
 }
 
 /// Probes any candidate Filmbuster server URL without mutating the active DI

@@ -7,7 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../l10n/l10n.dart';
 import '../../theme/app_theme.dart';
-import '../glass_sheet.dart';
+import '../glass_surface.dart';
 import '../text_link.dart';
 import 'app_loading_indicator.dart';
 
@@ -121,18 +121,17 @@ class _ReconnectBannerState extends State<ReconnectBanner> {
   Widget build(BuildContext context) {
     final reduced = AppMotion.reduced(context);
     final duration = AppMotion.of(context, AppDurations.fast);
-    final horizontalMargin = ResponsiveLayout.of(context).horizontalPadding;
     final actionLabel = widget.actionLabel;
     final onAction = widget.onAction;
 
     final content = _shown
         ? Padding(
-            padding: EdgeInsets.symmetric(horizontal: horizontalMargin),
+            padding: ResponsiveLayout.of(context).pageMargins,
             child: Semantics(
               liveRegion: true,
               container: true,
-              child: GlassSheetSurface(
-                borderRadius: AppRadius.mdAll,
+              child: GlassSurface(
+                borderRadius: AppRadius.controlAll,
                 padding: const EdgeInsets.all(AppSpacing.md),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
@@ -153,10 +152,7 @@ class _ReconnectBannerState extends State<ReconnectBanner> {
                         spacing: AppSpacing.md,
                         runSpacing: AppSpacing.xs,
                         children: [
-                          Text(
-                            _effectiveMessage,
-                            style: AppTextStyles.bodyMedium,
-                          ),
+                          Text(_effectiveMessage, style: AppTextStyles.note),
                           if (actionLabel != null && onAction != null)
                             TextLink(
                               label: actionLabel,
@@ -177,11 +173,11 @@ class _ReconnectBannerState extends State<ReconnectBanner> {
 
     return AnimatedSize(
       duration: duration,
-      curve: _shown ? AppCurves.standard : AppCurves.exit,
+      curve: _shown ? AppCurves.enter : AppCurves.exit,
       alignment: Alignment.topCenter,
       child: AnimatedOpacity(
         duration: duration,
-        curve: _shown ? AppCurves.standard : AppCurves.exit,
+        curve: _shown ? AppCurves.enter : AppCurves.exit,
         opacity: _shown ? 1 : 0,
         child: content,
       ),

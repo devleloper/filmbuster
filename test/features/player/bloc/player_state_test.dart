@@ -1,6 +1,7 @@
 import 'package:filmbuster/core/error/app_failure.dart';
 import 'package:filmbuster/presentation/features/player/bloc/player_state.dart';
 import 'package:filmbuster/presentation/features/player/models/playback_status.dart';
+import 'package:filmbuster/presentation/features/player/models/player_notice.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _status = PlaybackStatus(
@@ -24,8 +25,7 @@ void main() {
           playing: false,
         ),
         pendingSeekTarget: const Duration(minutes: 3),
-        isSwitchingQuality: true,
-        notice: 'Reconnecting.',
+        notice: PlayerNotice.playerStuck,
       );
 
       expect(ticked.sameSurfaceAs(_base), isTrue);
@@ -38,6 +38,8 @@ void main() {
       'engine generation': _base.copyWith(engineGeneration: 1),
       'screen fill': _base.copyWith(fillsScreen: true),
       'seek buffering': _base.copyWith(isSeekBuffering: true),
+      'quality switch': _base.copyWith(isSwitchingQuality: true),
+      'wait': _base.copyWith(waiting: PlayerWait.network),
       'aspect ratio': _base.copyWith(playback: _status.copyWith(height: 800)),
     };
     for (final MapEntry(key: field, value: changed) in changes.entries) {
@@ -47,10 +49,35 @@ void main() {
     }
   });
 
+  group('PlayerState.isBuffering', () {
+    test('is off while the film plays or stands paused', () {
+      final paused = _status.copyWith(playing: false, buffering: true);
+
+      expect(_base.isBuffering, isFalse);
+      expect(_base.copyWith(playback: paused).isBuffering, isFalse);
+    });
+
+    final standstills = {
+      'an empty buffer': _base.copyWith(
+        playback: _status.copyWith(buffering: true),
+      ),
+      'a seek': _base.copyWith(isSeekBuffering: true),
+      'a quality switch': _base.copyWith(isSwitchingQuality: true),
+      'the network': _base.copyWith(waiting: PlayerWait.network),
+    };
+    for (final MapEntry(key: cause, value: state) in standstills.entries) {
+      test('is on while $cause holds the film up', () {
+        expect(state.isBuffering, isTrue);
+      });
+    }
+  });
+
   group('PlayerState.copyWith', () {
     test('a repeated notice is a new state, so the viewer sees it again', () {
-      final first = const PlayerState().copyWith(notice: 'Reconnecting.');
-      final repeated = first.copyWith(notice: 'Reconnecting.');
+      final first = const PlayerState().copyWith(
+        notice: PlayerNotice.playerStuck,
+      );
+      final repeated = first.copyWith(notice: PlayerNotice.playerStuck);
 
       expect(repeated, isNot(first));
       expect(repeated.noticeId, first.noticeId + 1);

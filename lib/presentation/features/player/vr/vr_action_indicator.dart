@@ -61,12 +61,12 @@ class _VrActionIndicatorState extends State<VrActionIndicator>
           ),
           decoration: const BoxDecoration(
             color: AppColors.scrimMedium,
-            borderRadius: AppRadius.xlAll,
+            borderRadius: AppRadius.cardAll,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(widget.icon, color: AppColors.white, size: 48),
+              Icon(widget.icon, color: AppColors.textPrimary, size: 48),
               const SizedBox(height: AppSpacing.xs),
               Text(widget.label, style: AppTextStyles.captionStrong),
             ],

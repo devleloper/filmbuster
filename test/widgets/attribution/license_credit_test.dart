@@ -1,203 +1,166 @@
+import 'package:filmbuster/domain/models/content_license.dart';
 import 'package:filmbuster/presentation/theme/app_theme.dart';
 import 'package:filmbuster/presentation/widgets/attribution/license_credit.dart';
+import 'package:filmbuster/presentation/widgets/text_link.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app.dart';
-import '../../support/poppins.dart';
+import '../../support/focus.dart';
+import '../../support/inter.dart';
+import '../../support/recording_url_launcher.dart';
+import '../../support/tap_area.dart';
 import '../../support/test_view.dart';
 
-const _widths = [360.0, 402.0];
-const _scales = [1.0, 2.0];
-
-const _bbbAuthor =
+const _attribution =
     '(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org';
 
-Widget _credit({
-  String author = 'Blender Foundation',
-  String source = 'Source',
-  String? sourceSemanticLabel,
-  VoidCallback? onLicense,
-  VoidCallback? onSource,
+final _licenseUrl = Uri.parse('https://creativecommons.org/licenses/by/3.0/');
+final _sourceUrl = Uri.parse('https://peach.blender.org/about/');
+
+LicenseCredit _credit({
+  Uri? licenseUrl,
+  Uri? sourceUrl,
+  bool isModified = false,
 }) => LicenseCredit(
-  licenseName: 'CC BY 3.0',
-  author: author,
-  sourceLabel: source,
-  onLicenseTap: onLicense ?? () {},
-  onSourceTap: onSource ?? () {},
-  sourceSemanticLabel: sourceSemanticLabel,
-  linkHint: 'Opens in browser',
-);
-
-/// [credit] at the top left of a page with the compact layout's gutter.
-Widget _onPage(
-  Widget credit, {
-  TextDirection textDirection = TextDirection.ltr,
-}) => inApp(
-  Directionality(
-    textDirection: textDirection,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      child: Align(alignment: Alignment.topLeft, child: credit),
-    ),
+  license: ContentLicense(
+    spdxId: 'CC-BY-3.0',
+    name: 'CC BY 3.0',
+    url: licenseUrl,
   ),
+  attribution: _attribution,
+  sourceUrl: sourceUrl,
+  isModified: isModified,
 );
 
-RenderWrap _wrapOf(WidgetTester tester) => tester.renderObject<RenderWrap>(
-  find.descendant(
-    of: find.byType(LicenseCredit),
-    matching: find.byWidgetPredicate((w) => w is Wrap),
-  ),
-);
-
-List<Rect> _segmentRects(RenderWrap wrap) => wrap
-    .getChildrenAsList()
-    .map((c) => (c.parentData! as WrapParentData).offset & c.size)
-    .toList();
-
-/// Centers of the circles the wrap paints itself (the separators).
-List<Offset> _dotCenters(RenderWrap wrap) {
-  final canvas = TestRecordingCanvas();
-  wrap.paint(TestRecordingPaintingContext(canvas), Offset.zero);
-  return [
-    for (final call in canvas.invocations)
-      if (call.invocation.memberName == #drawCircle)
-        call.invocation.positionalArguments.first as Offset,
-  ];
-}
-
-bool _sameLine(Rect a, Rect b) => a.top < b.bottom && b.top < a.bottom;
+LicenseCredit _fullCredit() =>
+    _credit(licenseUrl: _licenseUrl, sourceUrl: _sourceUrl, isModified: true);
 
 void main() {
-  testWidgets('routes each link to its own callback', (tester) async {
-    var license = 0;
-    var source = 0;
-    await tester.pumpWidget(
-      inApp(
-        Center(
-          child: _credit(onLicense: () => license++, onSource: () => source++),
-        ),
-      ),
-    );
+  setUpAll(loadInter);
+
+  testWidgets('shows the attribution word for word', (tester) async {
+    await tester.pumpWidget(inApp(Center(child: _fullCredit())));
+
+    expect(find.text(_attribution), findsOneWidget);
+  });
+
+  testWidgets('says that the pictures were changed only when they were', (
+    tester,
+  ) async {
+    const notice = 'Poster and still cropped and resized.';
+
+    await tester.pumpWidget(inApp(Center(child: _credit())));
+    expect(find.text(notice), findsNothing);
+
+    await tester.pumpWidget(inApp(Center(child: _credit(isModified: true))));
+    expect(find.text(notice), findsOneWidget);
+  });
+
+  testWidgets('opens the licence and the source in the browser', (
+    tester,
+  ) async {
+    final launcher = useRecordingUrlLauncher();
+    await tester.pumpWidget(inApp(Center(child: _fullCredit())));
 
     await tester.tap(find.text('CC BY 3.0'));
-    await tester.tap(find.text('Source'));
-    expect((license, source), (1, 1));
-    expect(find.text('Blender Foundation'), findsOneWidget);
+    await tester.tap(find.text('peach.blender.org'));
+
+    expect(launcher.launched, [_licenseUrl, _sourceUrl]);
   });
 
-  testWidgets('exposes two links and hides separators', (tester) async {
+  testWidgets('Tab reaches the licence, then the source', (tester) async {
+    final launcher = useRecordingUrlLauncher();
+    await tester.pumpWidget(inApp(Center(child: _fullCredit())));
+
+    await pressTab(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await pressTab(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+
+    expect(launcher.launched, [_licenseUrl, _sourceUrl]);
+  });
+
+  testWidgets('the links say what they lead to', (tester) async {
+    await tester.pumpWidget(inApp(Center(child: _fullCredit())));
+
+    for (final label in ['License: CC BY 3.0', 'Source: peach.blender.org']) {
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(label)),
+        isSemantics(
+          label: label,
+          hint: 'Opens in browser',
+          isLink: true,
+          hasTapAction: true,
+        ),
+      );
+    }
+  });
+
+  testWidgets('a licence without a page is shown as disabled text', (
+    tester,
+  ) async {
     await tester.pumpWidget(
-      inApp(
-        Center(child: _credit(sourceSemanticLabel: 'Big Buck Bunny source')),
-      ),
+      inApp(Center(child: _credit(sourceUrl: _sourceUrl))),
     );
 
-    expect(find.bySemanticsLabel('Big Buck Bunny source'), findsOneWidget);
-    expect(find.bySemanticsLabel('CC BY 3.0'), findsOneWidget);
-    expect(find.bySemanticsLabel('·'), findsNothing);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('License: CC BY 3.0')),
+      isSemantics(hasEnabledState: true, isEnabled: false, hasTapAction: false),
+    );
   });
 
-  group('wraps by segment', () {
-    setUpAll(loadPoppins);
+  testWidgets('leaves out the source when there is none', (tester) async {
+    await tester.pumpWidget(
+      inApp(Center(child: _credit(licenseUrl: _licenseUrl))),
+    );
 
-    for (final width in _widths) {
-      for (final scale in _scales) {
-        for (final author in ['Blender Foundation', _bbbAuthor]) {
-          testWidgets('leaves no dot at a line end at ${width.toInt()} dp, '
-              'text x$scale, ${author.length}-character author', (
-            tester,
-          ) async {
-            useViewSize(tester, Size(width, 800));
-            useTextScale(tester, scale);
-            await tester.pumpWidget(
-              _onPage(_credit(author: author, source: 'peach.blender.org')),
-            );
+    expect(find.byType(TextLink), findsOneWidget);
+  });
 
-            expect(tester.takeException(), isNull);
-            expect(find.text('·'), findsNothing);
+  for (final textScale in [1.0, 2.0]) {
+    testWidgets('the links take taps across their whole nodes at text '
+        'x$textScale', (tester) async {
+      final launcher = useRecordingUrlLauncher();
+      await pumpInPhoneList(tester, _fullCredit(), textScale: textScale);
 
-            final wrap = _wrapOf(tester);
-            final rects = _segmentRects(wrap);
-            final dots = _dotCenters(wrap);
-            final pairs = [
-              for (var i = 0; i + 1 < rects.length; i++)
-                if (_sameLine(rects[i], rects[i + 1])) (rects[i], rects[i + 1]),
-            ];
+      await expectWholeNodeTappable(
+        tester,
+        'License: CC BY 3.0',
+        () => launcher.launched.where((url) => url == _licenseUrl).length,
+      );
+      await expectWholeNodeTappable(
+        tester,
+        'Source: peach.blender.org',
+        () => launcher.launched.where((url) => url == _sourceUrl).length,
+      );
+    });
 
-            expect(dots, hasLength(pairs.length));
-            for (final (i, (a, b)) in pairs.indexed) {
-              final dot = dots[i];
-              expect(dot.dx, greaterThan(a.right));
-              expect(dot.dx, lessThan(b.left));
-              expect(dot.dy, greaterThan(a.top));
-              expect(dot.dy, lessThan(a.bottom));
-            }
-            for (final r in rects) {
-              expect(r.right, lessThanOrEqualTo(wrap.size.width + 0.5));
-            }
-          });
+    for (final width in [320.0, 402.0]) {
+      testWidgets('shows everything in full at ${width.toInt()} dp, text '
+          'x$textScale', (tester) async {
+        useViewSize(tester, Size(width, 800));
+        useTextScale(tester, textScale);
+        await tester.pumpWidget(
+          inApp(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: Align(alignment: Alignment.topLeft, child: _fullCredit()),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        for (final text in tester.widgetList<Text>(find.byType(Text))) {
+          expect(text.maxLines, isNull, reason: text.data);
+          expect(
+            tester.getRect(find.byWidget(text)).right,
+            lessThanOrEqualTo(width - AppSpacing.lg),
+            reason: text.data,
+          );
         }
-      }
+      });
     }
-
-    testWidgets('a short credit fits one line with two dots at 360 dp', (
-      tester,
-    ) async {
-      useViewSize(tester, const Size(360, 800));
-      await tester.pumpWidget(_onPage(_credit()));
-
-      final wrap = _wrapOf(tester);
-      final rects = _segmentRects(wrap);
-      expect(_sameLine(rects[0], rects[1]), isTrue);
-      expect(_sameLine(rects[1], rects[2]), isTrue);
-      expect(_dotCenters(wrap), hasLength(2));
-    });
-
-    testWidgets('a long credit at 360 dp and text x2.0 has no dot at all', (
-      tester,
-    ) async {
-      useViewSize(tester, const Size(360, 800));
-      useTextScale(tester, 2.0);
-      await tester.pumpWidget(
-        _onPage(_credit(author: _bbbAuthor, source: 'peach.blender.org')),
-      );
-
-      final wrap = _wrapOf(tester);
-      final rects = _segmentRects(wrap);
-      expect(_sameLine(rects[0], rects[1]), isFalse);
-      expect(_sameLine(rects[1], rects[2]), isFalse);
-      expect(_dotCenters(wrap), isEmpty);
-    });
-
-    testWidgets('dots sit between segments in right-to-left text', (
-      tester,
-    ) async {
-      useViewSize(tester, const Size(360, 800));
-      await tester.pumpWidget(
-        _onPage(_credit(), textDirection: TextDirection.rtl),
-      );
-
-      final wrap = _wrapOf(tester);
-      final rects = _segmentRects(wrap);
-      final dots = _dotCenters(wrap);
-      expect(dots, hasLength(2));
-      expect(dots[0].dx, lessThan(rects[0].left));
-      expect(dots[0].dx, greaterThan(rects[1].right));
-      expect(dots[1].dx, lessThan(rects[1].left));
-      expect(dots[1].dx, greaterThan(rects[2].right));
-    });
-
-    testWidgets('separators stay out of the semantics tree', (tester) async {
-      useTextScale(tester, 2.0);
-      await tester.pumpWidget(
-        _onPage(_credit(author: _bbbAuthor, source: 'peach.blender.org')),
-      );
-
-      expect(find.bySemanticsLabel('·'), findsNothing);
-      expect(find.bySemanticsLabel('CC BY 3.0'), findsOneWidget);
-      expect(find.bySemanticsLabel('peach.blender.org'), findsOneWidget);
-    });
-  });
+  }
 }

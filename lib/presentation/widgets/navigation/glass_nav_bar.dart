@@ -1,35 +1,28 @@
-import 'dart:ui';
-
-import 'package:flutter/material.dart' show kMinInteractiveDimension;
 import 'package:flutter/widgets.dart';
 
 import '../../theme/app_theme.dart';
 import '../app_focusable.dart';
+import '../glass_surface.dart';
 import 'app_tab.dart';
 
-/// Frosted navigation between the tabs: a floating bar on touch layouts, a
-/// rail on the left edge in leanback.
+/// Frosted navigation between the tabs: a floating bar with labels at the
+/// bottom, or an icon rail on the left edge of wide layouts.
 class GlassNavBar extends StatelessWidget {
-  /// The floating bar of touch layouts.
   const GlassNavBar({
     super.key,
     required this.currentTab,
     required this.onTap,
     this.tabs = AppTab.defaultTabs,
   }) : focusNodes = const {},
-       _rail = false,
-       _expanded = false;
+       _rail = false;
 
-  /// The rail of leanback layouts, wider while [expanded].
   const GlassNavBar.rail({
     super.key,
     required this.currentTab,
     required this.onTap,
-    required bool expanded,
     this.tabs = AppTab.defaultTabs,
     this.focusNodes = const {},
-  }) : _rail = true,
-       _expanded = expanded;
+  }) : _rail = true;
 
   final AppTab currentTab;
   final ValueChanged<AppTab> onTap;
@@ -39,75 +32,119 @@ class GlassNavBar extends StatelessWidget {
   final Map<AppTab, FocusNode> focusNodes;
 
   final bool _rail;
-  final bool _expanded;
 
-  static const double _borderWidth = 0.5;
-  static const double _blurSigma = 10;
+  static const double barHeight = 60;
+  static const double railWidth = 60;
 
-  static const double barHeight =
-      _NavItem.size + 2 * AppSpacing.lg + 2 * _borderWidth;
+  static const BorderRadius _radius = BorderRadius.all(
+    Radius.circular(barHeight / 2),
+  );
 
-  /// Wide enough for full-size items inside the padding of the expanded rail.
-  static const double railWidthExpanded = barHeight;
-  static const double railWidthCollapsed = 68;
+  /// Space between the panel's edge and its items, border included.
+  static const double _inset = 6;
 
   @override
   Widget build(BuildContext context) {
-    final collapsedRail = _rail && !_expanded;
-    final duration = AppMotion.of(context, AppDurations.fast);
-    final radius = collapsedRail ? AppRadius.xlAll : AppRadius.xxlAll;
     final items = [
       for (final tab in tabs)
-        _NavItem(
-          tab: tab,
-          isActive: tab == currentTab,
-          onTap: () => onTap(tab),
-          focusNode: focusNodes[tab],
-        ),
+        _rail
+            ? _RailItem(
+                tab: tab,
+                isActive: tab == currentTab,
+                onTap: () => onTap(tab),
+                focusNode: focusNodes[tab],
+              )
+            : Flexible(
+                child: _BarItem(
+                  tab: tab,
+                  isActive: tab == currentTab,
+                  onTap: () => onTap(tab),
+                ),
+              ),
     ];
-
-    final bar = ClipRRect(
-      borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: _blurSigma, sigmaY: _blurSigma),
-        child: AnimatedContainer(
-          duration: _rail ? duration : Duration.zero,
-          curve: AppCurves.emphasized,
-          padding: EdgeInsets.all(
-            collapsedRail ? AppSpacing.sm : AppSpacing.lg,
-          ),
-          decoration: BoxDecoration(
-            color: _rail && _expanded
-                ? AppColors.transparent
-                : AppColors.scrimSoft,
-            borderRadius: radius,
-            border: Border.all(
-              width: _borderWidth,
-              color: AppColors.borderStrong,
-            ),
-          ),
-          child: Flex(
-            direction: _rail ? Axis.vertical : Axis.horizontal,
-            mainAxisSize: MainAxisSize.min,
-            spacing: AppSpacing.sm,
-            children: items,
-          ),
-        ),
+    return GlassSurface(
+      tint: GlassTint.dense,
+      borderRadius: _radius,
+      padding: _rail
+          ? const EdgeInsets.symmetric(horizontal: _inset, vertical: 10)
+          : const EdgeInsets.symmetric(horizontal: 7, vertical: _inset),
+      child: Flex(
+        direction: _rail ? Axis.vertical : Axis.horizontal,
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppSpacing.xs,
+        children: items,
       ),
-    );
-
-    if (!_rail) return bar;
-    return AnimatedContainer(
-      duration: duration,
-      curve: AppCurves.emphasized,
-      width: _expanded ? railWidthExpanded : railWidthCollapsed,
-      child: bar,
     );
   }
 }
 
-class _NavItem extends StatelessWidget {
-  const _NavItem({
+class _BarItem extends StatelessWidget {
+  const _BarItem({
+    required this.tab,
+    required this.isActive,
+    required this.onTap,
+  });
+
+  final AppTab tab;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  static const double _minWidth = 108;
+  static const double _height = 48;
+  static const double _iconSize = 21;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isActive ? AppColors.accent : AppColors.textSecondary;
+    final label = tab.localizedLabel(context);
+    return AppFocusable(
+      onPressed: onTap,
+      semanticLabel: label,
+      selected: isActive,
+      borderRadius: AppRadius.sheetAll,
+      builder: (context, state, child) => Container(
+        constraints: const BoxConstraints(
+          minWidth: _minWidth,
+          minHeight: _height,
+          maxHeight: _height,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        decoration: BoxDecoration(
+          color: isActive || state.hovered
+              ? AppColors.selectedFill
+              : AppColors.transparent,
+          borderRadius: AppRadius.sheetAll,
+        ),
+        child: child,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: AppSpacing.xs,
+        children: [
+          Icon(tab.icon, size: _iconSize, color: color),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: AppTextStyles.meta.copyWith(color: color),
+                // The bar has a fixed height; the label still grows with the
+                // user's text size up to what fits.
+                textScaler: MediaQuery.textScalerOf(
+                  context,
+                ).clamp(maxScaleFactor: 1.3),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RailItem extends StatelessWidget {
+  const _RailItem({
     required this.tab,
     required this.isActive,
     required this.onTap,
@@ -119,8 +156,8 @@ class _NavItem extends StatelessWidget {
   final VoidCallback onTap;
   final FocusNode? focusNode;
 
-  static const double size = kMinInteractiveDimension;
-  static const Size _indicatorSize = Size(16, 3);
+  static const Size _size = Size(48, 50);
+  static const Size _markerSize = Size(4, 16);
 
   @override
   Widget build(BuildContext context) {
@@ -129,31 +166,41 @@ class _NavItem extends StatelessWidget {
       semanticLabel: tab.localizedLabel(context),
       selected: isActive,
       focusNode: focusNode,
-      child: SizedBox.square(
-        dimension: size,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Icon(
-              tab.icon,
-              size: AppSizes.iconMd,
-              color: isActive ? AppColors.primaryYellow : AppColors.white,
-            ),
-            // A second cue besides colour for the active tab.
-            if (isActive)
-              Positioned(
-                bottom: AppSpacing.xs,
-                child: Container(
-                  width: _indicatorSize.width,
-                  height: _indicatorSize.height,
-                  decoration: const BoxDecoration(
-                    color: AppColors.primaryYellow,
+      borderRadius: AppRadius.sheetAll,
+      builder: (context, state, child) => Container(
+        width: _size.width,
+        height: _size.height,
+        decoration: BoxDecoration(
+          color: isActive || state.hovered
+              ? AppColors.selectedFill
+              : AppColors.transparent,
+          borderRadius: AppRadius.sheetAll,
+        ),
+        child: child,
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(
+            tab.icon,
+            size: AppSizes.iconMd,
+            color: isActive ? AppColors.accent : AppColors.textSecondary,
+          ),
+          // A second cue besides colour for the active tab.
+          if (isActive)
+            Positioned(
+              left: 1,
+              child: SizedBox.fromSize(
+                size: _markerSize,
+                child: const DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.accent,
                     borderRadius: AppRadius.pillAll,
                   ),
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }

@@ -6,14 +6,12 @@ import 'package:flutter/services.dart';
 import '../../theme/app_theme.dart';
 import '../navigation/app_tab.dart';
 import '../navigation/glass_nav_bar.dart';
-import '../navigation/gradient_bottom_fade.dart';
 
 /// Root scaffold of the tab shell: a floating bottom bar on touch layouts, a
-/// left rail that expands while it has focus in leanback.
+/// rail on the left in leanback.
 ///
-/// The body sees the space taken by the navigation and by the dark lower half
-/// of the bottom fade as safe-area padding, so `SafeArea` and
-/// `MediaQuery.paddingOf` keep content clear of it.
+/// The body sees the space taken by the navigation as safe-area padding, so
+/// `MediaQuery.paddingOf` keeps content clear of it.
 class AdaptiveScaffold extends StatelessWidget {
   const AdaptiveScaffold({
     super.key,
@@ -36,13 +34,11 @@ class AdaptiveScaffold extends StatelessWidget {
 
   final Map<AppTab, FocusNode> railFocusNodes;
 
-  static const double _railMarginCompact = AppSpacing.sm;
-  static const double _railMarginExpanded = AppSpacing.xxl;
+  static const double _railMargin = 24;
 
-  /// Left inset of the body in leanback: the collapsed rail and a gap after
-  /// it, so content clipped at the inset does not look cut by the rail.
+  /// Left inset of the body beside the rail: the rail and a gap after it.
   static const double leanbackContentInset =
-      _railMarginCompact + GlassNavBar.railWidthCollapsed + AppSpacing.lg;
+      _railMargin + GlassNavBar.railWidth + AppSpacing.lg;
 
   @override
   Widget build(BuildContext context) {
@@ -77,10 +73,19 @@ class _TouchScaffold extends StatelessWidget {
   final ValueChanged<AppTab> onTap;
   final List<AppTab> tabs;
 
-  static const double _barMargin = AppSpacing.xxl;
+  static const double _barMargin = AppSpacing.lg;
+
+  /// Leaves room for a round button on each side of the bar.
+  static const double _sideMargin = 62;
+
+  /// Keeps the bar off the very edge on devices without a home indicator.
+  static const double _minBarOffset = 28;
+
+  static double _barOffset(double safeBottom) =>
+      math.max(_minBarOffset, safeBottom + _barMargin);
 
   static EdgeInsets _clearOfBar(EdgeInsets system) => system.copyWith(
-    bottom: system.bottom + _barMargin + GlassNavBar.barHeight,
+    bottom: _barOffset(system.bottom) + GlassNavBar.barHeight + AppSpacing.lg,
   );
 
   @override
@@ -95,16 +100,10 @@ class _TouchScaffold extends StatelessWidget {
             Positioned.fill(
               child: _ShellBody(reserve: _clearOfBar, child: body),
             ),
-            const Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: GradientBottomFade(),
-            ),
             Positioned(
-              left: _barMargin,
-              right: _barMargin,
-              bottom: _barMargin + bottomInset,
+              left: _sideMargin,
+              right: _sideMargin,
+              bottom: _barOffset(bottomInset),
               child: Center(
                 child: FocusTraversalOrder(
                   order: const NumericFocusOrder(0),
@@ -145,13 +144,7 @@ class _LeanbackScaffold extends StatefulWidget {
 }
 
 class _LeanbackScaffoldState extends State<_LeanbackScaffold> {
-  static const double _railScrimWidth = 150;
-
-  static const LinearGradient _railScrim = LinearGradient(
-    colors: [AppColors.black, AppColors.scrimStrong, AppColors.transparent],
-  );
-
-  late bool _railExpanded;
+  late bool _railHadFocus;
 
   bool get _railHasFocus =>
       widget.tabs.any((tab) => widget.railFocusNodes[tab]?.hasFocus ?? false);
@@ -161,7 +154,7 @@ class _LeanbackScaffoldState extends State<_LeanbackScaffold> {
   @override
   void initState() {
     super.initState();
-    _railExpanded = _railHasFocus;
+    _railHadFocus = _railHasFocus;
     _listenTo(widget.railFocusNodes);
   }
 
@@ -192,18 +185,18 @@ class _LeanbackScaffoldState extends State<_LeanbackScaffold> {
     }
   }
 
-  static EdgeInsets _clearOfRailAndFade(EdgeInsets system) => system.copyWith(
+  static EdgeInsets _clearOfRail(EdgeInsets system) => system.copyWith(
     left: math.max(system.left, AdaptiveScaffold.leanbackContentInset),
-    bottom: math.max(system.bottom, GradientBottomFade.height / 2),
+    bottom: math.max(system.bottom, AppSpacing.giant),
   );
 
   void _onRailFocusChange() {
     final railHasFocus = _railHasFocus;
-    if (railHasFocus == _railExpanded) return;
+    if (railHasFocus == _railHadFocus) return;
+    _railHadFocus = railHasFocus;
     // Entering the rail lands on the current tab, whichever item the
     // directional move picked.
     if (railHasFocus) _focusCurrentTabItem();
-    setState(() => _railExpanded = railHasFocus);
   }
 
   void _focusCurrentTabItem() {
@@ -221,9 +214,6 @@ class _LeanbackScaffoldState extends State<_LeanbackScaffold> {
 
   @override
   Widget build(BuildContext context) {
-    final expanded = _railExpanded;
-    final duration = AppMotion.of(context, AppDurations.fast);
-
     return Scaffold(
       body: Shortcuts(
         shortcuts: const {
@@ -241,58 +231,21 @@ class _LeanbackScaffoldState extends State<_LeanbackScaffold> {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: _ShellBody(
-                    reserve: _clearOfRailAndFade,
-                    child: widget.body,
-                  ),
-                ),
-                const Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: GradientBottomFade(),
+                  child: _ShellBody(reserve: _clearOfRail, child: widget.body),
                 ),
                 Positioned(
-                  left: 0,
+                  left: AdaptiveScaffold._railMargin,
                   top: 0,
                   bottom: 0,
-                  width: _railScrimWidth,
-                  child: IgnorePointer(
-                    ignoring: !expanded,
-                    child: AnimatedOpacity(
-                      duration: duration,
-                      curve: AppCurves.emphasized,
-                      opacity: expanded ? 1 : 0,
-                      child: const DecoratedBox(
-                        decoration: BoxDecoration(gradient: _railScrim),
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: AnimatedPadding(
-                      duration: duration,
-                      curve: AppCurves.emphasized,
-                      padding: EdgeInsets.only(
-                        left: expanded
-                            ? AdaptiveScaffold._railMarginExpanded
-                            : AdaptiveScaffold._railMarginCompact,
-                      ),
-                      child: FocusTraversalOrder(
-                        order: const NumericFocusOrder(0),
-                        child: FocusTraversalGroup(
-                          child: GlassNavBar.rail(
-                            currentTab: widget.currentTab,
-                            onTap: widget.onTap,
-                            expanded: expanded,
-                            tabs: widget.tabs,
-                            focusNodes: widget.railFocusNodes,
-                          ),
+                  child: Center(
+                    child: FocusTraversalOrder(
+                      order: const NumericFocusOrder(0),
+                      child: FocusTraversalGroup(
+                        child: GlassNavBar.rail(
+                          currentTab: widget.currentTab,
+                          onTap: widget.onTap,
+                          tabs: widget.tabs,
+                          focusNodes: widget.railFocusNodes,
                         ),
                       ),
                     ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 
+import '../../l10n/l10n.dart';
 import '../theme/app_theme.dart';
 
 /// Stands in for a poster that is missing or failed to load.
@@ -9,40 +10,54 @@ class NoPosterPlaceholder extends StatelessWidget {
     super.key,
     required this.width,
     required this.height,
-    this.fontSize,
+    this.title,
   });
 
   final double width;
   final double height;
 
-  /// Label size; defaults to the 12 pt caption, the smallest readable size.
-  final double? fontSize;
+  /// Film the poster belongs to, for places that do not name it nearby.
+  final String? title;
 
   static const double _iconSize = 32;
+  static const int _maxLines = 4;
 
   @override
   Widget build(BuildContext context) {
+    final title = this.title;
+    final style = title == null
+        ? AppTextStyles.caption
+        : AppTextStyles.captionStrong;
+    final lineHeight =
+        MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
     return Container(
       width: width,
       height: height,
-      color: AppColors.glassSurfaceStrong,
+      color: AppColors.surfaceRaised,
       padding: const EdgeInsets.all(AppSpacing.sm),
       alignment: Alignment.center,
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        spacing: AppSpacing.xs,
         children: [
           const Icon(
-            Icons.image_not_supported_outlined,
+            Icons.movie_outlined,
             size: _iconSize,
-            color: AppColors.textTertiary,
+            color: AppColors.textSecondary,
           ),
-          AppSpacing.vGapXs,
-          Text(
-            'No Poster Available',
-            style: AppTextStyles.caption.copyWith(fontSize: fontSize),
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+          Flexible(
+            child: LayoutBuilder(
+              builder: (context, constraints) => Text(
+                title ?? context.l10n.commonNoPoster,
+                style: style,
+                textAlign: TextAlign.center,
+                maxLines: (constraints.maxHeight / lineHeight).floor().clamp(
+                  1,
+                  _maxLines,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ),
         ],
       ),

@@ -1,20 +1,22 @@
 # Filmbuster
 
 [![CI](https://github.com/devleloper/filmbuster/actions/workflows/ci.yml/badge.svg)](https://github.com/devleloper/filmbuster/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/devleloper/filmbuster)](https://github.com/devleloper/filmbuster/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Cross-platform movie catalogue and streaming client in Flutter — runs offline in Demo mode out of the box, or connects to your own self-hosted Cinema backend at runtime without restarting.
 
-![Filmbuster Home screen in Demo mode showing Blender Foundation open movies on desktop](screenshots/home-desktop.png)
-*Desktop Home screen in **Demo mode** (bundled CC-BY open-movie catalogue, dark theme).*
+![Home on the desktop: the film Spring with a full-width still and the shelf of six open movies](screenshots/home-desktop.webp)
 
-**Quick try (zero setup):**
+## Quick start
+
+Requirements: Flutter `3.47.x` stable (Dart `^3.10.3`). CI runs on Flutter `3.47.9`.
 
 ```bash
 git clone https://github.com/devleloper/filmbuster.git
 cd filmbuster
 flutter pub get
-flutter run
+flutter run                     # starts in Demo mode; no server or keys needed
 ```
 
 ## Runtime modes
@@ -29,7 +31,7 @@ The client never embeds TMDB API keys, search indexers, or third-party media cat
 ## Features
 
 - **Runtime Demo ↔ Cinema switch** next to the header logo, with isolated `get_it` dependency scopes, isolated caches/watch history, and automatic active playback-session cleanup before disconnecting.
-- **Home, Search, Detail & Person screens**: popular, top-rated, and trending rows, Continue Watching rail, smart search ranking, playable sources sheet, and regional "Where to watch" links.
+- **Home, Search, film and person pages**: one featured film at a time, rows of popular, top-rated and trending films, Continue Watching, search (in Demo it forgives typos), a picker for sources and qualities, and regional "Where to watch" links.
 - **Adaptive playback**: [media_kit](https://pub.dev/packages/media_kit) on Android, iOS, and macOS; HTML5 `<video>` + HLS on the web; Direct Play, HLS fMP4, external WebVTT subtitles, audio track & bitrate selection, resume positions, keyboard/D-pad shortcuts, Picture-in-Picture (web & Android), and an experimental mobile VR cinema mode.
 - **Responsive touch & leanback layouts**: automatically adapts between phones, tablets, desktop side-rail, and TV D-pad navigation.
 - **Localization**: English (`en`) and Russian (`ru`).
@@ -37,7 +39,7 @@ The client never embeds TMDB API keys, search indexers, or third-party media cat
 
 ## Platforms
 
-| Platform | Distribution in `v1.0.0` | Notes |
+| Platform | How to get it | Notes |
 | --- | --- | --- |
 | **Web** | Prebuilt release bundles (`Demo` & self-hosted `same-origin`) | Served standalone (`CINEMA_WEB=off`) or by your backend's `WEB_ROOT` (`CINEMA_WEB=same-origin`) |
 | **macOS** | Build from source | Native desktop app (`flutter build macos --release`); notarized DMG requires owner `Developer ID Application` signing |
@@ -46,32 +48,23 @@ The client never embeds TMDB API keys, search indexers, or third-party media cat
 
 ## Gallery
 
-All captures below are taken from the verified `v1.0.0` build in **Demo mode** (dark theme, showcasing responsive desktop & mobile layouts and `en`/`ru` localization):
+The pictures show the running app in Demo mode.
 
-| Movie Detail (Demo mode) | Video Player (Sintel, 818p) |
+| Film page | Player |
 | :---: | :---: |
-| ![Movie detail screen for Sintel in Demo mode showing CC BY 3.0 license attribution and Watch button](screenshots/detail-desktop.png) | ![Video player streaming Sintel open movie with seekbar, quality, subtitle, audio, PiP, and fullscreen controls](screenshots/player-desktop.png) |
+| ![Film page of Sintel with a full-width still, Play and Other sources buttons and the director](screenshots/movie-desktop.webp) | ![Player with one row of controls: play, skip, time, quality, picture-in-picture and full screen](screenshots/player-desktop.webp) |
 
-| Cinema Mode Consent Dialog | About & Attributions (TMDB + Blender CC-BY) |
+| Search | Consent before Cinema |
 | :---: | :---: |
-| ![Explicit versioned consent modal shown before entering Cinema mode](screenshots/cinema-consent.png) | ![About screen displaying TMDB notice and logo alongside Blender Foundation open-movie credits](screenshots/about-desktop.png) |
+| ![Search page with one result, Sintel, on a wide card with its still](screenshots/search-desktop.webp) | ![Dialog that explains Cinema and asks for consent, with Stay in Demo and I understand, continue](screenshots/consent-desktop.webp) |
 
-| Mobile Touch Layout (390×844, Demo mode) |
-| :---: |
-| <img src="screenshots/mobile-home.png" alt="Mobile Home screen in Demo mode with Continue Watching rail and bottom glass navigation bar" width="320" /> |
+| Home | Film page | Player | Quality |
+| :---: | :---: | :---: | :---: |
+| <img src="screenshots/home-mobile.webp" alt="Home on a phone: the film Spring with its still, and the shelf of open movies" width="200" /> | <img src="screenshots/movie-mobile.webp" alt="Film page of Sintel on a phone" width="200" /> | <img src="screenshots/player-mobile.webp" alt="Player on an upright phone with the controls below the picture" width="200" /> | <img src="screenshots/quality-mobile.webp" alt="Quality sheet in the player with 818p, 480p and 360p and their file sizes" width="200" /> |
 
-## Quick start
+## Set up
 
-Requirements: Flutter `3.47.x` stable (Dart `^3.10.3`). CI runs on Flutter `3.47.9`.
-
-```bash
-git clone https://github.com/devleloper/filmbuster.git
-cd filmbuster
-flutter pub get
-flutter run                     # starts in Demo mode; no server or keys needed
-```
-
-### Cinema mode configuration (no secrets in client)
+### Cinema mode
 
 At runtime, click **Cinema** in the header switch, review and accept the consent dialog, and enter your backend URL (for example `http://192.168.1.50:8080`, `http://localhost:8080`, `http://nas.ts.net:8080`, or `https://cinema.example.com`). Plaintext `http://` is permitted only for private networks (loopback, RFC 1918, CGNAT/Tailscale, IPv6 ULA/link-local, `.local`, `.home.arpa`, `.lan`, `.internal`, `.ts.net`); public hosts require `https://`.
 
@@ -101,7 +94,7 @@ flutter build web --release --dart-define=CINEMA_WEB=same-origin
 
 ### iOS (build from source)
 
-iOS is distributed as build-from-source for `1.0` (Xcode 16+ and CocoaPods required):
+Building needs Xcode 16+ and CocoaPods:
 
 ```bash
 flutter pub get
@@ -133,9 +126,9 @@ GitHub Actions runs `tool/ci.sh --build-web` on every pull request and push to `
 
 ## Known limitations
 
-- **iOS 1.0** is build-from-source only; AirPlay video and iOS/macOS Picture-in-Picture are deferred to a future release.
-- **Android emulator (`EMU-1`)**: `libmpv` video frame rendering can show black frames on software/gfxstream emulators while audio/seek work; test video frames on a physical Android device.
-- **Public live hosting** is intentionally out of scope for `1.0`: Cinema mode connects only to your own self-hosted backend.
+- **iOS** is build-from-source only. AirPlay video and Picture-in-Picture on iOS and macOS are not available yet.
+- **Android emulator**: `libmpv` video frame rendering can show black frames on software/gfxstream emulators while audio/seek work; test video frames on a physical Android device.
+- **There is no public server.** Cinema mode connects only to your own self-hosted backend.
 
 ## Releases
 
@@ -160,7 +153,7 @@ The Demo catalogue streams these films by the Blender Foundation from their publ
 | Cosmos Laundromat (2015) | CC BY 3.0 | <https://gooseberry.blender.org/about/> |
 | Spring (2019) | CC BY 4.0 | <https://studio.blender.org/projects/spring/> |
 
-Full credits are listed in [NOTICE](NOTICE) (section 7) and on the in-app About screen.
+Full credits are listed in [NOTICE](NOTICE) (section 6) and on the in-app About screen.
 
 ## Contributing, privacy, and security
 
@@ -176,4 +169,4 @@ The source code is licensed under the [MIT License](LICENSE), Copyright (c) 2026
 
 Exception: the Filmbuster name, the Filmbuster logos, and the cassette image are trademarks of devleloper, all rights reserved, and are not covered by the MIT License. Forks and redistributed modified versions must replace them with their own name and logo.
 
-Third-party material (Poppins font, TMDB logo, native media libraries under the LGPL, open movies) keeps its own license: see [NOTICE](NOTICE).
+Third-party material (Inter font, TMDB logo, native media libraries under the LGPL, open movies) keeps its own license: see [NOTICE](NOTICE).

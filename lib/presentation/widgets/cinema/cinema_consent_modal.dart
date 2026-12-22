@@ -1,170 +1,79 @@
-import 'package:flutter/material.dart' show Scrollbar;
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 
 import '../../../core/utils/responsive.dart';
 import '../../../l10n/l10n.dart';
 import '../../theme/app_theme.dart';
 import '../app_buttons.dart';
-import '../glass_sheet.dart';
+import '../app_icon_button.dart';
+import '../glass_surface.dart';
 
-export '../../../core/mode/app_mode_controller.dart' show kCinemaConsentVersion;
-
-/// Shows the first-entry Cinema mode consent modal.
+/// Asks for consent before the first entry to Cinema: a full page on phones,
+/// a dialog on wider windows.
 ///
-/// Returns `true` only when the user explicitly activates the primary confirm
-/// action; "Stay in Demo", Back, Escape, barrier tap, and sheet drag all
-/// return `false`.
-Future<bool> showCinemaConsentModal(
-  BuildContext context, {
-  Locale? locale,
-}) async {
-  final accepted = await showGlassModal<bool>(
-    context: context,
-    builder: (modalContext) => CinemaConsentModal(
-      locale: locale,
-      onStayInDemo: () => Navigator.of(modalContext).pop(false),
-      onContinue: () => Navigator.of(modalContext).pop(true),
+/// Returns true only when the viewer presses the confirm button. Staying in
+/// Demo, the close button, Back, Escape and a tap outside return false.
+Future<bool> showCinemaConsentModal(BuildContext context) async {
+  final accepted = await Navigator.of(context, rootNavigator: true).push(
+    RawDialogRoute<bool>(
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: AppColors.scrimModal,
+      transitionDuration: AppMotion.fade(context, AppDurations.dialogEnter),
+      traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+      pageBuilder: (_, _, _) => const _ConsentPanel(),
+      transitionBuilder: (_, animation, _, child) => FadeTransition(
+        opacity: CurvedAnimation(
+          parent: animation,
+          curve: AppCurves.enter,
+          reverseCurve: AppCurves.exit,
+        ),
+        child: child,
+      ),
     ),
   );
   return accepted ?? false;
 }
 
-/// Content of the Cinema first-entry consent modal with scrollable sections
-/// and a pinned responsive action footer.
-class CinemaConsentModal extends StatefulWidget {
-  const CinemaConsentModal({
-    super.key,
-    this.locale,
-    required this.onStayInDemo,
-    required this.onContinue,
-  });
+class _ConsentPanel extends StatelessWidget {
+  const _ConsentPanel();
 
-  final Locale? locale;
-  final VoidCallback onStayInDemo;
-  final VoidCallback onContinue;
-
-  @override
-  State<CinemaConsentModal> createState() => _CinemaConsentModalState();
-}
-
-class _CinemaConsentModalState extends State<CinemaConsentModal> {
-  final _scrollController = ScrollController();
-  final _scrollFocusNode = FocusNode();
-
-  static const double _lineScrollStep = 64;
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    _scrollFocusNode.dispose();
-    super.dispose();
-  }
-
-  void _scrollBy(double delta) {
-    if (!_scrollController.hasClients) return;
-    final position = _scrollController.position;
-    final target = (position.pixels + delta).clamp(
-      position.minScrollExtent,
-      position.maxScrollExtent,
-    );
-    final duration = AppMotion.of(context, AppDurations.fast);
-    if (duration == Duration.zero) {
-      _scrollController.jumpTo(target);
-    } else {
-      _scrollController.animateTo(
-        target,
-        duration: duration,
-        curve: AppCurves.standard,
-      );
-    }
-  }
-
-  void _scrollPage(int direction) {
-    if (!_scrollController.hasClients) return;
-    final page = _scrollController.position.viewportDimension * 0.85;
-    _scrollBy(direction * (page > 0 ? page : _lineScrollStep * 4));
-  }
-
-  AppLocalizations _resolveLocalizations(BuildContext context) {
-    final override = widget.locale;
-    if (override != null) {
-      return override.languageCode == 'ru'
-          ? lookupAppLocalizations(const Locale('ru'))
-          : lookupAppLocalizations(const Locale('en'));
-    }
-    return context.l10n;
-  }
+  static const double _dialogWidth = 650;
+  static const double _dialogHeight = 768;
+  static const double _pageTop = 42;
+  static const double _pageBottom = 36;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = _resolveLocalizations(context);
-    final sections = <(String, String)>[
-      (l10n.consentWhatTitle, l10n.consentWhatBody),
-      (l10n.consentYouDecideTitle, l10n.consentYouDecideBody),
-      (l10n.consentNoContentTitle, l10n.consentNoContentBody),
-      (l10n.consentServerSeesTitle, l10n.consentServerSeesBody),
-      (l10n.consentGoingBackTitle, l10n.consentGoingBackBody),
-    ];
-
-    return GlassSheet(
-      title: l10n.consentTitle,
-      footer: _ConsentActions(
-        stayLabel: l10n.consentStayInDemo,
-        continueLabel: l10n.consentContinue,
-        onStayInDemo: widget.onStayInDemo,
-        onContinue: widget.onContinue,
-      ),
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-              _scrollBy(-_lineScrollStep),
-          const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-              _scrollBy(_lineScrollStep),
-          const SingleActivator(LogicalKeyboardKey.pageUp): () =>
-              _scrollPage(-1),
-          const SingleActivator(LogicalKeyboardKey.pageDown): () =>
-              _scrollPage(1),
-        },
-        child: Focus(
-          focusNode: _scrollFocusNode,
-          child: Scrollbar(
-            controller: _scrollController,
-            thumbVisibility: true,
-            child: SingleChildScrollView(
-              controller: _scrollController,
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xxxl,
-                AppSpacing.xs,
-                AppSpacing.xxxl,
-                AppSpacing.xl,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: ResponsiveLayout.maxTextWidth,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: AppSpacing.lg,
-                  children: [
-                    for (final (heading, body) in sections)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: AppSpacing.xs,
-                        children: [
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              heading,
-                              style: AppTextStyles.titleMedium,
-                            ),
-                          ),
-                          Text(body, style: AppTextStyles.bodyMedium),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
+    final safeArea = MediaQuery.paddingOf(context);
+    if (ResponsiveLayout.of(context).isCompact) {
+      return GlassSurface(
+        tint: GlassTint.dense,
+        borderRadius: BorderRadius.zero,
+        border: null,
+        child: Padding(
+          padding: EdgeInsets.only(
+            top: math.max(_pageTop, safeArea.top),
+            bottom: math.max(_pageBottom, safeArea.bottom),
+          ),
+          child: const _ConsentContent(margin: AppSpacing.xl, isPage: true),
+        ),
+      );
+    }
+    return SafeArea(
+      minimum: const EdgeInsets.all(AppSpacing.xl),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: _dialogWidth,
+            maxHeight: _dialogHeight,
+          ),
+          child: const GlassSurface(
+            tint: GlassTint.dense,
+            child: Padding(
+              padding: EdgeInsets.only(top: AppSpacing.xl, bottom: 28),
+              child: _ConsentContent(margin: AppSpacing.xxxl, isPage: false),
             ),
           ),
         ),
@@ -173,71 +82,245 @@ class _CinemaConsentModalState extends State<CinemaConsentModal> {
   }
 }
 
-class _ConsentActions extends StatelessWidget {
-  const _ConsentActions({
-    required this.stayLabel,
-    required this.continueLabel,
-    required this.onStayInDemo,
-    required this.onContinue,
-  });
+/// Title, terms and the two answers. The answers stay in view while the terms
+/// scroll; where that would leave no room to read, everything scrolls.
+class _ConsentContent extends StatelessWidget {
+  const _ConsentContent({required this.margin, required this.isPage});
 
-  final String stayLabel;
-  final String continueLabel;
-  final VoidCallback onStayInDemo;
-  final VoidCallback onContinue;
+  final double margin;
+  final bool isPage;
 
-  // Horizontal padding plus border allowances for SecondaryButton + PrimaryButton.
-  static const double _chromeAllowance =
-      2 * AppSpacing.xl + 2 * AppSpacing.xxl + AppSpacing.md + AppSpacing.sm;
+  /// The height, at normal text size, from which the answers can stay in view.
+  static const double _pinnedHeight = 280;
 
-  double _singleLineWidth(BuildContext context, String text) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: AppTextStyles.labelMedium),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width;
+  /// How much larger than normal the terms are. Android enlarges small text
+  /// more than large text, so a height cannot be scaled like a font size.
+  static double _textGrowth(BuildContext context) {
+    final size = AppTextStyles.body.fontSize!;
+    return MediaQuery.textScalerOf(context).scale(size) / size;
   }
 
   @override
   Widget build(BuildContext context) {
-    final neededRowWidth =
-        _singleLineWidth(context, stayLabel) +
-        _singleLineWidth(context, continueLabel) +
-        _chromeAllowance;
+    final title = _Title(margin: margin, isPage: isPage);
+    final terms = _Terms(margin: margin);
+    final answers = _Answers(margin: margin, isPage: isPage);
+    final titleGap = SizedBox(height: isPage ? 14 : AppSpacing.xl);
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final stack = neededRowWidth > constraints.maxWidth;
-
-        final stayButton = SecondaryButton(
-          onPressed: onStayInDemo,
-          autofocus: true,
-          child: Text(stayLabel, textAlign: TextAlign.center),
-        );
-        final continueButton = PrimaryButton(
-          onPressed: onContinue,
-          child: Text(continueLabel, textAlign: TextAlign.center),
-        );
-
-        if (stack) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpacing.md,
-            children: [continueButton, stayButton],
+        if (constraints.maxHeight < _pinnedHeight * _textGrowth(context)) {
+          return _KeyScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [title, titleGap, terms, answers],
+            ),
           );
         }
-
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          spacing: AppSpacing.md,
-          children: [stayButton, continueButton],
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            title,
+            titleGap,
+            Expanded(child: _KeyScrollView(child: terms)),
+            if (!isPage) AppSpacing.vGapXl,
+            answers,
+          ],
         );
       },
+    );
+  }
+}
+
+class _Title extends StatelessWidget {
+  const _Title({required this.margin, required this.isPage});
+
+  final double margin;
+  final bool isPage;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Padding(
+      padding: EdgeInsets.only(left: margin, right: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                l10n.consentTitle,
+                style: isPage
+                    ? AppTextStyles.subsection
+                    : AppTextStyles.section,
+              ),
+            ),
+          ),
+          AppIconButton(
+            icon: Icons.close,
+            semanticLabel: l10n.actionClose,
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Answers extends StatelessWidget {
+  const _Answers({required this.margin, required this.isPage});
+
+  final double margin;
+  final bool isPage;
+
+  static const double _wideStayWidth = 226;
+  static const double _wideConfirmWidth = 278;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final confirm = PrimaryButton(
+      onPressed: () => Navigator.of(context).pop(true),
+      child: Text(l10n.consentContinue),
+    );
+    final stay = SecondaryButton(
+      autofocus: true,
+      onPressed: () => Navigator.of(context).pop(false),
+      child: Text(l10n.consentStayInDemo),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 1, child: ColoredBox(color: AppColors.divider)),
+        Padding(
+          padding: EdgeInsets.fromLTRB(margin, isPage ? 17 : 23, margin, 0),
+          child: isPage
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpacing.md,
+                  children: [confirm, stay],
+                )
+              : OverflowBar(
+                  alignment: MainAxisAlignment.spaceBetween,
+                  overflowSpacing: AppSpacing.md,
+                  children: [
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: _wideStayWidth,
+                      ),
+                      child: stay,
+                    ),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: _wideConfirmWidth,
+                      ),
+                      child: confirm,
+                    ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Scrolls with the arrow and page keys, whichever button has the focus.
+class _KeyScrollView extends StatefulWidget {
+  const _KeyScrollView({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeyScrollView> createState() => _KeyScrollViewState();
+}
+
+class _KeyScrollViewState extends State<_KeyScrollView> {
+  static const double _lineStep = 64;
+  static const double _pageShare = 0.85;
+
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  bool _onKey(KeyEvent event) {
+    if (event is KeyUpEvent || !_scroll.hasClients) return false;
+    final page = _scroll.position.viewportDimension * _pageShare;
+    final delta = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowUp => -_lineStep,
+      LogicalKeyboardKey.arrowDown => _lineStep,
+      LogicalKeyboardKey.pageUp => -page,
+      LogicalKeyboardKey.pageDown => page,
+      _ => null,
+    };
+    if (delta == null) return false;
+    _scroll.animateTo(
+      (_scroll.offset + delta).clamp(0, _scroll.position.maxScrollExtent),
+      duration: AppMotion.fade(context, AppDurations.fast),
+      curve: AppCurves.enter,
+    );
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => Scrollbar(
+    controller: _scroll,
+    child: SingleChildScrollView(controller: _scroll, child: widget.child),
+  );
+}
+
+class _Terms extends StatelessWidget {
+  const _Terms({required this.margin});
+
+  final double margin;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final sections = [
+      (l10n.consentWhatTitle, l10n.consentWhatBody),
+      (l10n.consentYouDecideTitle, l10n.consentYouDecideBody),
+      (l10n.consentNoContentTitle, l10n.consentNoContentBody),
+      (l10n.consentServerSeesTitle, l10n.consentServerSeesBody),
+      (l10n.consentGoingBackTitle, l10n.consentGoingBackBody),
+    ];
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(margin, 0, margin + 10, AppSpacing.xxxl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 22,
+        children: [
+          for (final (title, body) in sections)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpacing.sm,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(title, style: AppTextStyles.action),
+                ),
+                Text(
+                  body,
+                  style: AppTextStyles.body.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
     );
   }
 }

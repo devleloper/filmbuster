@@ -9,11 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app.dart';
 import '../support/focus.dart';
-import '../support/poppins.dart';
+import '../support/inter.dart';
 import '../support/test_view.dart';
 
 void main() {
-  setUpAll(loadPoppins);
+  setUpAll(loadInter);
 
   testWidgets('exposes two buttons in an App mode container with matching '
       'selected flags and hints', (tester) async {

@@ -6,6 +6,7 @@ import 'package:filmbuster/data/local/app_preferences_impl.dart';
 import 'package:filmbuster/domain/models/app_mode.dart';
 import 'package:filmbuster/domain/repositories/cinema_repository.dart';
 import 'package:filmbuster/main.dart';
+import 'package:filmbuster/presentation/features/about/view/about_screen.dart';
 import 'package:filmbuster/presentation/widgets/cinema/connect_server_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -44,16 +45,16 @@ void main() {
     await pumpASecond(tester);
 
     // Navigate away from Home into About, then switch mode to Cinema.
-    await tester.tap(find.bySemanticsLabel('About and credits'));
+    await tester.tap(find.bySemanticsLabel('About'));
     await pumpASecond(tester);
-    expect(find.text('About'), findsOneWidget);
+    expect(find.byType(AboutScreen), findsOneWidget);
 
     await controller.acceptConsent();
     await controller.switchMode(AppMode.cinema);
     await pumpASecond(tester);
 
     // Navigation reset to Home and ConnectServerView is shown.
-    expect(find.text('About'), findsNothing);
+    expect(find.byType(AboutScreen), findsNothing);
     expect(find.byType(ConnectServerView), findsOneWidget);
 
     // Switching back to Demo rebuilds Home with the bundled catalogue.

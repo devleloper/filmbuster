@@ -84,25 +84,29 @@ void main() {
   });
 
   group('a network backdrop', () {
-    testWidgets('is requested in the backdrop size', (tester) async {
-      await _pumpImage(
-        tester,
-        const MediaImage.backdrop(path: '/still.jpg', width: 200, height: 120),
-      );
+    for (final (use, box, ratio, decodeWidth, size) in const [
+      ('a thumbnail', Size(100, 64), 2.0, 228, 'w300'),
+      ('a card', Size(240, 120), 3.0, 720, 'w780'),
+      ('a desktop still', Size(1282, 579), 2.0, 2564, 'w1280'),
+      ('a tall phone still', Size(402, 535), 3.0, 2854, 'w1280'),
+    ]) {
+      testWidgets('for $use comes from $size and is decoded wide enough to '
+          'cover the box', (tester) async {
+        await _pumpImage(
+          tester,
+          MediaImage.backdrop(
+            path: '/still.jpg',
+            width: box.width,
+            height: box.height,
+          ),
+          devicePixelRatio: ratio,
+        );
 
-      final image = _networkImage(tester);
-      expect(image.imageUrl, 'https://image.tmdb.org/t/p/w780/still.jpg');
-    });
-
-    testWidgets('is decoded at its display width', (tester) async {
-      await _pumpImage(
-        tester,
-        const MediaImage.backdrop(path: '/still.jpg', width: 200, height: 120),
-      );
-
-      final image = _networkImage(tester);
-      expect(image.memCacheWidth, 600);
-    });
+        final image = _networkImage(tester);
+        expect(image.imageUrl, 'https://image.tmdb.org/t/p/$size/still.jpg');
+        expect(image.memCacheWidth, decodeWidth);
+      });
+    }
   });
 
   testWidgets('a bundled backdrop renders from the app bundle', (tester) async {

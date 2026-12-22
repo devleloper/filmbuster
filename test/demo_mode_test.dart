@@ -1,12 +1,11 @@
 import 'package:filmbuster/core/router/app_router.dart';
 import 'package:filmbuster/core/router/app_routes.dart';
 import 'package:filmbuster/core/router/route_args.dart';
-import 'package:filmbuster/core/utils/tmdb_image_url.dart';
 import 'package:filmbuster/presentation/features/about/view/about_screen.dart';
 import 'package:filmbuster/presentation/features/detail/view/detail_screen.dart';
-import 'package:filmbuster/presentation/features/search/widgets/search_result_card.dart';
 import 'package:filmbuster/presentation/widgets/app_mode_switch.dart';
 import 'package:filmbuster/presentation/widgets/attribution/tmdb_attribution.dart';
+import 'package:filmbuster/presentation/widgets/film_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -30,7 +29,7 @@ void main() {
     return router;
   }
 
-  testWidgets('Home shows the mode switch and catalogue rails', (tester) async {
+  testWidgets('Home shows the mode switch and the catalogue', (tester) async {
     await pumpApp(tester);
 
     expect(find.byType(AppModeSwitch), findsOneWidget);
@@ -49,12 +48,10 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await pumpASecond(tester);
 
-    Finder result(String title) => find.descendant(
-      of: find.byType(SearchResultCard),
-      matching: find.text(title),
-    );
+    Finder result(String title) =>
+        find.descendant(of: find.byType(FilmCard), matching: find.text(title));
     expect(result('Tears of Steel'), findsOneWidget);
-    expect(find.byType(SearchResultCard), findsOneWidget);
+    expect(find.byType(FilmCard), findsOneWidget);
 
     await unmountApp(tester);
   });
@@ -78,22 +75,40 @@ void main() {
     await tester.tap(play);
     await pumpASecond(tester);
 
-    expect(find.text('Choose a source'), findsOneWidget);
-    await tester.tap(find.text('Play').last);
-    await pumpASecond(tester);
-
     final sources = bundledCatalogContents().sources[45745]!;
     final source = sources.first;
     expect(find.text('player'), findsOneWidget);
     expect(opened, isNotNull);
     expect(opened!.source.url, source.url.toString());
-    expect(opened!.source.label, '${source.quality} · Open movies');
+    expect(opened!.source.label, source.quality);
     expect(opened!.sources.map((s) => s.url), [
       for (final s in sources) s.url.toString(),
     ]);
     expect(opened!.movieTitle, 'Sintel');
-    expect(opened!.artworkPath, startsWith(TmdbImageUrl.bundledPrefix));
 
+    await unmountApp(tester);
+  });
+
+  testWidgets('Other sources opens the player with the chosen quality', (
+    tester,
+  ) async {
+    PlayerRouteArgs? opened;
+    await pumpApp(
+      tester,
+      router: _detailOnly(45745, onPlayer: (args) => opened = args),
+    );
+    final other = bundledCatalogContents().sources[45745]![1];
+
+    await tester.ensureVisible(find.text('Other sources'));
+    await tester.tap(find.text('Other sources'));
+    await pumpASecond(tester);
+    expect(find.text('Choose a source'), findsOneWidget);
+    await tester.tap(find.text(other.quality));
+    await tester.pump();
+    await tester.tap(find.text('Play').last);
+    await pumpASecond(tester);
+
+    expect(opened!.source.url, other.url.toString());
     await unmountApp(tester);
   });
 
@@ -102,7 +117,7 @@ void main() {
   ) async {
     await pumpApp(tester);
 
-    await tester.tap(find.bySemanticsLabel('About and credits'));
+    await tester.tap(find.bySemanticsLabel('About'));
     await pumpASecond(tester);
 
     expect(find.text(TmdbAttribution.notice), findsOneWidget);
@@ -118,7 +133,7 @@ void main() {
     }
 
     final licenses = find.text('Open-source licenses');
-    await tester.scrollUntilVisible(licenses, 200, scrollable: list);
+    await tester.scrollUntilVisible(licenses, 100, scrollable: list);
     await tester.tap(licenses);
     await pumpASecond(tester);
     expect(find.byType(LicensePage), findsOneWidget);
@@ -135,7 +150,7 @@ void main() {
     await pumpApp(tester, splashComplete: true);
     expect(tester.takeException(), isNull);
 
-    final about = find.bySemanticsLabel('About and credits');
+    final about = find.bySemanticsLabel('About');
     expect(tester.getRect(about).right, lessThanOrEqualTo(360));
     await tester.tap(about);
     await pumpASecond(tester);
@@ -149,7 +164,7 @@ void main() {
   ) async {
     await pumpApp(tester, router: _detailOnly(1));
 
-    expect(find.text('Movie not found.'), findsOneWidget);
+    expect(find.text('Film not found.'), findsOneWidget);
     expect(find.text('Play'), findsNothing);
 
     await unmountApp(tester);

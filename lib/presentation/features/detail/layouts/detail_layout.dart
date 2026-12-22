@@ -8,6 +8,7 @@ import '../../../../core/router/back_navigation.dart';
 import '../../../../core/router/route_args.dart';
 import '../../../../domain/models/movie_source.dart';
 import '../../../../domain/models/tmdb_movie_details.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/app_header.dart';
 import '../../../widgets/feedback/status_views.dart';
@@ -29,10 +30,15 @@ class DetailLayout extends StatelessWidget {
     await context.push(
       AppRoutes.player,
       extra: PlayerRouteArgs(
-        source: selected.toPlayerSource(),
-        sources: [for (final source in playable) source.toPlayerSource()],
+        source: selected.toPlayerSource(among: playable),
+        sources: [
+          for (final source in playable) source.toPlayerSource(among: playable),
+        ],
+        sourceSizes: {
+          for (final source in playable) '${source.url}': ?source.sizeBytes,
+        },
         movieTitle: detail.title,
-        artworkPath: detail.backdropPath ?? detail.posterPath,
+        movie: detail.toSummary(),
         movieId: detail.id,
         sourceId: selected.id,
         initialPosition: initialPosition,
@@ -50,13 +56,14 @@ class DetailLayout extends StatelessWidget {
     TmdbMovieDetails detail,
     SourcesStatus sources, {
     Duration? initialPosition,
-    bool forceChooser = false,
+    bool chooseSource = false,
   }) async {
     if (sources case SourcesLoaded(:final first?, :final playable)) {
       MovieSource? chosen = first;
-      if (forceChooser || playable.length > 1) {
+      if (chooseSource) {
         chosen = await showSourcesSheet(
           context,
+          filmTitle: detail.title,
           sources: playable,
           initialSource: first,
         );
@@ -88,10 +95,10 @@ class DetailLayout extends StatelessWidget {
           child: FocusTraversalGroup(
             child: BlocBuilder<DetailCubit, DetailState>(
               builder: (context, state) => switch (state) {
-                DetailLoading() => const _WithHeader(child: DetailShimmer()),
-                DetailFailure(:final message) => _WithHeader(
+                DetailLoading() => const _Loading(),
+                DetailFailure(:final failure) => _WithHeader(
                   child: ErrorStateView(
-                    message: message,
+                    message: context.l10n.failure(failure),
                     onRetry: context.read<DetailCubit>().load,
                     onBack: context.popOrGoHome,
                   ),
@@ -122,7 +129,7 @@ class DetailLayout extends StatelessWidget {
                       detail,
                       sources,
                       initialPosition: savedPosition,
-                      forceChooser: true,
+                      chooseSource: true,
                     ),
                     onRetrySources: context.read<DetailCubit>().retrySources,
                     watchProviders: watchProviders,
@@ -143,6 +150,19 @@ class DetailLayout extends StatelessWidget {
   }
 }
 
+/// The placeholder of the page under a working back button.
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      const Positioned.fill(child: DetailShimmer()),
+      AppHeader(onBack: context.popOrGoHome),
+    ],
+  );
+}
+
 class _WithHeader extends StatelessWidget {
   const _WithHeader({required this.child});
 
@@ -150,13 +170,11 @@ class _WithHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Column(
-        children: [
-          AppHeader(onBack: context.popOrGoHome),
-          Expanded(child: child),
-        ],
-      ),
+    return Column(
+      children: [
+        AppHeader(onBack: context.popOrGoHome),
+        Expanded(child: child),
+      ],
     );
   }
 }

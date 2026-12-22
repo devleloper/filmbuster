@@ -433,35 +433,36 @@ void main() {
       },
     );
 
-    testWidgets(
-      'CinemaConsentModal scrolls via keyboard arrowDown and pageDown',
-      (tester) async {
-        useViewSize(tester, const Size(375, 667));
-        useTextScale(tester, 2.0);
+    testWidgets('the consent terms scroll from the keyboard, whichever button '
+        'has the focus', (tester) async {
+      useViewSize(tester, const Size(375, 667));
+      useTextScale(tester, 2);
+      await tester.pumpWidget(
+        inApp(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showCinemaConsentModal(context),
+              child: const Text('Cinema'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Cinema'));
+      await tester.pumpAndSettle();
+      final terms = tester
+          .widget<SingleChildScrollView>(find.byType(SingleChildScrollView))
+          .controller!;
+      expect(terms.offset, 0);
 
-        await tester.pumpWidget(
-          inApp(CinemaConsentModal(onStayInDemo: () {}, onContinue: () {})),
-        );
-        await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      final afterArrow = terms.offset;
+      expect(afterArrow, greaterThan(0));
 
-        final scrollable = tester.widget<SingleChildScrollView>(
-          find.byType(SingleChildScrollView),
-        );
-        final controller = scrollable.controller!;
-        expect(controller.offset, 0);
-
-        // Focus the scroll body and press PageDown.
-        final bodyFocus = find.ancestor(
-          of: find.byType(SingleChildScrollView),
-          matching: find.byType(Focus),
-        );
-        tester.widget<Focus>(bodyFocus.first).focusNode?.requestFocus();
-        await tester.pump();
-
-        await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
-        await tester.pumpAndSettle();
-        expect(controller.offset, greaterThan(0));
-      },
-    );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+      await tester.pumpAndSettle();
+      expect(terms.offset, greaterThan(afterArrow));
+    });
   });
 }

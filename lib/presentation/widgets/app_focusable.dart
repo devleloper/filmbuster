@@ -4,6 +4,16 @@ import 'package:flutter/widgets.dart';
 import '../theme/app_theme.dart';
 import 'key_repeat_activator.dart';
 
+/// What the pointer and focus are doing to an [AppFocusable].
+typedef AppFocusableState = ({bool pressed, bool hovered, bool focused});
+
+typedef AppFocusableBuilder =
+    Widget Function(
+      BuildContext context,
+      AppFocusableState state,
+      Widget? child,
+    );
+
 /// Focus, keyboard and D-pad activation, semantics and the focus ring for a
 /// custom control.
 ///
@@ -13,7 +23,8 @@ class AppFocusable extends StatefulWidget {
   const AppFocusable({
     super.key,
     required this.onPressed,
-    required this.child,
+    this.child,
+    this.builder,
     this.semanticLabel,
     this.semanticHint,
     this.checked,
@@ -22,15 +33,18 @@ class AppFocusable extends StatefulWidget {
     this.link = false,
     this.focusNode,
     this.autofocus = false,
-    this.borderRadius = AppRadius.mdAll,
+    this.borderRadius = AppRadius.controlAll,
     this.pressedScale = AppFocus.pressScale,
-    this.focusedScale = 1,
+    this.highlightedScale = 1,
     this.mouseCursor,
     this.onShowHoverHighlight,
-  });
+  }) : assert(child != null || builder != null);
 
   final VoidCallback? onPressed;
-  final Widget child;
+  final Widget? child;
+
+  /// Builds the control for its current state around [child].
+  final AppFocusableBuilder? builder;
 
   /// Replaces the text of [child] for screen readers.
   final String? semanticLabel;
@@ -58,8 +72,9 @@ class AppFocusable extends StatefulWidget {
   /// Scale while a pointer is down; 1 turns the press feedback off.
   final double pressedScale;
 
-  /// Scale while the focus ring is shown.
-  final double focusedScale;
+  /// Scale while the pointer is over the control or it shows the focus ring.
+  /// Neighbours do not move.
+  final double highlightedScale;
 
   /// Overrides the hover cursor when enabled.
   final MouseCursor? mouseCursor;
@@ -96,6 +111,7 @@ class _AppFocusableState extends State<AppFocusable> {
   };
 
   bool _pressed = false;
+  bool _hovered = false;
   bool _showFocusRing = false;
 
   bool get _enabled => widget.onPressed != null;
@@ -108,8 +124,32 @@ class _AppFocusableState extends State<AppFocusable> {
 
   double get _scale {
     if (_pressed && _enabled) return widget.pressedScale;
-    if (_showFocusRing) return widget.focusedScale;
+    if (_showFocusRing || (_hovered && _enabled)) {
+      return widget.highlightedScale;
+    }
     return 1;
+  }
+
+  Duration get _scaleDuration {
+    if (_pressed) return AppDurations.press;
+    return widget.highlightedScale == 1
+        ? AppDurations.release
+        : AppDurations.hover;
+  }
+
+  void _setHovered(bool hovered) {
+    setState(() => _hovered = hovered);
+    widget.onShowHoverHighlight?.call(hovered);
+  }
+
+  Widget _content(BuildContext context) {
+    final builder = widget.builder;
+    if (builder == null) return widget.child!;
+    return builder(context, (
+      pressed: _pressed && _enabled,
+      hovered: _hovered && _enabled,
+      focused: _showFocusRing,
+    ), widget.child);
   }
 
   @override
@@ -140,7 +180,7 @@ class _AppFocusableState extends State<AppFocusable> {
             ? (widget.mouseCursor ?? SystemMouseCursors.click)
             : MouseCursor.defer,
         onShowFocusHighlight: (show) => setState(() => _showFocusRing = show),
-        onShowHoverHighlight: widget.onShowHoverHighlight,
+        onShowHoverHighlight: _setHovered,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
@@ -150,18 +190,15 @@ class _AppFocusableState extends State<AppFocusable> {
           onTap: widget.onPressed,
           child: AnimatedScale(
             scale: _scale,
-            duration: AppMotion.of(
-              context,
-              _pressed ? AppDurations.instant : AppDurations.fast,
-            ),
-            curve: AppCurves.emphasized,
+            duration: AppMotion.of(context, _scaleDuration),
+            curve: AppCurves.enter,
             child: CustomPaint(
               foregroundPainter: _showFocusRing
                   ? _FocusRingPainter(widget.borderRadius)
                   : null,
               child: ExcludeSemantics(
                 excluding: widget.semanticLabel != null,
-                child: widget.child,
+                child: _content(context),
               ),
             ),
           ),

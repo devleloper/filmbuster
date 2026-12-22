@@ -5,15 +5,14 @@ import '../../../l10n/l10n.dart';
 
 /// The tabs of the app shell, in the order of the shell's branches.
 enum AppTab {
-  home('Home', Icons.home),
-  search('Search', Icons.search);
+  home(Icons.home),
+  search(Icons.search);
 
-  const AppTab(this.label, this.icon);
+  const AppTab(this.icon);
 
   /// Default tabs rendered by the navigation shell.
   static const List<AppTab> defaultTabs = [AppTab.home, AppTab.search];
 
-  final String label;
   final IconData icon;
 
   String localizedLabel(BuildContext context) => switch (this) {
