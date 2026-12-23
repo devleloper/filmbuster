@@ -170,8 +170,8 @@ replaces that scope, so the modes share no cache, watch history or session.
 - Widgets learn the mode only from values their `*Screen` passes in, such as
   `HomeLayout(isDemo:)`.
 - `assets/demo/catalog.json` holds movie details in the API's shape, plus a
-  tagline, the studio, Russian translations and an `openMovie` block with
-  license, attribution, source page and streams.
+  tagline, Russian translations and an `openMovie` block with license,
+  attribution, source page and streams.
   `BundledCatalog` parses it once and checks every reference; a damaged file
   is a `ParsingFailure`. The catalogue contains only CC BY and public-domain
   films, each credited in the app and in `NOTICE`, and no TMDB data.
@@ -254,6 +254,15 @@ a page has to fit a low window, on its height. Text is capped at
 spans the full width and insets its title and first card by the page margin
 itself, so screens place it unpadded.
 
+**The macOS window** has no title bar. `MainFlutterWindow` puts glass behind
+the app and a strip for dragging the window over its top. `WindowFrame` adds
+the height of that strip to the safe area, so pages keep their controls clear
+of it, and drops it in fullscreen. Pages have no background of their own there:
+`buildAppTheme(onGlass: true)` makes scaffolds transparent, `PageFade` fades
+pictures to nothing instead of to a colour, and page transitions hide the old
+page before they show the new one. A page that needs a solid colour, such as
+the player, paints it itself.
+
 ## Design system
 
 The app draws its own components. `MaterialApp`, `Scaffold` and `Navigator`
@@ -280,9 +289,8 @@ genuinely one-off carries a `// design-literal: <reason>` comment.
   images; every poster, backdrop and portrait goes through it),
   `FilmStill`, `MoviePosterCard`, `MoviePosterReel`, `FilmList` with
   `FilmCard` and `FilmRow`, `RatingLabel`.
-- Light: `AmbientLight` tints a page with the tone of a film's picture.
-  `AmbientPalette` samples a small copy of the picture and caches the tone;
-  graphite stands in until it is known.
+- Light: `ScreenLight` and `LightSpot` paint soft light in the brand's colour
+  behind a page.
 - Feedback: `LoadingStateView`, `ErrorStateView` and `EmptyStateView` replace
   a screen's content; `AppLoadingIndicator`, `ShimmerGroup` and
   `showErrorSnackBar`.

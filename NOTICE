@@ -171,7 +171,8 @@ https://www.gnu.org/licenses/gpl-3.0.html
 
 Files and their use in the build:
   assets/brand/logo_colored.svg, logo_colored.png  bundled assets (pubspec.yaml)
-  assets/brand/logo.png       launcher icon source (flutter_launcher_icons)
+  assets/brand/logo.png       icon source for Android and the web (flutter_launcher_icons)
+  assets/brand/AppIcon.icon   icon source for iOS and macOS (Icon Composer)
   assets/brand/cassette.png   native splash image (flutter_native_splash.yaml)
   assets/brand/logo.svg, logo_splash.png           not referenced by the build
 

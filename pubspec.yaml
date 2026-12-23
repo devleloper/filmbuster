@@ -97,20 +97,15 @@ flutter:
     - assets/demo/catalog.json
     - assets/demo/images/
 
-# App launcher icon (run: dart run flutter_launcher_icons)
-# iOS icons must have no alpha channel (App Store); it is flattened onto background_color_ios.
+# Icons for Android and the web (run: dart run flutter_launcher_icons). iOS and
+# macOS build theirs from assets/brand/AppIcon.icon, which Icon Composer edits.
 flutter_launcher_icons:
   image_path: assets/brand/logo.png
   android: true
-  ios: true
+  ios: false
   adaptive_icon_background: "#141414"
-  remove_alpha_ios: true
-  background_color_ios: "#141414"
   web:
     generate: true
     image_path: assets/brand/logo.png
     background_color: "#141414"
     theme_color: "#141414"
-  macos:
-    generate: true
-    image_path: assets/brand/logo.png

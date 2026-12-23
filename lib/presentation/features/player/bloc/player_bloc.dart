@@ -8,6 +8,7 @@ import '../../../../core/mode/active_playback_registry.dart';
 import '../../../../core/router/route_args.dart';
 import '../../../../domain/models/app_mode.dart';
 import '../../../../domain/models/playback_session.dart';
+import '../../../../domain/models/player_source.dart';
 import '../../../../domain/repositories/app_preferences.dart';
 import '../../../../domain/repositories/cinema_repository.dart';
 import '../../../theme/app_durations.dart';
@@ -85,9 +86,11 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     on<PlayerVolumeAdjusted>(_onVolumeAdjusted);
     on<PlayerMuteToggled>(_onMuteToggled);
     on<PlayerSessionExpiredDetected>(_onSessionExpiredDetected);
+    on<PlayerAppBackgroundChanged>(_onAppBackgroundChanged);
   }
 
   static const _log = AppLogger('Player');
+  static const int _maxAutoFallbacks = 3;
 
   final PlayerRouteArgs _args;
   final PlaybackEngine _engine;
@@ -152,6 +155,7 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
   bool _enteredFullscreen = false;
   bool _wantsPlaying = true;
   bool _renewingSession = false;
+  bool _isBackgrounded = false;
 
   /// The last place in the film that playback got to, or that the open stream
   /// was asked to start from.
@@ -161,6 +165,7 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
   PlayerTracks _engineTracks = PlayerTracks.empty;
   double _volumeBeforeMute = 100;
   int _serverSeekGeneration = 0;
+  final Set<String> _failedFallbackUrls = {};
 
   String get _streamUrl =>
       _activeStreamUrl ?? state.currentSource?.url ?? _args.source.url;
@@ -207,7 +212,11 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
   Future<void> _onRetryRequested(
     PlayerRetryRequested event,
     Emitter<PlayerState> emit,
-  ) => _loadMedia(emit, startAt: _position);
+  ) {
+    _failedFallbackUrls.clear();
+    _sessions.setSourceId(_args.sourceId);
+    return _loadMedia(emit, startAt: _position);
+  }
 
   Future<void> _loadMedia(
     Emitter<PlayerState> emit, {
@@ -216,52 +225,101 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     _reachedPosition = startAt;
     emit(state.copyWith(loading: true, clearFailure: true, clearWaiting: true));
 
-    final source = _args.source;
+    var source = _args.source;
     if (!_sessions.isEnabled && source.url.isEmpty) {
       _failLoading(const PlaybackFailure(PlaybackProblem.noSource), emit);
       return;
     }
 
-    emit(state.copyWith(currentSource: source));
+    var fallbacksUsed = 0;
+    while (true) {
+      emit(state.copyWith(currentSource: source));
 
-    String urlToPlay = source.url;
-    var engineStart = startAt;
-    if (_sessions.isEnabled) {
-      final session = await _openServerSession(emit, startAt: startAt);
-      if (session == null || _isGone) return;
-      final resolvedUrl = session.primaryUrl?.toString();
-      if (resolvedUrl == null || resolvedUrl.isEmpty) {
-        _failLoading(const PlaybackFailure(PlaybackProblem.noAddress), emit);
-        return;
-      }
-      urlToPlay = resolvedUrl;
-      _activeStreamUrl = resolvedUrl;
-      engineStart = _sessions.engineStartFor(session, startAt);
-      emit(state.copyWith(tracks: _sessions.mergeTracks(state.tracks)));
-    } else {
-      _activeStreamUrl = urlToPlay;
-      if (_args.subtitles.isNotEmpty) {
+      String urlToPlay = source.url;
+      var engineStart = startAt;
+      if (_sessions.isEnabled) {
+        final hasFallback = _nextFallbackSource(source, fallbacksUsed) != null;
+        final session = await _openServerSession(
+          emit,
+          startAt: startAt,
+          failLoadingOnError: !hasFallback,
+        );
+        if (_isGone) return;
+        if (session == null) {
+          final next = _nextFallbackSource(source, fallbacksUsed);
+          if (next == null) return;
+          _failedFallbackUrls.add(source.url);
+          fallbacksUsed++;
+          source = next;
+          _sessions.setSourceId(_args.sourceIds[source.url]);
+          _log.warn('server session failed, falling back to ${source.label}');
+          continue;
+        }
+        final resolvedUrl = session.primaryUrl?.toString();
+        if (resolvedUrl == null || resolvedUrl.isEmpty) {
+          _failLoading(const PlaybackFailure(PlaybackProblem.noAddress), emit);
+          return;
+        }
+        urlToPlay = resolvedUrl;
+        _activeStreamUrl = resolvedUrl;
+        engineStart = _sessions.engineStartFor(session, startAt);
         emit(state.copyWith(tracks: _sessions.mergeTracks(state.tracks)));
+      } else {
+        _activeStreamUrl = urlToPlay;
+        if (_args.subtitles.isNotEmpty) {
+          emit(state.copyWith(tracks: _sessions.mergeTracks(state.tracks)));
+        }
       }
-    }
 
-    _openAndPlay(urlToPlay, start: engineStart);
-    var silentStarts = 0;
-    while (!await _engine.startsWithin(_timings.firstFrame)) {
-      if (_isGone) return;
-      if (silentStarts == _timings.maxSilentStarts) {
-        _failLoading(const PlaybackFailure(PlaybackProblem.neverStarted), emit);
-        return;
-      }
-      silentStarts++;
-      _log.warn('no frames from the engine, restarting it ($silentStarts)');
-      await _answersInTime(
-        'recreate',
-        () => _engine.recreateAt(urlToPlay, engineStart),
-      );
-      if (_isGone) return;
       _openAndPlay(urlToPlay, start: engineStart);
+      var silentStarts = 0;
+      var started = false;
+      while (true) {
+        if (await _engine.startsWithin(_timings.firstFrame)) {
+          started = true;
+          break;
+        }
+        if (_isGone) return;
+        if (silentStarts == _timings.maxSilentStarts) {
+          break;
+        }
+        silentStarts++;
+        _log.warn('no frames from the engine, restarting it ($silentStarts)');
+        await _answersInTime(
+          'recreate',
+          () => _engine.recreateAt(urlToPlay, engineStart),
+        );
+        if (_isGone) return;
+        _openAndPlay(urlToPlay, start: engineStart);
+      }
+      if (_isGone) return;
+      if (started) return;
+
+      final next = _nextFallbackSource(source, fallbacksUsed);
+      if (next != null) {
+        _failedFallbackUrls.add(source.url);
+        fallbacksUsed++;
+        source = next;
+        if (_sessions.isEnabled) {
+          _sessions.setSourceId(_args.sourceIds[source.url]);
+        }
+        _log.warn('source never started, falling back to ${source.label}');
+        continue;
+      }
+      _failLoading(const PlaybackFailure(PlaybackProblem.neverStarted), emit);
+      return;
     }
+  }
+
+  PlayerSource? _nextFallbackSource(PlayerSource current, int fallbacksUsed) {
+    if (!_sessions.isEnabled || fallbacksUsed >= _maxAutoFallbacks) return null;
+    for (final candidate in state.sources) {
+      if (candidate.url == current.url) continue;
+      if (_failedFallbackUrls.contains(candidate.url)) continue;
+      if (!_args.sourceIds.containsKey(candidate.url)) continue;
+      return candidate;
+    }
+    return null;
   }
 
   Future<PlaybackSession?> _openServerSession(
@@ -366,7 +424,9 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
       status = status.copyWith(duration: state.playback?.duration);
     }
     if (!reopening) _wantsPlaying = status.playing;
-    _stalls.observe(status, seeking: reopening);
+    if (!_isBackgrounded) {
+      _stalls.observe(status, seeking: reopening);
+    }
 
     final firstFrames =
         state.loading && status.hasStarted && state.currentSource != null;
@@ -434,29 +494,50 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     PlayerAudioTrackSelected event,
     Emitter<PlayerState> emit,
   ) async {
+    if (_isGone) return;
     if (_sessions.isServerAudioTrack(event.id)) {
+      final previousAudioId = _sessions.selectedAudioId;
       _sessions.selectedAudioId = event.id;
       final resumeAt = _interruptSeek(emit);
       final session = await _openServerSession(
         emit,
         startAt: resumeAt,
         audioTrackId: event.id,
+        failLoadingOnError: false,
       );
-      if (session == null || _isGone) return;
+      if (_isGone) return;
+      if (session == null) {
+        _sessions.selectedAudioId = previousAudioId;
+        emit(
+          state.copyWith(
+            tracks: _sessions.mergeTracks(_engineTracks),
+            clearPendingSeekTarget: true,
+            notice: PlayerNotice.sourceStopped,
+          ),
+        );
+        _watchForStall();
+        return;
+      }
       _applySessionUrl(session, resumeAt, emit);
       return;
     }
+    // Switching embedded audio tracks briefly resyncs the demuxer; reset stall
+    // timer so it cannot falsely trigger a rebuild mid-switch.
+    _stalls.cancel();
     await _sendCommand(
       'select audio track',
       () => _engine.selectAudioTrack(event.id),
       emit,
     );
+    if (!_isGone) _watchForStall();
   }
 
   Future<void> _onSubtitleTrackSelected(
     PlayerSubtitleTrackSelected event,
     Emitter<PlayerState> emit,
   ) async {
+    if (_isGone) return;
+    _stalls.cancel();
     final id = event.id;
     if (id == null) {
       _sessions.markSubtitlesOff();
@@ -466,6 +547,7 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
         () => _engine.selectSubtitleTrack(null),
         emit,
       );
+      if (!_isGone) _watchForStall();
       return;
     }
 
@@ -482,6 +564,7 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
         ),
         emit,
       );
+      if (!_isGone) _watchForStall();
       return;
     }
 
@@ -491,6 +574,7 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
       () => _engine.selectSubtitleTrack(id),
       emit,
     );
+    if (!_isGone) _watchForStall();
   }
 
   void _onFillScreenChanged(
@@ -667,8 +751,9 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     PlayerStallRecoveryRequested event,
     Emitter<PlayerState> emit,
   ) async {
-    // A seek or a switch in progress recovers on its own.
+    // A seek, switch, or backgrounded app should never trigger a rebuild.
     if (_isGone ||
+        _isBackgrounded ||
         !_engine.isCreated ||
         state.isSeekBuffering ||
         _sourceSwitch.isBusy) {
@@ -676,6 +761,20 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     }
     _log.warn('playback stalled, rebuilding the stream');
     await _recoverStream(emit);
+  }
+
+  Future<void> _onAppBackgroundChanged(
+    PlayerAppBackgroundChanged event,
+    Emitter<PlayerState> emit,
+  ) async {
+    if (_isGone || _isBackgrounded == event.backgrounded) return;
+    _isBackgrounded = event.backgrounded;
+    if (_isBackgrounded) {
+      _stalls.cancel();
+      await _positionSaver.save();
+    } else {
+      _watchForStall();
+    }
   }
 
   Future<void> _recoverStream(Emitter<PlayerState> emit) async {
@@ -722,9 +821,49 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     PlayerQualitySwitchRequested event,
     Emitter<PlayerState> emit,
   ) async {
+    if (_isGone) return;
     final source = event.source;
     final isCurrent = state.currentSource?.url == source.url;
     if (isCurrent && !_sourceSwitch.isBusy) return;
+
+    // Switching between two server-managed streams requires negotiating a new
+    // signed playback session rather than opening the unsigned raw source URL.
+    final nextServerSourceId = _args.sourceIds[source.url];
+    if (_sessions.isEnabled && nextServerSourceId != null && !isCurrent) {
+      final previousSourceId =
+          _args.sourceIds[state.currentSource?.url] ?? _args.sourceId;
+      final position = _interruptSeek(emit);
+      emit(state.copyWith(isSwitchingQuality: true));
+      _sessions.setSourceId(nextServerSourceId);
+      final session = await _openServerSession(
+        emit,
+        startAt: position,
+        failLoadingOnError: false,
+      );
+      if (_isGone) return;
+      if (session == null) {
+        _sessions.setSourceId(previousSourceId);
+        emit(
+          state.copyWith(
+            isSwitchingQuality: false,
+            clearPendingSeekTarget: true,
+            notice: PlayerNotice.previousQualityKept,
+          ),
+        );
+        _watchForStall();
+        return;
+      }
+      _applySessionUrl(session, position, emit);
+      emit(
+        state.copyWith(
+          currentSource: source,
+          isSwitchingQuality: false,
+          clearPendingSeekTarget: true,
+        ),
+      );
+      _watchForStall();
+      return;
+    }
 
     final position = _interruptSeek(emit);
     emit(state.copyWith(isSwitchingQuality: true));
@@ -784,7 +923,12 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     PlayerBitrateCapSelected event,
     Emitter<PlayerState> emit,
   ) async {
-    if (!_sessions.isEnabled || state.maxBitrate == event.maxBitrate) return;
+    if (_isGone ||
+        !_sessions.isEnabled ||
+        state.maxBitrate == event.maxBitrate) {
+      return;
+    }
+    final previousBitrate = state.maxBitrate;
     emit(
       state.copyWith(
         maxBitrate: event.maxBitrate,
@@ -798,13 +942,26 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
       emit,
       startAt: resumeAt,
       maxBitrate: event.maxBitrate,
+      failLoadingOnError: false,
     );
     // A later choice of the viewer goes on from here.
     if (_isGone || state.maxBitrate != event.maxBitrate) return;
     if (session != null) {
       _applySessionUrl(session, resumeAt, emit);
+      emit(state.copyWith(isSwitchingQuality: _sourceSwitch.isBusy));
+    } else {
+      // Keep the working stream alive and restore the previous cap label.
+      emit(
+        state.copyWith(
+          maxBitrate: previousBitrate,
+          clearMaxBitrate: previousBitrate == null,
+          isSwitchingQuality: _sourceSwitch.isBusy,
+          clearPendingSeekTarget: true,
+          notice: PlayerNotice.previousQualityKept,
+        ),
+      );
+      _watchForStall();
     }
-    emit(state.copyWith(isSwitchingQuality: _sourceSwitch.isBusy));
   }
 
   @override

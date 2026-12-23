@@ -4,7 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../domain/models/app_mode.dart';
 import '../../../../l10n/l10n.dart';
-import '../../../theme/app_theme.dart';
 import '../../../widgets/ambient/screen_light.dart';
 import '../../../widgets/app_buttons.dart';
 import '../../../widgets/app_mode_switch.dart';
@@ -83,51 +82,47 @@ class _HomeLayoutState extends State<HomeLayout> {
     );
 
     return Scaffold(
-      backgroundColor: AppColors.transparent,
-      body: ColoredBox(
-        color: AppColors.background,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: connectView != null
-                  ? _PinnedHeader(header: header, child: connectView)
-                  : BlocBuilder<HomeCubit, HomeState>(
-                      builder: (context, state) => switch (state) {
-                        HomeLoading() => _PinnedHeader(
-                          header: header,
-                          child: const LoadingStateView(),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: connectView != null
+                ? _PinnedHeader(header: header, child: connectView)
+                : BlocBuilder<HomeCubit, HomeState>(
+                    builder: (context, state) => switch (state) {
+                      HomeLoading() => _PinnedHeader(
+                        header: header,
+                        child: const LoadingStateView(),
+                      ),
+                      HomeFailure(:final failure) => _PinnedHeader(
+                        header: header,
+                        child: ErrorStateView(
+                          message: context.l10n.failure(failure),
+                          onRetry: context.read<HomeCubit>().load,
                         ),
-                        HomeFailure(:final failure) => _PinnedHeader(
-                          header: header,
-                          child: ErrorStateView(
-                            message: context.l10n.failure(failure),
-                            onRetry: context.read<HomeCubit>().load,
-                          ),
-                        ),
-                        HomeEmpty() => _PinnedHeader(
-                          header: header,
-                          child: const _EmptyCatalogue(),
-                        ),
-                        HomeSuccess() => HomeContent(
-                          state: state,
-                          isDemo: widget.isDemo,
-                          header: header,
-                          pullToRefresh: widget.refresh == HomeRefresh.pull,
-                        ),
-                      },
-                    ),
+                      ),
+                      HomeEmpty() => _PinnedHeader(
+                        header: header,
+                        child: const _EmptyCatalogue(),
+                      ),
+                      HomeSuccess() => HomeContent(
+                        state: state,
+                        isDemo: widget.isDemo,
+                        header: header,
+                        pullToRefresh: widget.refresh == HomeRefresh.pull,
+                      ),
+                    },
+                  ),
+          ),
+          if (compact) ...[
+            const Positioned(left: 0, right: 0, bottom: 0, child: DockFade()),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: HomeActions.dock(onRefresh: onRefresh),
             ),
-            if (compact) ...[
-              const Positioned(left: 0, right: 0, bottom: 0, child: DockFade()),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: HomeActions.dock(onRefresh: onRefresh),
-              ),
-            ],
           ],
-        ),
+        ],
       ),
     );
   }

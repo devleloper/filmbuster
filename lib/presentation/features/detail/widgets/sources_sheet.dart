@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../../../../core/utils/media_support.dart';
 import '../../../../domain/models/content_license.dart';
 import '../../../../domain/models/movie_source.dart';
+import '../../../../domain/services/smart_source_selector.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/app_buttons.dart';
@@ -96,9 +97,7 @@ class _SourcesSheetState extends State<_SourcesSheet> {
             for (final source in variants) ...[
               SelectableRow(
                 title: source.quality,
-                subtitle: _needsConversion(source)
-                    ? l10n.detailConvertedForDevice
-                    : null,
+                subtitle: _rowSubtitle(source, l10n),
                 trailing: source.sizeBytes == null
                     ? null
                     : Text(
@@ -121,6 +120,15 @@ class _SourcesSheetState extends State<_SourcesSheet> {
         ],
       ),
     );
+  }
+
+  static String? _rowSubtitle(MovieSource source, AppLocalizations l10n) {
+    final summary = SmartSourceSelector.metadataSummary(source);
+    final converted = _needsConversion(source)
+        ? l10n.detailConvertedForDevice
+        : null;
+    if (summary != null && converted != null) return '$summary · $converted';
+    return summary ?? converted;
   }
 
   static bool _needsConversion(MovieSource source) =>

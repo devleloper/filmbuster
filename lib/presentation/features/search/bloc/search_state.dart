@@ -8,13 +8,16 @@ sealed class SearchState extends Equatable {
 }
 
 class SearchInitial extends SearchState {
-  const SearchInitial({this.suggestions = const []});
+  const SearchInitial({this.suggestions = const [], this.history = const []});
 
   /// Films to pick from without typing.
   final List<TmdbMovie> suggestions;
 
+  /// Recent queries entered by the viewer on this device.
+  final List<String> history;
+
   @override
-  List<Object?> get props => [suggestions];
+  List<Object?> get props => [suggestions, history];
 }
 
 class SearchLoading extends SearchState {
@@ -22,13 +25,17 @@ class SearchLoading extends SearchState {
 }
 
 class SearchSuccess extends SearchState {
-  const SearchSuccess(this.results, {required this.query});
+  const SearchSuccess(this.results, {required this.query, this.correctedQuery});
 
   final List<TmdbMovie> results;
   final String query;
 
+  /// Non-null when the original query yielded no matches and a layout-swapped
+  /// or transliterated fallback succeeded.
+  final String? correctedQuery;
+
   @override
-  List<Object?> get props => [results, query];
+  List<Object?> get props => [results, query, correctedQuery];
 }
 
 class SearchFailure extends SearchState {

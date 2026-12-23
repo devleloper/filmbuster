@@ -498,5 +498,35 @@
       }
     }
   },
-  "vrTitle": "VR cinema"
+  "vrTitle": "VR cinema",
+  "vrGestureHint": "Tilt to seek · Double-tap to recenter · Hold to exit",
+  "vrBlackScreenHint": "Pure dark theater for maximum contrast",
+  "vrSpatialHint": "Live camera passthrough around the screen",
+  "searchRecentTitle": "Recent searches",
+  "searchClearHistory": "Clear",
+  "searchCorrectedNotice": "Showing results for “{query}”",
+  "@searchCorrectedNotice": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "searchVoiceLabel": "Voice search",
+  "searchKeyboardLabel": "On-screen keyboard",
+  "keyboardSpace": "Space",
+  "keyboardClear": "Clear",
+  "keyboardBackspace": "Backspace",
+  "voiceSearchTitle": "Voice search",
+  "voiceSearchHint": "Say a movie title…",
+  "voiceSearchListening": "Listening…",
+  "voiceSearchRequestingPermission": "Requesting microphone access…",
+  "voiceSearchProcessing": "Recognizing…",
+  "voiceSearchNoSpeech": "No speech detected. Try again.",
+  "voiceSearchPermissionDenied": "Microphone permission is required for voice search.",
+  "voiceSearchUnavailable": "Voice search is unavailable on this device. Use text search instead.",
+  "voiceSearchError": "Voice recognition failed. Try again.",
+  "voiceSearchStop": "Stop",
+  "voiceSearchApply": "Search",
+  "voiceSearchPrivacyNote": "Audio is processed by your device or browser speech service and is not stored."
 }

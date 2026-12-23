@@ -942,4 +942,80 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get vrTitle => 'VR-кинотеатр';
+
+  @override
+  String get vrGestureHint =>
+      'Наклон — перемотка · Двойной тап — центр · Удержание — выход';
+
+  @override
+  String get vrBlackScreenHint =>
+      'Полностью тёмный зал для максимального контраста';
+
+  @override
+  String get vrSpatialHint => 'Окружение с камеры вокруг экрана';
+
+  @override
+  String get searchRecentTitle => 'Недавние запросы';
+
+  @override
+  String get searchClearHistory => 'Очистить';
+
+  @override
+  String searchCorrectedNotice(String query) {
+    return 'Показаны результаты для «$query»';
+  }
+
+  @override
+  String get searchVoiceLabel => 'Голосовой поиск';
+
+  @override
+  String get searchKeyboardLabel => 'Экранная клавиатура';
+
+  @override
+  String get keyboardSpace => 'Пробел';
+
+  @override
+  String get keyboardClear => 'Очистить';
+
+  @override
+  String get keyboardBackspace => 'Удалить';
+
+  @override
+  String get voiceSearchTitle => 'Голосовой поиск';
+
+  @override
+  String get voiceSearchHint => 'Назовите фильм…';
+
+  @override
+  String get voiceSearchListening => 'Слушаю…';
+
+  @override
+  String get voiceSearchRequestingPermission => 'Запрос доступа к микрофону…';
+
+  @override
+  String get voiceSearchProcessing => 'Распознаю…';
+
+  @override
+  String get voiceSearchNoSpeech => 'Речь не распознана. Попробуйте снова.';
+
+  @override
+  String get voiceSearchPermissionDenied =>
+      'Для голосового поиска нужен доступ к микрофону.';
+
+  @override
+  String get voiceSearchUnavailable =>
+      'Голосовой поиск недоступен на этом устройстве. Воспользуйтесь текстовым поиском.';
+
+  @override
+  String get voiceSearchError => 'Ошибка распознавания речи. Попробуйте снова.';
+
+  @override
+  String get voiceSearchStop => 'Стоп';
+
+  @override
+  String get voiceSearchApply => 'Найти';
+
+  @override
+  String get voiceSearchPrivacyNote =>
+      'Аудио обрабатывается системным сервисом распознавания речи и не сохраняется.';
 }

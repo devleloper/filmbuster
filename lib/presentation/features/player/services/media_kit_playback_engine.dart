@@ -41,8 +41,10 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
 
   late mk.Player _player;
   late VideoController _controller;
+  final Set<mk.Player> _disposedPlayers = Set<mk.Player>.identity();
   int _generation = 0;
   bool _created = false;
+  bool _disposed = false;
   bool _hardened = false;
   double _volume = 100;
 
@@ -84,35 +86,44 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
 
   @override
   void create() {
-    if (_created) return;
+    if (_created || _disposed) return;
     _created = true;
     _attach(_createPlayer());
   }
 
   @override
-  Future<void> open(String url, {Duration start = Duration.zero}) {
+  Future<void> open(String url, {Duration start = Duration.zero}) async {
+    if (_disposed || !_created) return;
     _openings++;
     _playsOnceShown = kIsWeb;
     _openedAt = start;
-    return _player.open(mk.Media(url, start: start));
+    await _player.open(mk.Media(url, start: start));
   }
 
   @override
-  Future<void> seek(Duration target) => _player.seek(target);
+  Future<void> seek(Duration target) async {
+    if (_disposed || !_created) return;
+    await _player.seek(target);
+  }
 
   @override
-  Future<void> play() => _player.play();
+  Future<void> play() async {
+    if (_disposed || !_created) return;
+    await _player.play();
+  }
 
   @override
-  Future<void> pause() {
+  Future<void> pause() async {
     _playsOnceShown = false;
-    return _player.pause();
+    if (_disposed || !_created) return;
+    await _player.pause();
   }
 
   @override
-  Future<void> setVolume(double volume) {
+  Future<void> setVolume(double volume) async {
     _volume = volume.clamp(0.0, 100.0);
-    return _player.setVolume(_volume);
+    if (_disposed || !_created) return;
+    await _player.setVolume(_volume);
   }
 
   @override
@@ -132,31 +143,40 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
   }
 
   @override
-  Future<void> selectAudioTrack(String id) =>
-      _player.setAudioTrack(mk.AudioTrack(id, null, null));
+  Future<void> selectAudioTrack(String id) async {
+    if (_disposed || !_created) return;
+    await _player.setAudioTrack(mk.AudioTrack(id, null, null));
+  }
 
   @override
-  Future<void> selectSubtitleTrack(String? id) => _player.setSubtitleTrack(
-    id == null ? mk.SubtitleTrack.no() : mk.SubtitleTrack(id, null, null),
-  );
+  Future<void> selectSubtitleTrack(String? id) async {
+    if (_disposed || !_created) return;
+    await _player.setSubtitleTrack(
+      id == null ? mk.SubtitleTrack.no() : mk.SubtitleTrack(id, null, null),
+    );
+  }
 
   @override
   Future<void> selectExternalSubtitleTrack(
     String uri, {
     String? title,
     String? language,
-  }) => _player.setSubtitleTrack(
-    mk.SubtitleTrack.uri(uri, title: title, language: language),
-  );
+  }) async {
+    if (_disposed || !_created) return;
+    await _player.setSubtitleTrack(
+      mk.SubtitleTrack.uri(uri, title: title, language: language),
+    );
+  }
 
   @override
   Future<void> hardenForStreaming() async {
-    if (!_created || _hardened) return;
+    if (_disposed || !_created || _hardened) return;
     _hardened = true;
     final platform = _player.platform;
     if (platform is! mk.NativePlayer) return;
 
     for (final option in _streamingOptions.entries) {
+      if (_disposed) return;
       try {
         await setNativeProperty(platform, option.key, option.value);
       } catch (error) {
@@ -167,6 +187,7 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
 
   @override
   Future<void> recreateAt(String url, Duration position) async {
+    if (_disposed || !_created) return;
     final opening = ++_openings;
     final stale = _player;
     _detach();
@@ -176,20 +197,27 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
     _generation++;
     _hardened = false;
     _setStatus(PlaybackStatus.empty);
-    _tracksController.add(PlayerTracks.empty);
-    _attach(_createPlayer());
+    if (!_tracksController.isClosed) _tracksController.add(PlayerTracks.empty);
+    final fresh = _createPlayer();
+    _attach(fresh);
 
     await hardenForStreaming();
+    if (_disposed) {
+      unawaited(_disposeQuietly(fresh));
+      return;
+    }
     if (opening != _openings) return;
     await open(url, start: position);
   }
 
   @override
   Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
     _detach();
-    await _statusController.close();
-    await _tracksController.close();
-    await _errorController.close();
+    if (!_statusController.isClosed) await _statusController.close();
+    if (!_tracksController.isClosed) await _tracksController.close();
+    if (!_errorController.isClosed) await _errorController.close();
     if (_created) await _disposeQuietly(_player);
   }
 
@@ -204,8 +232,15 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
     final stream = player.stream;
     // The player updates its state before the event reaches a listener, so
     // every event can publish a full snapshot.
-    void publishStatus(Object? _) => _setStatus(_statusOf(player.state));
-    void publishTracks(Object? _) => _tracksController.add(_tracksOf(player));
+    void publishStatus(Object? _) {
+      if (!_disposed) _setStatus(_statusOf(player.state));
+    }
+
+    void publishTracks(Object? _) {
+      if (!_disposed && !_tracksController.isClosed) {
+        _tracksController.add(_tracksOf(player));
+      }
+    }
 
     _subscriptions.addAll([
       for (final changes in <Stream<Object?>>[
@@ -252,7 +287,7 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
   }
 
   void _setStatus(PlaybackStatus status) {
-    if (status == _status) return;
+    if (_disposed || _statusController.isClosed || status == _status) return;
     _status = status;
     _statusController.add(status);
   }
@@ -302,7 +337,8 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
   static bool _isPseudoTrack(String id) =>
       id == _automaticTrackId || id == _noTrackId;
 
-  static Future<void> _disposeQuietly(mk.Player player) async {
+  Future<void> _disposeQuietly(mk.Player player) async {
+    if (!_disposedPlayers.add(player)) return;
     try {
       await player.dispose();
     } catch (error) {

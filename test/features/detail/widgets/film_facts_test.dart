@@ -15,7 +15,6 @@ const _desktop = Size(1280, 800);
 const _sintel = TmdbMovieDetails(
   id: 1,
   title: 'Sintel',
-  studio: 'Blender Studio',
   releaseDate: '2010-09-30',
   runtime: 15,
   voteAverage: 7.24,
@@ -42,18 +41,6 @@ void main() {
 
     expect(find.text('Animation'), findsOneWidget);
     expect(find.textContaining('Fantasy'), findsNothing);
-  });
-
-  testWidgets('only wide windows name the studio', (tester) async {
-    final studio = find.bySemanticsLabel('Blender Studio');
-
-    useViewSize(tester, _desktop);
-    await tester.pumpWidget(inApp(const FilmFacts(detail: _sintel)));
-    expect(studio, findsOneWidget);
-
-    useViewSize(tester, referencePhone);
-    await tester.pumpWidget(inApp(const FilmFacts(detail: _sintel)));
-    expect(studio, findsNothing);
   });
 
   testWidgets('screen readers get the title as a heading and the facts as a '

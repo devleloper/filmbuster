@@ -31,10 +31,11 @@ abstract final class AppGradients {
     alphas: const [1, 0.92, 0.16, 0, 0.03],
   );
 
-  /// Down into the page's background.
+  /// The end of a still, down into the page's background.
   static const LinearGradient dissolve = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
+    stops: [0.75, 1],
     colors: [AppColors.backgroundClear, AppColors.background],
   );
 

@@ -66,7 +66,6 @@ class AboutLayout extends StatelessWidget {
         layout.size.width;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       body: ScreenLight(
         child: Column(
           children: [

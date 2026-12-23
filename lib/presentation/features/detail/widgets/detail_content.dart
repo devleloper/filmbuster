@@ -68,7 +68,6 @@ class DetailContent extends StatelessWidget {
               children: [
                 FilmStill(
                   size: stillSize,
-                  poster: detail.posterPath,
                   picture: StillPicture(
                     path: detail.backdropPath ?? detail.posterPath,
                     size: stillSize,
@@ -177,11 +176,7 @@ class DetailContent extends StatelessWidget {
           ],
         ),
         SizedBox(height: compact ? AppSpacing.lg : 18),
-        CrewSection(
-          cast: detail.cast,
-          crew: detail.crew,
-          filmPoster: detail.posterPath,
-        ),
+        CrewSection(cast: detail.cast, crew: detail.crew),
         if (credited != null)
           _Column(
             children: [

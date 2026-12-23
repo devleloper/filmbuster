@@ -4,7 +4,8 @@ import '../../domain/models/watch_providers.dart';
 import '../../domain/repositories/cinema_repository.dart';
 import '../remote/cinema_api_service.dart';
 
-class CinemaRepositoryImpl implements CinemaRepository {
+class CinemaRepositoryImpl
+    implements CinemaRepository, PlaybackPreparer, SessionReplacer {
   CinemaRepositoryImpl(this._api, this._prober);
 
   final CinemaApiService _api;
@@ -44,6 +45,29 @@ class CinemaRepositoryImpl implements CinemaRepository {
   );
 
   @override
+  Future<PlaybackSession> replacePlaybackSession({
+    required String sourceId,
+    required PlaybackProfile profile,
+    String? replaceSessionId,
+    double? startAt,
+    int? maxBitrate,
+    String? audioTrackId,
+    String? burnInSubtitleId,
+  }) => _api.createPlaybackSession(
+    sourceId: sourceId,
+    profile: profile,
+    replaceSessionId: replaceSessionId,
+    startAt: startAt,
+    maxBitrate: maxBitrate,
+    audioTrackId: audioTrackId,
+    burnInSubtitleId: burnInSubtitleId,
+  );
+
+  @override
   Future<void> deletePlaybackSession(String sessionId) =>
       _api.deletePlaybackSession(sessionId);
+
+  @override
+  Future<void> preparePlayback(String sourceId) =>
+      _api.preparePlayback(sourceId);
 }

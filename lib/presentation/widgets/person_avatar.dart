@@ -1,18 +1,15 @@
 import 'package:flutter/widgets.dart';
 
 import '../theme/app_theme.dart';
-import 'ambient/film_tone.dart';
 import 'media_image.dart';
 
-/// Round portrait, or the initials on a film's colour when there is no
-/// picture.
+/// Round portrait, or the initials when there is no picture.
 class PersonAvatar extends StatelessWidget {
   const PersonAvatar({
     super.key,
     required this.name,
     required this.profilePath,
     required this.size,
-    this.filmPoster,
     this.initialsStyle = AppTextStyles.action,
   });
 
@@ -20,8 +17,6 @@ class PersonAvatar extends StatelessWidget {
   final String? profilePath;
   final double size;
 
-  /// Path of the poster that colours the initials.
-  final String? filmPoster;
   final TextStyle initialsStyle;
 
   /// First letters of the first and last words of [name].
@@ -37,22 +32,19 @@ class PersonAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initials = FilmTone(
-      picture: filmPoster,
-      builder: (context, tone) => DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [tone ?? AppColors.surfaceRaised, AppColors.monogramShade],
-          ),
+    final initials = DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [AppColors.surfaceHover, AppColors.surface],
         ),
-        child: Center(
-          child: Text(
-            initialsOf(name),
-            style: initialsStyle,
-            textScaler: TextScaler.noScaling,
-          ),
+      ),
+      child: Center(
+        child: Text(
+          initialsOf(name),
+          style: initialsStyle,
+          textScaler: TextScaler.noScaling,
         ),
       ),
     );

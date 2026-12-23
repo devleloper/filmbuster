@@ -19,15 +19,27 @@ class SearchField extends StatelessWidget {
     required this.controller,
     required this.onSubmit,
     required this.focusNode,
+    this.onChanged,
     this.onCancel,
+    this.onVoicePressed,
+    this.onKeyboardToggle,
+    this.isVirtualKeyboardOpen = false,
   });
 
   final TextEditingController controller;
   final ValueChanged<String> onSubmit;
+  final ValueChanged<String>? onChanged;
   final FocusNode focusNode;
 
   /// Puts the on-screen keyboard away; null while there is none.
   final VoidCallback? onCancel;
+
+  /// Launches voice search; null hides the microphone action.
+  final VoidCallback? onVoicePressed;
+
+  /// Toggles the remote on-screen keyboard; null hides the keyboard icon.
+  final VoidCallback? onKeyboardToggle;
+  final bool isVirtualKeyboardOpen;
 
   static const double _buttonWidth = 120;
 
@@ -40,14 +52,21 @@ class SearchField extends StatelessWidget {
   /// Right on a remote goes on from the end of the query to the buttons beside
   /// the field. The field itself would keep the key, and a remote has no Tab.
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    final isRight =
-        event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.arrowRight;
+    if (event is! KeyDownEvent || !focusNode.hasPrimaryFocus) {
+      return KeyEventResult.ignored;
+    }
+    if (onKeyboardToggle != null &&
+        (event.logicalKey == LogicalKeyboardKey.select ||
+            event.logicalKey == LogicalKeyboardKey.gameButtonA)) {
+      onKeyboardToggle!();
+      return KeyEventResult.handled;
+    }
+    final isRight = event.logicalKey == LogicalKeyboardKey.arrowRight;
     final cursor = controller.selection;
     final isAtEnd =
         !cursor.isValid ||
         cursor.isCollapsed && cursor.end == controller.text.length;
-    if (!isRight || !isAtEnd || !focusNode.hasPrimaryFocus) {
+    if (!isRight || !isAtEnd) {
       return KeyEventResult.ignored;
     }
     return focusNode.focusInDirection(TraversalDirection.right)
@@ -70,26 +89,42 @@ class SearchField extends StatelessWidget {
         onKeyEvent: isRemote ? _onKey : null,
         child: ValueListenableBuilder(
           valueListenable: controller,
-          builder: (context, value, _) => AppTextField(
-            controller: controller,
-            focusNode: focusNode,
-            semanticLabel: l10n.searchTitle,
-            hintText: l10n.searchHint,
-            textInputAction: TextInputAction.search,
-            onSubmitted: onSubmit,
-            leading: const Icon(
-              Icons.search,
-              size: AppSizes.iconMd,
-              color: AppColors.textSecondary,
-            ),
-            trailing: value.text.isEmpty
-                ? null
-                : AppIconButton(
-                    icon: Icons.close,
-                    semanticLabel: l10n.searchClear,
-                    onPressed: _clear,
-                  ),
-          ),
+          builder: (context, value, _) {
+            final trailingButtons = <Widget>[
+              if (value.text.isNotEmpty)
+                AppIconButton(
+                  icon: Icons.close,
+                  semanticLabel: l10n.searchClear,
+                  onPressed: _clear,
+                ),
+              if (!isRemote && onVoicePressed != null)
+                AppIconButton(
+                  icon: Icons.mic_none_rounded,
+                  semanticLabel: l10n.searchVoiceLabel,
+                  onPressed: onVoicePressed,
+                ),
+            ];
+            return AppTextField(
+              controller: controller,
+              focusNode: focusNode,
+              semanticLabel: l10n.searchTitle,
+              hintText: l10n.searchHint,
+              textInputAction: TextInputAction.search,
+              onChanged: onChanged,
+              onSubmitted: onSubmit,
+              leading: const Icon(
+                Icons.search,
+                size: AppSizes.iconMd,
+                color: AppColors.textSecondary,
+              ),
+              trailing: trailingButtons.isEmpty
+                  ? null
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: trailingButtons,
+                    ),
+            );
+          },
         ),
       ),
     );
@@ -114,6 +149,20 @@ class SearchField extends StatelessWidget {
             child: Text(l10n.searchSubmit),
           ),
         ),
+        if (isRemote && onKeyboardToggle != null)
+          AppIconButton(
+            icon: isVirtualKeyboardOpen
+                ? Icons.keyboard_hide_rounded
+                : Icons.keyboard_alt_outlined,
+            semanticLabel: l10n.searchKeyboardLabel,
+            onPressed: onKeyboardToggle,
+          ),
+        if (isRemote && onVoicePressed != null)
+          AppIconButton(
+            icon: Icons.mic_none_rounded,
+            semanticLabel: l10n.searchVoiceLabel,
+            onPressed: onVoicePressed,
+          ),
       ],
     );
   }

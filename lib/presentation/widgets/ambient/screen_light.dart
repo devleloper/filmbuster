@@ -4,14 +4,14 @@ import '../../../core/utils/responsive.dart';
 import '../../theme/app_theme.dart';
 import 'light_spot.dart';
 
-/// Cool light falling on the page from the top left corner. Screens lay it
+/// Warm light falling on the page from the top left corner. Screens lay it
 /// behind their content.
 class ScreenLight extends StatelessWidget {
   const ScreenLight({super.key, required this.child});
 
   final Widget child;
 
-  static const double _opacity = 0.31;
+  static const double _opacity = 0.2;
   static const double _blur = 115;
   static const double _top = -120;
   static const double _widthShare = 0.95;
@@ -32,7 +32,7 @@ class ScreenLight extends StatelessWidget {
             height: layout.pick(compact: 400, medium: 520, expanded: 640),
             child: const RepaintBoundary(
               child: LightSpot(
-                color: AppColors.ambientScreen,
+                color: AppColors.ambient,
                 opacity: _opacity,
                 blur: _blur,
               ),

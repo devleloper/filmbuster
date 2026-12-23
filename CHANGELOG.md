@@ -9,6 +9,27 @@ number `N` grows with every store or web build.
 
 ## [Unreleased]
 
+### Added
+
+- The macOS window has no title bar: the app fills it to the rounded corners,
+  and its pages lie on Liquid Glass, or on a blurred desktop before macOS 26.
+- A layered app icon for iOS and macOS with default, dark, clear and tinted
+  looks, and matching launcher icons rendered from Icon Composer for Android
+  and the web.
+- Smart source selection with automatic server-side ranking, pre-buffering,
+  and seamless fallback to the next source if playback fails.
+- Voice search and an on-screen virtual keyboard for remote-controlled and
+  touch search.
+- Redesigned VR mode selector with spatial passthrough and cinema options.
+
+### Changed
+
+- Backgrounds and panels are neutral black instead of blue, and the light
+  behind pages is a warm shade of the brand yellow on every screen.
+- The studio is no longer named above a film's title. Credits and licences stay
+  on the film's page and in About.
+- Building for iOS and macOS needs Xcode 26 or later.
+
 ## [1.1.0] - 2026-12-23
 
 A new look for every screen, on phones and on the desktop, and more dependable

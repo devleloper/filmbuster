@@ -31,3 +31,21 @@ abstract interface class AppPreferences {
 
   Future<void> clearPlaybackPosition(AppMode mode, int movieId);
 }
+
+/// Optional batch lookup for playback positions (Interface Segregation).
+/// Avoids N+1 platform-channel calls when populating the Home screen.
+abstract interface class BatchPlaybackPreferences {
+  Future<Map<int, Duration>> playbackPositions(
+    AppMode mode,
+    Iterable<int> movieIds,
+  );
+}
+
+/// Optional search history persistence (Interface Segregation).
+abstract interface class SearchHistoryPreferences {
+  Future<List<String>> searchHistory();
+
+  Future<void> addSearchHistory(String query);
+
+  Future<void> clearSearchHistory();
+}

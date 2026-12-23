@@ -6,7 +6,11 @@ import '../../domain/repositories/app_preferences.dart';
 
 /// [AppPreferences] in the platform's key-value store. A stored value of the
 /// wrong type or shape reads as if nothing were stored.
-class AppPreferencesImpl implements AppPreferences {
+class AppPreferencesImpl
+    implements
+        AppPreferences,
+        BatchPlaybackPreferences,
+        SearchHistoryPreferences {
   AppPreferencesImpl(this._store);
 
   final SharedPreferencesAsync _store;
@@ -14,6 +18,8 @@ class AppPreferencesImpl implements AppPreferences {
   static const _modeKey = 'app.mode';
   static const _consentVersionKey = 'cinema.consent_version';
   static const _serverAddressKey = 'cinema.server_address';
+  static const _searchHistoryKey = 'search.history';
+  static const int _maxSearchHistory = 8;
 
   static String _positionKey(AppMode mode, int movieId) =>
       'playback_position.${mode.name}.$movieId';
@@ -72,6 +78,51 @@ class AppPreferencesImpl implements AppPreferences {
   @override
   Future<void> clearPlaybackPosition(AppMode mode, int movieId) =>
       _store.remove(_positionKey(mode, movieId));
+
+  @override
+  Future<Map<int, Duration>> playbackPositions(
+    AppMode mode,
+    Iterable<int> movieIds,
+  ) async {
+    final ids = movieIds.toSet();
+    if (ids.isEmpty) return const {};
+    final keyToId = <String, int>{
+      for (final id in ids) _positionKey(mode, id): id,
+    };
+    final all = await _store.getAll(allowList: keyToId.keys.toSet());
+    final result = <int, Duration>{};
+    for (final entry in all.entries) {
+      final id = keyToId[entry.key];
+      final ms = entry.value;
+      if (id != null && ms is int && ms >= 0) {
+        result[id] = Duration(milliseconds: ms);
+      }
+    }
+    return result;
+  }
+
+  @override
+  Future<List<String>> searchHistory() async {
+    final raw = await _store.getStringList(_searchHistoryKey);
+    if (raw == null || raw.isEmpty) return const [];
+    return List<String>.unmodifiable(raw);
+  }
+
+  @override
+  Future<void> addSearchHistory(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return;
+    final current = List<String>.of(await searchHistory());
+    current.removeWhere((item) => item.toLowerCase() == trimmed.toLowerCase());
+    current.insert(0, trimmed);
+    if (current.length > _maxSearchHistory) {
+      current.removeRange(_maxSearchHistory, current.length);
+    }
+    await _store.setStringList(_searchHistoryKey, current);
+  }
+
+  @override
+  Future<void> clearSearchHistory() => _store.remove(_searchHistoryKey);
 
   /// Reads through `getAll`, because the typed getters throw on a value of
   /// another type.

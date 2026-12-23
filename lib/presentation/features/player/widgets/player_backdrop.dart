@@ -4,11 +4,11 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../domain/models/tmdb_movie.dart';
 import '../../../theme/app_theme.dart';
-import '../../../widgets/ambient/ambient_light.dart';
+import '../../../widgets/ambient/light_spot.dart';
 import '../../../widgets/media_image.dart';
 
 /// The page around the video on an upright phone: a blurred reflection of the
-/// film's still and a pool of its light. Without a picture only the light is
+/// film's still and a pool of warm light. Without a picture only the light is
 /// left.
 class PlayerBackdrop extends StatelessWidget {
   const PlayerBackdrop({
@@ -51,8 +51,8 @@ class PlayerBackdrop extends StatelessWidget {
               right: 0,
               top: videoFrame.top + _lightOffset.dy,
               height: _lightHeight,
-              child: AmbientLight(
-                picture: movie?.posterPath,
+              child: const LightSpot(
+                color: AppColors.ambient,
                 opacity: _lightOpacity,
                 blur: _lightBlur,
               ),

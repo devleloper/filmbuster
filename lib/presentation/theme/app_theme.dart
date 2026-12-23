@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'app_radius.dart';
 import 'app_text_styles.dart';
+import 'fade_through_transitions.dart';
 
 export 'app_colors.dart';
 export 'app_curves.dart';
@@ -19,10 +20,21 @@ export 'app_text_styles.dart';
 
 /// Dark theme for the Material infrastructure the app still relies on: text
 /// selection, progress indicators and Cupertino controls.
-ThemeData buildAppTheme() {
+///
+/// [onGlass] leaves the pages without a background, for a window that shows
+/// its own material behind them.
+ThemeData buildAppTheme({bool onGlass = false}) {
   const baseText = AppTextStyles.base;
   return ThemeData(
     brightness: Brightness.dark,
+    scaffoldBackgroundColor: onGlass
+        ? AppColors.transparent
+        : AppColors.background,
+    pageTransitionsTheme: onGlass
+        ? const PageTransitionsTheme(
+            builders: {TargetPlatform.macOS: FadeThroughTransitionsBuilder()},
+          )
+        : null,
     colorScheme: const ColorScheme.dark(
       primary: AppColors.accent,
       secondary: AppColors.accent,
@@ -56,6 +68,11 @@ ThemeData buildAppTheme() {
       selectionHandleColor: AppColors.accent,
     ),
   );
+}
+
+extension PageBackground on ThemeData {
+  /// Whether the window's own material shows through the pages.
+  bool get isOnGlass => scaffoldBackgroundColor.a == 0;
 }
 
 /// Theme for the framework [LicensePage], with a focus fill that keeps D-pad

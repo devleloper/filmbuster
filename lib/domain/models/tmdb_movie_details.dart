@@ -13,7 +13,6 @@ class TmdbMovieDetails extends Equatable {
     required this.title,
     this.overview,
     this.tagline,
-    this.studio,
     this.releaseDate,
     this.voteAverage,
     this.posterPath,
@@ -34,8 +33,6 @@ class TmdbMovieDetails extends Equatable {
   /// [overview].
   final String? tagline;
 
-  /// Who made the movie, when the catalogue names it.
-  final String? studio;
   final String? releaseDate;
   final double? voteAverage;
   final String? posterPath;
@@ -60,7 +57,6 @@ class TmdbMovieDetails extends Equatable {
       title: json['title'] as String,
       overview: json['overview'] as String?,
       tagline: json['tagline'] as String?,
-      studio: json['studio'] as String?,
       releaseDate: json['releaseDate'] as String?,
       voteAverage: (json['voteAverage'] as num?)?.toDouble(),
       posterPath: json['posterPath'] as String?,
@@ -92,7 +88,6 @@ class TmdbMovieDetails extends Equatable {
     releaseDate: releaseDate,
     overview: overview,
     tagline: tagline,
-    studio: studio,
     genres: genres,
     runtime: runtime,
   );
@@ -107,7 +102,6 @@ class TmdbMovieDetails extends Equatable {
     title: title,
     overview: overview ?? this.overview,
     tagline: tagline ?? this.tagline,
-    studio: studio,
     releaseDate: releaseDate,
     voteAverage: voteAverage,
     posterPath: posterPath,
@@ -126,7 +120,6 @@ class TmdbMovieDetails extends Equatable {
     title,
     overview,
     tagline,
-    studio,
     releaseDate,
     voteAverage,
     posterPath,

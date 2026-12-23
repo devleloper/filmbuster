@@ -23,7 +23,6 @@ final _backButton = find.byIcon(Icons.arrow_back);
 const _detail = TmdbMovieDetails(
   id: 1,
   title: 'Sintel',
-  studio: 'Blender Studio',
   overview:
       'A lonely young woman, Sintel, helps and befriends a dragon, whom she '
       'calls Scales. But when he is kidnapped by an adult dragon, Sintel '
@@ -39,7 +38,6 @@ const _detail = TmdbMovieDetails(
 final _longDetail = TmdbMovieDetails(
   id: 1,
   title: 'The Assassination of Jesse James by the Coward Robert Ford',
-  studio: 'The Extraordinary Studio of Moving Pictures',
   overview: 'Jesse James plans his next great robbery. ' * 12,
   releaseDate: '2007-09-20',
   runtime: 160,

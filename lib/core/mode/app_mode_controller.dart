@@ -24,6 +24,7 @@ class AppModeController extends ChangeNotifier {
     ServerCapabilities? initialCapabilities,
     bool isCinemaBlockedOnWeb = false,
     bool isSameOriginWeb = false,
+    bool autoStartSameOriginCinema = false,
     Uri? sameOriginUri,
   }) : _preferences = preferences,
        _prober = prober,
@@ -34,6 +35,7 @@ class AppModeController extends ChangeNotifier {
        _capabilities = initialCapabilities,
        _isCinemaBlockedOnWeb = isCinemaBlockedOnWeb,
        _isSameOriginWeb = isSameOriginWeb,
+       _autoStartSameOriginCinema = autoStartSameOriginCinema,
        _sameOriginUri = sameOriginUri;
 
   final AppPreferences _preferences;
@@ -41,6 +43,7 @@ class AppModeController extends ChangeNotifier {
   final ScopeSwitcher _applyScope;
   final bool _isCinemaBlockedOnWeb;
   final bool _isSameOriginWeb;
+  final bool _autoStartSameOriginCinema;
   final Uri? _sameOriginUri;
 
   AppMode _mode;
@@ -88,9 +91,22 @@ class AppModeController extends ChangeNotifier {
         : ServerAddressValidator.validateUri(rawCandidate);
     _serverAddress = candidateAddress;
 
+    var effectiveMode = storedMode;
+    var effectiveConsent = storedConsent;
+    if (_isSameOriginWeb &&
+        _autoStartSameOriginCinema &&
+        candidateAddress != null &&
+        storedConsent == null) {
+      effectiveMode = AppMode.cinema;
+      effectiveConsent = kCinemaConsentVersion;
+      _acceptedConsentVersion = kCinemaConsentVersion;
+      await _preferences.setAcceptedConsentVersion(kCinemaConsentVersion);
+      await _preferences.setMode(AppMode.cinema);
+    }
+
     if (_isCinemaBlockedOnWeb ||
-        storedMode != AppMode.cinema ||
-        storedConsent != kCinemaConsentVersion) {
+        effectiveMode != AppMode.cinema ||
+        effectiveConsent != kCinemaConsentVersion) {
       await _applyScope(AppMode.demo, null);
       _mode = AppMode.demo;
       _capabilities = null;

@@ -85,20 +85,39 @@ class HomeCubit extends Cubit<HomeState> {
 
     final movies = <TmdbMovie>[];
     final progress = <int, double>{};
-    for (final movie in unique) {
+    final Map<int, Duration?> positions;
+    if (preferences is BatchPlaybackPreferences) {
       try {
-        final saved = await preferences.playbackPosition(_mode, movie.id);
-        if (saved == null || saved < AppDurations.resumeThreshold) continue;
-        final fraction = (saved.inSeconds / _fallbackRuntimeSeconds).clamp(
-          0.05,
-          0.90,
-        );
-        movies.add(movie);
-        progress[movie.id] = fraction;
+        positions = await (preferences as BatchPlaybackPreferences)
+            .playbackPositions(_mode, unique.map((m) => m.id));
       } catch (_) {
-        // Ignore unavailable platform storage (e.g. headless widget tests).
-        break;
+        return (const <TmdbMovie>[], const <int, double>{});
       }
+    } else {
+      final entries = await Future.wait(
+        unique.map((movie) async {
+          try {
+            return MapEntry(
+              movie.id,
+              await preferences.playbackPosition(_mode, movie.id),
+            );
+          } catch (_) {
+            return MapEntry(movie.id, null);
+          }
+        }),
+      );
+      positions = Map<int, Duration?>.fromEntries(entries);
+    }
+
+    for (final movie in unique) {
+      final saved = positions[movie.id];
+      if (saved == null || saved < AppDurations.resumeThreshold) continue;
+      final fraction = (saved.inSeconds / _fallbackRuntimeSeconds).clamp(
+        0.05,
+        0.90,
+      );
+      movies.add(movie);
+      progress[movie.id] = fraction;
     }
     return (
       List<TmdbMovie>.unmodifiable(movies),

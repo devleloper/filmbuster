@@ -9,7 +9,6 @@ import '../../../../core/router/route_args.dart';
 import '../../../../domain/models/movie_source.dart';
 import '../../../../domain/models/tmdb_movie_details.dart';
 import '../../../../l10n/l10n.dart';
-import '../../../theme/app_theme.dart';
 import '../../../widgets/app_header.dart';
 import '../../../widgets/feedback/status_views.dart';
 import '../bloc/detail_cubit.dart';
@@ -37,6 +36,7 @@ class DetailLayout extends StatelessWidget {
         sourceSizes: {
           for (final source in playable) '${source.url}': ?source.sizeBytes,
         },
+        sourceIds: {for (final source in playable) '${source.url}': source.id},
         movieTitle: detail.title,
         movie: detail.toSummary(),
         movieId: detail.id,
@@ -82,7 +82,6 @@ class DetailLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       body: CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.escape): context.popOrGoHome,

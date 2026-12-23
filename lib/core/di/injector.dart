@@ -39,6 +39,7 @@ import '../error/app_failure.dart';
 import '../mode/active_playback_registry.dart';
 import '../mode/app_mode_controller.dart';
 import '../network/dio_factory.dart';
+import '../utils/tmdb_image_url.dart';
 
 typedef ModeDioFactory = Dio Function(String baseUrl);
 
@@ -110,6 +111,12 @@ void configureDependencies({
       isWeb: effectiveIsWeb,
       cinemaWebMode: effectiveCinemaWebMode,
     ),
+    autoStartSameOriginCinema:
+        AppConfig.resolveSameOriginWeb(
+          isWeb: effectiveIsWeb,
+          cinemaWebMode: effectiveCinemaWebMode,
+        ) &&
+        AppConfig.autoStartSameOriginCinema,
     sameOriginUri: effectiveSameOrigin,
   );
 
@@ -200,6 +207,7 @@ void _pushModeScope(
     init: (scope) {
       switch (mode) {
         case AppMode.demo:
+          TmdbImageUrl.setProxyBase(null);
           scope
             ..registerSingleton<DataSourceMode>(DataSourceMode.demo)
             ..registerLazySingleton<MovieRepository>(
@@ -210,6 +218,7 @@ void _pushModeScope(
             )
             ..registerSingleton<MovieSourcesRepository>(catalog);
         case AppMode.cinema when serverUrl != null:
+          TmdbImageUrl.setProxyBase(serverUrl);
           final createDio =
               dioFactory ?? (url) => DioFactory.create(baseUrl: url);
           scope
@@ -240,6 +249,7 @@ void _pushModeScope(
               () => CinemaRepositoryImpl(scope(), scope()),
             );
         case AppMode.cinema:
+          TmdbImageUrl.setProxyBase(null);
           scope
             ..registerSingleton<DataSourceMode>(DataSourceMode.live)
             ..registerSingleton<MovieRepository>(
@@ -269,7 +279,10 @@ Uri? _browserOriginOrNull() {
   );
 }
 
-Future<void> resetDependencies() => getIt.reset();
+Future<void> resetDependencies() {
+  TmdbImageUrl.setProxyBase(null);
+  return getIt.reset();
+}
 
 class _UnconnectedMovieRepository implements MovieRepository {
   const _UnconnectedMovieRepository();
