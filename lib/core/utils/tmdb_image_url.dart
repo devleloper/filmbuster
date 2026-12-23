@@ -14,6 +14,18 @@ enum TmdbImageSize {
 
 abstract final class TmdbImageUrl {
   static const String _base = 'https://image.tmdb.org/t/p';
+  static String? _proxyBase;
+
+  /// Configures an optional backend origin (`http(s)://host[:port]`) so TMDB
+  /// images load same-origin via `/api/v1/tmdb/image/{size}/{file}` without
+  /// cross-origin CanvasKit CORS failures or upstream CDN flakiness.
+  static void setProxyBase(Uri? serverBase) {
+    if (serverBase == null) {
+      _proxyBase = null;
+      return;
+    }
+    _proxyBase = serverBase.toString().replaceFirst(RegExp(r'/+$'), '');
+  }
 
   // w500 is the largest poster the app asks for: bigger files cost far more
   // bandwidth than they add detail at the sizes posters are shown.
@@ -43,6 +55,10 @@ abstract final class TmdbImageUrl {
   /// bundled one; render bundled paths with [bundledAsset].
   static String? build(String? path, {required TmdbImageSize size}) {
     if (path == null || path.isEmpty || isBundled(path)) return null;
+    final proxy = _proxyBase;
+    if (proxy != null && path.startsWith('/')) {
+      return '$proxy/api/v1/tmdb/image/${size.name}$path';
+    }
     return '$_base/${size.name}$path';
   }
 

@@ -9,7 +9,6 @@ import '../../../widgets/media_image.dart';
 import '../../../widgets/meta_line.dart';
 import '../../../widgets/no_poster_placeholder.dart';
 import '../../../widgets/rating_label.dart';
-import '../../../widgets/still/studio_line.dart';
 
 /// The poster with the title, year, length, rating and genres beside it.
 class FilmFacts extends StatelessWidget {
@@ -42,16 +41,10 @@ class FilmFacts extends StatelessWidget {
 
   Widget _texts(BuildContext context, {required bool compact}) {
     final l10n = context.l10n;
-    final studio = detail.studio;
     final style = compact ? AppTextStyles.meta : AppTextStyles.factsSmall;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (studio != null && !compact)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 11),
-            child: StudioLine(studio: studio, showLeader: false),
-          ),
         Semantics(
           header: true,
           child: FilmTitle(

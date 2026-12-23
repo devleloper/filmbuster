@@ -6,9 +6,7 @@ import 'package:filmbuster/domain/models/tmdb_movie.dart';
 import 'package:filmbuster/presentation/features/home/bloc/home_cubit.dart';
 import 'package:filmbuster/presentation/features/home/layouts/home_layout.dart';
 import 'package:filmbuster/presentation/features/home/widgets/film_showcase.dart';
-import 'package:filmbuster/presentation/theme/app_theme.dart';
 import 'package:filmbuster/presentation/widgets/adaptive/adaptive_scaffold.dart';
-import 'package:filmbuster/presentation/widgets/ambient/ambient_light.dart';
 import 'package:filmbuster/presentation/widgets/app_progress_bar.dart';
 import 'package:filmbuster/presentation/widgets/feedback/status_views.dart';
 import 'package:filmbuster/presentation/widgets/focusable_lift_card.dart';
@@ -165,26 +163,6 @@ void main() {
 
     expect(find.byType(MoviePosterReel), findsOneWidget);
     expect(find.text('Open movies'), findsOneWidget);
-    await unmountApp(tester);
-  });
-
-  testWidgets('the light behind the page follows the film in the showcase', (
-    tester,
-  ) async {
-    repository.stubCatalogues(const [
-      TmdbMovie(id: 1, title: 'Dune', posterPath: '/dune.jpg'),
-      TmdbMovie(id: 2, title: 'Arrival', posterPath: '/arrival.jpg'),
-      TmdbMovie(id: 3, title: 'Sicario', posterPath: '/sicario.jpg'),
-    ]);
-    String? litBy() =>
-        tester.widget<AmbientLight>(find.byType(AmbientLight)).picture;
-    await pumpLayout(tester);
-    expect(litBy(), '/dune.jpg');
-
-    await tester.pump(AppDurations.showcaseInterval);
-    await tester.pump();
-
-    expect(litBy(), '/arrival.jpg');
     await unmountApp(tester);
   });
 

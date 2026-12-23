@@ -15,12 +15,7 @@ import '../../../widgets/person_avatar.dart';
 /// The leading cast, then the directors, writers and producers, in a row
 /// that scrolls sideways when it is longer than the page is wide.
 class CrewSection extends StatelessWidget {
-  const CrewSection({
-    super.key,
-    required this.cast,
-    required this.crew,
-    this.filmPoster,
-  });
+  const CrewSection({super.key, required this.cast, required this.crew});
 
   static const int _maxCast = 12;
   static const int _maxPersons = 18;
@@ -32,9 +27,6 @@ class CrewSection extends StatelessWidget {
 
   final List<TmdbCreditPerson> cast;
   final List<TmdbCreditPerson> crew;
-
-  /// Path of the poster that colours people without a portrait.
-  final String? filmPoster;
 
   List<TmdbCreditPerson> get _persons {
     final persons = cast.take(_maxCast).toList();
@@ -78,8 +70,7 @@ class CrewSection extends StatelessWidget {
           child: Row(
             spacing: AppSpacing.lg,
             children: [
-              for (final person in persons)
-                _PersonTile(person: person, filmPoster: filmPoster),
+              for (final person in persons) _PersonTile(person: person),
             ],
           ),
         ),
@@ -89,10 +80,9 @@ class CrewSection extends StatelessWidget {
 }
 
 class _PersonTile extends StatelessWidget {
-  const _PersonTile({required this.person, required this.filmPoster});
+  const _PersonTile({required this.person});
 
   final TmdbCreditPerson person;
-  final String? filmPoster;
 
   static const double _textWidth = 166;
   static const double _avatarGap = 14;
@@ -142,7 +132,6 @@ class _PersonTile extends StatelessWidget {
             PersonAvatar(
               name: person.name,
               profilePath: person.profilePath,
-              filmPoster: filmPoster,
               size: _avatarSize,
             ),
             const SizedBox(width: _avatarGap),

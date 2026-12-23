@@ -40,9 +40,15 @@ class PlayerTopControls extends StatelessWidget {
         math.min(42, top - _Poster.size.height),
       ),
       PlayerArrangement.landscape => math.max(safeTop, AppSpacing.md),
-      // Follows the top edge of a letterboxed 16:9 frame.
+      // Follows the top edge of a letterboxed 16:9 frame while always clearing
+      // macOS window buttons / top safe area cleanly.
       PlayerArrangement.wide =>
-        math.max(safeTop, ((height - width * 9 / 16) / 2).clamp(0, 45)) + 9,
+        safeTop > 0
+            ? math.max(
+                safeTop + 8,
+                ((height - width * 9 / 16) / 2).clamp(0, 45) + 9,
+              )
+            : ((height - width * 9 / 16) / 2).clamp(0, 45) + 9,
     };
   }
 
@@ -54,7 +60,12 @@ class PlayerTopControls extends StatelessWidget {
     final (left, right, height, gap) = switch (stage.arrangement) {
       PlayerArrangement.portrait => (18.0, 22.0, 60.0, 16.0),
       PlayerArrangement.landscape => (44.0, 44.0, 48.0, 10.0),
-      PlayerArrangement.wide => (36.0, 51.0, 54.0, 16.0),
+      PlayerArrangement.wide => (
+        padding.top > 0 ? 20.0 : 36.0,
+        51.0,
+        54.0,
+        16.0,
+      ),
     };
     final onEnterVr = this.onEnterVr;
     final poster = movie?.posterPath;

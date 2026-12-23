@@ -36,6 +36,7 @@ class CinemaApiService {
   Future<PlaybackSession> createPlaybackSession({
     required String sourceId,
     required PlaybackProfile profile,
+    String? replaceSessionId,
     double? startAt,
     int? maxBitrate,
     String? audioTrackId,
@@ -45,6 +46,7 @@ class CinemaApiService {
       final body = <String, Object?>{
         'sourceId': sourceId,
         'profile': profile.wireValue,
+        if (replaceSessionId != null) 'replaceSessionId': replaceSessionId,
         if (startAt != null) 'startAt': startAt,
         if (maxBitrate != null) 'maxBitrate': maxBitrate,
         if (audioTrackId != null) 'audioTrackId': audioTrackId,
@@ -60,5 +62,15 @@ class CinemaApiService {
     return guardApiCall(() async {
       await _dio.delete<dynamic>('/api/v1/playback/$encoded');
     }, fallbackMessage: 'Could not close playback session.');
+  }
+
+  /// Warms up a candidate stream source (best-effort pre-buffering hint).
+  Future<void> preparePlayback(String sourceId) {
+    return guardApiCall(() async {
+      await _dio.post<dynamic>(
+        '/api/v1/playback/prepare',
+        data: {'sourceId': sourceId},
+      );
+    }, fallbackMessage: 'Could not prepare playback source.');
   }
 }

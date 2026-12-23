@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart' show Icons;
+import 'package:flutter/material.dart' show Icons, Theme;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -14,7 +14,6 @@ import '../../../widgets/app_icon_button.dart';
 import '../../../widgets/page_indicator.dart';
 import '../../../widgets/still/film_still.dart';
 import '../../../widgets/still/still_picture.dart';
-import '../../../widgets/still/studio_line.dart';
 import 'next_film_card.dart';
 import 'showcase_controls.dart';
 import 'showcase_metrics.dart';
@@ -211,7 +210,6 @@ class _FilmShowcaseState extends State<FilmShowcase>
             top: 0,
             child: FilmStill(
               size: stillSize,
-              poster: _film.posterPath,
               picture: AnimatedBuilder(
                 animation: _position,
                 builder: (context, _) => _pictures(stillSize),
@@ -234,7 +232,8 @@ class _FilmShowcaseState extends State<FilmShowcase>
 
   /// The still of the film at the current position, with the next one fading
   /// in over it. The next one is there from the start, so that it has loaded
-  /// by the time it shows.
+  /// by the time it shows. On glass the still below would shine through, so it
+  /// fades out meanwhile.
   Widget _pictures(Size size) {
     final position = _position.value;
     final under = position.floor();
@@ -242,7 +241,10 @@ class _FilmShowcaseState extends State<FilmShowcase>
     return Stack(
       fit: StackFit.expand,
       children: [
-        _picture(under, size),
+        Opacity(
+          opacity: Theme.of(context).isOnGlass ? 1 - progress : 1,
+          child: _picture(under, size),
+        ),
         if (_count > 1)
           Opacity(opacity: progress, child: _picture(under + 1, size)),
       ],
@@ -287,7 +289,6 @@ class _FilmShowcaseState extends State<FilmShowcase>
   );
 
   Widget _wideContent(ResponsiveLayout layout, ShowcaseMetrics metrics) {
-    final studio = _film.studio;
     return Column(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -295,11 +296,13 @@ class _FilmShowcaseState extends State<FilmShowcase>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight:
-                    metrics.titleTop - (metrics.isLow ? 0 : StudioLine.height),
+              constraints: BoxConstraints(minHeight: metrics.titleTop),
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom: metrics.isLow ? 0 : AppSpacing.lg,
+                ),
+                child: widget.header,
               ),
-              child: widget.header,
             ),
             Padding(
               padding: EdgeInsets.only(
@@ -309,11 +312,6 @@ class _FilmShowcaseState extends State<FilmShowcase>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (!metrics.isLow)
-                    SizedBox(
-                      height: StudioLine.height,
-                      child: studio == null ? null : StudioLine(studio: studio),
-                    ),
                   _texts(layout.size.width),
                   SizedBox(
                     height: metrics.isLow ? AppSpacing.md : AppSpacing.xxl,

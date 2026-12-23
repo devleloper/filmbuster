@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 
@@ -11,6 +13,7 @@ import '../../../../domain/repositories/app_preferences.dart';
 import '../../../../domain/repositories/cinema_repository.dart';
 import '../../../../domain/repositories/movie_repository.dart';
 import '../../../../domain/repositories/movie_sources_repository.dart';
+import '../../../../domain/services/smart_source_selector.dart';
 import '../../../theme/app_durations.dart';
 
 part 'detail_state.dart';
@@ -30,11 +33,13 @@ class DetailCubit extends Cubit<DetailState> {
     AppPreferences? preferences,
     AppMode mode = AppMode.demo,
     String initialRegion = 'US',
+    Duration prebufferDelay = AppDurations.prebufferDwell,
   }) : _isPlayable = isPlayable ?? _playsAll,
        _cinemaRepository = cinemaRepository,
        _preferences = preferences,
        _mode = mode,
        _watchRegion = initialRegion,
+       _prebufferDelay = prebufferDelay,
        super(const DetailLoading());
 
   static const _log = AppLogger('Detail');
@@ -47,7 +52,9 @@ class DetailCubit extends Cubit<DetailState> {
   final CinemaRepository? _cinemaRepository;
   final AppPreferences? _preferences;
   final AppMode _mode;
+  final Duration _prebufferDelay;
   String _watchRegion;
+  Timer? _prebufferTimer;
 
   static bool _playsAll(MovieSource _) => true;
 
@@ -154,13 +161,54 @@ class DetailCubit extends Cubit<DetailState> {
   Future<SourcesStatus> _fetchSources() async {
     try {
       final list = await _sources.getSources(_tmdbId);
-      final playable = list.results.where(_isPlayable).toList(growable: false);
+      final playable = SmartSourceSelector.rank(
+        list.results.where(_isPlayable).toList(growable: false),
+      );
+      _prebufferTopSource(playable);
       return SourcesLoaded(playable: playable, partial: list.partial);
     } catch (error, stackTrace) {
       final failure = error.toAppFailure(stackTrace);
       _log.warn('sources for $_tmdbId failed: ${failure.message}');
       return SourcesFailed(failure);
     }
+  }
+
+  /// Warms up the top-ranked server stream after a short dwell delay so quick
+  /// browsing doesn't spin up unnecessary server stream sessions, while genuine
+  /// views start near-instantly when Play is pressed.
+  void _prebufferTopSource(List<MovieSource> playable) {
+    _prebufferTimer?.cancel();
+    if (isClosed || playable.isEmpty) return;
+    final top = playable.first;
+    if (top.kind != SourceKind.stream) return;
+    final cinema = _cinemaRepository;
+    if (cinema is! PlaybackPreparer) return;
+    if (_prebufferDelay == Duration.zero) {
+      unawaited(
+        (cinema as PlaybackPreparer).preparePlayback(top.id).catchError((
+          Object _,
+        ) {
+          // Best-effort hint: never surface warm-up errors to the UI.
+        }),
+      );
+      return;
+    }
+    _prebufferTimer = Timer(_prebufferDelay, () {
+      if (isClosed) return;
+      unawaited(
+        (cinema as PlaybackPreparer).preparePlayback(top.id).catchError((
+          Object _,
+        ) {
+          // Best-effort hint: never surface warm-up errors to the UI.
+        }),
+      );
+    });
+  }
+
+  @override
+  Future<void> close() {
+    _prebufferTimer?.cancel();
+    return super.close();
   }
 
   Future<Duration?> _loadSavedPosition() async {

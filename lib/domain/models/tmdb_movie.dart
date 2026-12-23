@@ -13,7 +13,6 @@ class TmdbMovie extends Equatable {
     this.releaseDate,
     this.overview,
     this.tagline,
-    this.studio,
     this.genreIds = const [],
     this.genres = const [],
     this.runtime,
@@ -31,8 +30,6 @@ class TmdbMovie extends Equatable {
   /// [overview].
   final String? tagline;
 
-  /// Who made the movie, when the catalogue names it.
-  final String? studio;
   final List<int> genreIds;
 
   /// Genre names, for catalogues that give names instead of [genreIds].
@@ -76,7 +73,6 @@ class TmdbMovie extends Equatable {
     releaseDate,
     overview,
     tagline,
-    studio,
     genreIds,
     genres,
     runtime,

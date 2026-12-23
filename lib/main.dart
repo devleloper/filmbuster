@@ -16,6 +16,7 @@ import 'core/utils/device_detector.dart';
 import 'l10n/l10n.dart';
 import 'presentation/features/splash/view/app_splash_overlay.dart';
 import 'presentation/theme/app_theme.dart';
+import 'presentation/widgets/window/window_frame.dart';
 
 void main() => runInUncaughtErrorZone(_start);
 
@@ -141,13 +142,13 @@ class _FilmbusterAppState extends State<FilmbusterApp> {
         child: MaterialApp.router(
           title: 'Filmbuster',
           debugShowCheckedModeBanner: false,
-          theme: buildAppTheme(),
+          theme: buildAppTheme(onGlass: WindowFrame.isGlass),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           routerConfig: _activeRouter,
           shortcuts: {...WidgetsApp.defaultShortcuts, ..._arrowKeysMoveFocus},
           builder: (context, child) {
-            final app = AppSplashOverlay(child: child);
+            final app = WindowFrame(child: AppSplashOverlay(child: child));
             if (!widget.directionalNavigation) return app;
             return MediaQuery(
               data: MediaQuery.of(

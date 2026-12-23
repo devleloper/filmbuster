@@ -58,22 +58,24 @@ class GlassSurface extends StatelessWidget {
         child: Padding(padding: padding, child: child),
       ),
     );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: borderRadius,
-        boxShadow: opaque ? null : AppShadows.glass,
-      ),
-      child: ClipRRect(
-        borderRadius: borderRadius,
-        child: opaque
-            ? panel
-            : BackdropFilter(
-                filter: ImageFilter.blur(
-                  sigmaX: _blurSigma,
-                  sigmaY: _blurSigma,
+    return RepaintBoundary(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: borderRadius,
+          boxShadow: opaque ? null : AppShadows.glass,
+        ),
+        child: ClipRRect(
+          borderRadius: borderRadius,
+          child: opaque
+              ? panel
+              : BackdropFilter(
+                  filter: ImageFilter.blur(
+                    sigmaX: _blurSigma,
+                    sigmaY: _blurSigma,
+                  ),
+                  child: panel,
                 ),
-                child: panel,
-              ),
+        ),
       ),
     );
   }

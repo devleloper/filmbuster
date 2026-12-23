@@ -6,7 +6,6 @@ import 'package:filmbuster/presentation/features/home/widgets/showcase_texts.dar
 import 'package:filmbuster/presentation/theme/app_theme.dart';
 import 'package:filmbuster/presentation/widgets/app_buttons.dart';
 import 'package:filmbuster/presentation/widgets/page_indicator.dart';
-import 'package:filmbuster/presentation/widgets/still/film_still.dart';
 import 'package:filmbuster/presentation/widgets/still/still_picture.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -68,6 +67,7 @@ void main() {
     List<TmdbMovie>? movies,
     Locale locale = const Locale('en'),
     Widget Function(Widget showcase)? around,
+    bool onGlass = false,
   }) async {
     useViewSize(tester, window);
     final showcase = SingleChildScrollView(
@@ -79,7 +79,7 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildAppTheme(),
+        theme: buildAppTheme(onGlass: onGlass),
         locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -282,26 +282,26 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('the light takes its colour from the film that comes in', (
-    tester,
-  ) async {
-    const sintel = 'asset:assets/demo/images/sintel-poster.webp';
-    const spring = 'asset:assets/demo/images/spring-poster.webp';
-    await pumpShowcase(
-      tester,
-      movies: const [
-        TmdbMovie(id: 1, title: 'Sintel', posterPath: sintel),
-        TmdbMovie(id: 2, title: 'Spring', posterPath: spring),
-      ],
-    );
-    String? litBy() => tester.widget<FilmStill>(find.byType(FilmStill)).poster;
-    expect(litBy(), sintel);
+  for (final (page, onGlass, below) in [
+    ('a solid page', false, 1.0),
+    ('glass', true, 0.0),
+  ]) {
+    testWidgets('on $page the last still is at $below when the next one has '
+        'come', (tester) async {
+      await pumpShowcase(tester, onGlass: onGlass);
 
-    await tester.tap(find.bySemanticsLabel('Next film'));
-    await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Next film'));
+      await tester.pump();
+      await tester.pump(AppDurations.artwork - const Duration(milliseconds: 5));
 
-    expect(litBy(), spring);
-  });
+      expect(_opacityOfNextPicture(tester), closeTo(1, 0.02));
+      expect(
+        paintedOpacityOf(tester, find.byType(StillPicture).first),
+        closeTo(below, 0.02),
+      );
+      await _finishMove(tester);
+    });
+  }
 
   testWidgets('films without a picture change like the others', (tester) async {
     await pumpShowcase(tester);
@@ -985,7 +985,6 @@ void main() {
                 releaseDate: '2010-09-30',
                 runtime: 115,
                 genres: const ['Science Fiction'],
-                studio: 'The Extraordinary Studio of Moving Pictures',
                 overview: 'A lonely young woman befriends a dragon. ' * 10,
               ),
           ],

@@ -54,7 +54,7 @@ class ServerSessionController {
   final CinemaRepository? _cinema;
   final ActivePlaybackRegistry? _registry;
   final bool _isServerStream;
-  final String? _sourceId;
+  String? _sourceId;
   final PlaybackProfile _profile;
   final Duration _notReadyRetryDelay;
   final List<SubtitleTrackInfo> _sourceSubtitles;
@@ -77,6 +77,12 @@ class ServerSessionController {
   bool _disposed = false;
 
   bool get isEnabled => _isServerStream && _sourceId != null && _cinema != null;
+
+  /// Switches the target server source identifier (used during automatic
+  /// source fallback or manual server source changes).
+  void setSourceId(String? sourceId) {
+    _sourceId = sourceId;
+  }
 
   PlaybackSession? get activeSession => _activeSession;
 
@@ -294,15 +300,27 @@ class ServerSessionController {
     var attempts = 0;
     while (!isCancelled()) {
       try {
-        final session = await cinema.createPlaybackSession(
-          sourceId: sourceId,
-          profile: _profile,
-          startAt: startAt > Duration.zero
-              ? startAt.inSeconds.toDouble()
-              : null,
-          maxBitrate: maxBitrate,
-          audioTrackId: audioTrackId ?? selectedAudioId,
-        );
+        final existingId = _activeSession?.id;
+        final session = cinema is SessionReplacer && existingId != null
+            ? await (cinema as SessionReplacer).replacePlaybackSession(
+                sourceId: sourceId,
+                profile: _profile,
+                replaceSessionId: existingId,
+                startAt: startAt > Duration.zero
+                    ? startAt.inSeconds.toDouble()
+                    : null,
+                maxBitrate: maxBitrate,
+                audioTrackId: audioTrackId ?? selectedAudioId,
+              )
+            : await cinema.createPlaybackSession(
+                sourceId: sourceId,
+                profile: _profile,
+                startAt: startAt > Duration.zero
+                    ? startAt.inSeconds.toDouble()
+                    : null,
+                maxBitrate: maxBitrate,
+                audioTrackId: audioTrackId ?? selectedAudioId,
+              );
         if (isCancelled()) {
           unawaited(
             cinema.deletePlaybackSession(session.id).catchError((_) {}),

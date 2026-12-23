@@ -939,4 +939,79 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vrTitle => 'VR cinema';
+
+  @override
+  String get vrGestureHint =>
+      'Tilt to seek · Double-tap to recenter · Hold to exit';
+
+  @override
+  String get vrBlackScreenHint => 'Pure dark theater for maximum contrast';
+
+  @override
+  String get vrSpatialHint => 'Live camera passthrough around the screen';
+
+  @override
+  String get searchRecentTitle => 'Recent searches';
+
+  @override
+  String get searchClearHistory => 'Clear';
+
+  @override
+  String searchCorrectedNotice(String query) {
+    return 'Showing results for “$query”';
+  }
+
+  @override
+  String get searchVoiceLabel => 'Voice search';
+
+  @override
+  String get searchKeyboardLabel => 'On-screen keyboard';
+
+  @override
+  String get keyboardSpace => 'Space';
+
+  @override
+  String get keyboardClear => 'Clear';
+
+  @override
+  String get keyboardBackspace => 'Backspace';
+
+  @override
+  String get voiceSearchTitle => 'Voice search';
+
+  @override
+  String get voiceSearchHint => 'Say a movie title…';
+
+  @override
+  String get voiceSearchListening => 'Listening…';
+
+  @override
+  String get voiceSearchRequestingPermission => 'Requesting microphone access…';
+
+  @override
+  String get voiceSearchProcessing => 'Recognizing…';
+
+  @override
+  String get voiceSearchNoSpeech => 'No speech detected. Try again.';
+
+  @override
+  String get voiceSearchPermissionDenied =>
+      'Microphone permission is required for voice search.';
+
+  @override
+  String get voiceSearchUnavailable =>
+      'Voice search is unavailable on this device. Use text search instead.';
+
+  @override
+  String get voiceSearchError => 'Voice recognition failed. Try again.';
+
+  @override
+  String get voiceSearchStop => 'Stop';
+
+  @override
+  String get voiceSearchApply => 'Search';
+
+  @override
+  String get voiceSearchPrivacyNote =>
+      'Audio is processed by your device or browser speech service and is not stored.';
 }

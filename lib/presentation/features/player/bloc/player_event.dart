@@ -146,3 +146,13 @@ class PlayerTracksChanged extends PlayerEvent {
   @override
   List<Object?> get props => [tracks];
 }
+
+/// App moved to or returned from the background (or another app took focus).
+class PlayerAppBackgroundChanged extends PlayerEvent {
+  const PlayerAppBackgroundChanged({required this.backgrounded});
+
+  final bool backgrounded;
+
+  @override
+  List<Object?> get props => [backgrounded];
+}

@@ -1741,6 +1741,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'VR cinema'**
   String get vrTitle;
+
+  /// No description provided for @vrGestureHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tilt to seek · Double-tap to recenter · Hold to exit'**
+  String get vrGestureHint;
+
+  /// No description provided for @vrBlackScreenHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pure dark theater for maximum contrast'**
+  String get vrBlackScreenHint;
+
+  /// No description provided for @vrSpatialHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Live camera passthrough around the screen'**
+  String get vrSpatialHint;
+
+  /// No description provided for @searchRecentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent searches'**
+  String get searchRecentTitle;
+
+  /// No description provided for @searchClearHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get searchClearHistory;
+
+  /// No description provided for @searchCorrectedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing results for “{query}”'**
+  String searchCorrectedNotice(String query);
+
+  /// No description provided for @searchVoiceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice search'**
+  String get searchVoiceLabel;
+
+  /// No description provided for @searchKeyboardLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'On-screen keyboard'**
+  String get searchKeyboardLabel;
+
+  /// No description provided for @keyboardSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Space'**
+  String get keyboardSpace;
+
+  /// No description provided for @keyboardClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get keyboardClear;
+
+  /// No description provided for @keyboardBackspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Backspace'**
+  String get keyboardBackspace;
+
+  /// No description provided for @voiceSearchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice search'**
+  String get voiceSearchTitle;
+
+  /// No description provided for @voiceSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Say a movie title…'**
+  String get voiceSearchHint;
+
+  /// No description provided for @voiceSearchListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening…'**
+  String get voiceSearchListening;
+
+  /// No description provided for @voiceSearchRequestingPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Requesting microphone access…'**
+  String get voiceSearchRequestingPermission;
+
+  /// No description provided for @voiceSearchProcessing.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognizing…'**
+  String get voiceSearchProcessing;
+
+  /// No description provided for @voiceSearchNoSpeech.
+  ///
+  /// In en, this message translates to:
+  /// **'No speech detected. Try again.'**
+  String get voiceSearchNoSpeech;
+
+  /// No description provided for @voiceSearchPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone permission is required for voice search.'**
+  String get voiceSearchPermissionDenied;
+
+  /// No description provided for @voiceSearchUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice search is unavailable on this device. Use text search instead.'**
+  String get voiceSearchUnavailable;
+
+  /// No description provided for @voiceSearchError.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice recognition failed. Try again.'**
+  String get voiceSearchError;
+
+  /// No description provided for @voiceSearchStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get voiceSearchStop;
+
+  /// No description provided for @voiceSearchApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get voiceSearchApply;
+
+  /// No description provided for @voiceSearchPrivacyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio is processed by your device or browser speech service and is not stored.'**
+  String get voiceSearchPrivacyNote;
 }
 
 class _AppLocalizationsDelegate

@@ -8,7 +8,6 @@ import 'package:filmbuster/presentation/features/detail/bloc/detail_cubit.dart';
 import 'package:filmbuster/presentation/features/detail/widgets/detail_content.dart';
 import 'package:filmbuster/presentation/widgets/app_buttons.dart';
 import 'package:filmbuster/presentation/widgets/attribution/license_credit.dart';
-import 'package:filmbuster/presentation/widgets/still/film_still.dart';
 import 'package:filmbuster/presentation/widgets/still/still_picture.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -237,7 +236,6 @@ void main() {
       ),
     );
     expect(pictureOf(), still);
-    expect(tester.widget<FilmStill>(find.byType(FilmStill)).poster, poster);
 
     await pump(
       tester,

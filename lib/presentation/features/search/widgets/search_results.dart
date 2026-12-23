@@ -8,6 +8,7 @@ import '../../../../domain/models/tmdb_movie.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/app_buttons.dart';
+import '../../../widgets/app_focusable.dart';
 import '../../../widgets/feedback/shimmer_placeholder.dart';
 import '../../../widgets/film_list.dart';
 import '../../../widgets/film_row.dart';
@@ -22,12 +23,16 @@ class SearchResults extends StatelessWidget {
     required this.firstResultFocusNode,
     required this.suggestionsTitle,
     required this.onClear,
+    this.onHistoryTap,
+    this.onClearHistory,
     this.isDense = false,
   });
 
   final FocusNode firstResultFocusNode;
   final String suggestionsTitle;
   final VoidCallback onClear;
+  final ValueChanged<String>? onHistoryTap;
+  final VoidCallback? onClearHistory;
 
   /// Saves height while the on-screen keyboard is up.
   final bool isDense;
@@ -44,9 +49,12 @@ class SearchResults extends StatelessWidget {
     void open(TmdbMovie movie) => context.push(AppRoutes.detail(movie.id));
     return BlocBuilder<SearchCubit, SearchState>(
       builder: (context, state) => switch (state) {
-        SearchInitial(:final suggestions) => _Suggestions(
+        SearchInitial(:final suggestions, :final history) => _Suggestions(
           title: suggestionsTitle,
           movies: suggestions,
+          history: history,
+          onHistoryTap: onHistoryTap,
+          onClearHistory: onClearHistory,
           onOpen: open,
         ),
         SearchLoading() => const _Loading(),
@@ -62,8 +70,9 @@ class SearchResults extends StatelessWidget {
           actionLabel: l10n.searchReset,
           onAction: onClear,
         ),
-        SearchSuccess(:final results) => _Found(
+        SearchSuccess(:final results, :final correctedQuery) => _Found(
           movies: results,
+          correctedQuery: correctedQuery,
           firstFocusNode: firstResultFocusNode,
           isDense: isDense,
           onOpen: open,
@@ -77,11 +86,17 @@ class _Suggestions extends StatelessWidget {
   const _Suggestions({
     required this.title,
     required this.movies,
+    required this.history,
+    required this.onHistoryTap,
+    required this.onClearHistory,
     required this.onOpen,
   });
 
   final String title;
   final List<TmdbMovie> movies;
+  final List<String> history;
+  final ValueChanged<String>? onHistoryTap;
+  final VoidCallback? onClearHistory;
   final ValueChanged<TmdbMovie> onOpen;
 
   @override
@@ -92,16 +107,81 @@ class _Suggestions extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: layout.pageMargins,
-            child: Text(
-              context.l10n.searchEmptyBody,
-              style: AppTextStyles.body.copyWith(
-                color: AppColors.textSecondary,
+          if (history.isNotEmpty && onHistoryTap != null) ...[
+            Padding(
+              padding: layout.pageMargins,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpacing.md,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        context.l10n.searchRecentTitle.toUpperCase(),
+                        style: AppTextStyles.eyebrow,
+                      ),
+                      const Spacer(),
+                      if (onClearHistory != null)
+                        AppFocusable(
+                          onPressed: onClearHistory,
+                          borderRadius: AppRadius.smAll,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                              vertical: AppSpacing.xs,
+                            ),
+                            child: Text(
+                              context.l10n.searchClearHistory,
+                              style: AppTextStyles.caption.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: [
+                      for (final term in history)
+                        AppFocusable(
+                          onPressed: () => onHistoryTap!(term),
+                          borderRadius: AppRadius.pillAll,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.lg,
+                              vertical: AppSpacing.sm,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: AppRadius.pillAll,
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Text(
+                              term,
+                              style: AppTextStyles.captionStrong,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ),
             ),
-          ),
-          SizedBox(height: layout.isCompact ? 38 : 52),
+            SizedBox(height: layout.isCompact ? 28 : 38),
+          ] else ...[
+            Padding(
+              padding: layout.pageMargins,
+              child: Text(
+                context.l10n.searchEmptyBody,
+                style: AppTextStyles.body.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+            SizedBox(height: layout.isCompact ? 38 : 52),
+          ],
           MoviePosterReel(
             title: title,
             movies: movies,
@@ -117,12 +197,14 @@ class _Suggestions extends StatelessWidget {
 class _Found extends StatelessWidget {
   const _Found({
     required this.movies,
+    required this.correctedQuery,
     required this.firstFocusNode,
     required this.isDense,
     required this.onOpen,
   });
 
   final List<TmdbMovie> movies;
+  final String? correctedQuery;
   final FocusNode firstFocusNode;
   final bool isDense;
   final ValueChanged<TmdbMovie> onOpen;
@@ -143,11 +225,24 @@ class _Found extends StatelessWidget {
               bottom: layout.isCompact ? AppSpacing.lg : 18,
             ),
             sliver: SliverToBoxAdapter(
-              child: ExcludeSemantics(
-                child: Text(
-                  count.toUpperCase().replaceAll(' ', '  '),
-                  style: AppTextStyles.eyebrow,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpacing.xs,
+                children: [
+                  if (correctedQuery case final corrected?)
+                    Text(
+                      context.l10n.searchCorrectedNotice(corrected),
+                      style: AppTextStyles.caption.copyWith(
+                        color: AppColors.accent,
+                      ),
+                    ),
+                  ExcludeSemantics(
+                    child: Text(
+                      count.toUpperCase().replaceAll(' ', '  '),
+                      style: AppTextStyles.eyebrow,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

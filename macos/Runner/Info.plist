@@ -31,6 +31,10 @@
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Filmbuster connects to a Filmbuster-compatible server on your local network to browse your library.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Filmbuster uses the microphone only when you activate voice search.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Filmbuster converts your voice search query into text to find movies.</string>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>

@@ -9,6 +9,7 @@ class PlayerRouteArgs extends Equatable {
     required this.source,
     this.sources = const [],
     this.sourceSizes = const {},
+    this.sourceIds = const {},
     this.movieTitle,
     this.movie,
     this.movieId,
@@ -25,6 +26,9 @@ class PlayerRouteArgs extends Equatable {
 
   /// File sizes in bytes by the URL of the source, as far as they are known.
   final Map<String, int> sourceSizes;
+
+  /// Server source IDs keyed by source URL for automatic fallback & switching.
+  final Map<String, String> sourceIds;
 
   final String? movieTitle;
 
@@ -51,6 +55,7 @@ class PlayerRouteArgs extends Equatable {
     source,
     sources,
     sourceSizes,
+    sourceIds,
     movieTitle,
     movie,
     movieId,

@@ -42,9 +42,9 @@ The client never embeds TMDB API keys, search indexers, or third-party media cat
 | Platform | How to get it | Notes |
 | --- | --- | --- |
 | **Web** | Prebuilt release bundles (`Demo` & self-hosted `same-origin`) | Served standalone (`CINEMA_WEB=off`) or by your backend's `WEB_ROOT` (`CINEMA_WEB=same-origin`) |
-| **macOS** | Build from source | Native desktop app (`flutter build macos --release`); notarized DMG requires owner `Developer ID Application` signing |
+| **macOS** | Build from source | Native desktop app (`flutter build macos --release`, Xcode 26+); notarized DMG requires owner `Developer ID Application` signing |
 | **Android** | Build from source | Phones, tablets, and Android TV (D-pad / leanback); HTTPS Network Security Config & `allowBackup="false"` |
-| **iOS** | Build from source | iPhone & iPad with `PrivacyInfo.xcprivacy` and `ITSAppUsesNonExemptEncryption=false` (Xcode 16+ & CocoaPods) |
+| **iOS** | Build from source | iPhone & iPad with `PrivacyInfo.xcprivacy` and `ITSAppUsesNonExemptEncryption=false` (Xcode 26+ & CocoaPods) |
 
 ## Gallery
 
@@ -94,7 +94,7 @@ flutter build web --release --dart-define=CINEMA_WEB=same-origin
 
 ### iOS (build from source)
 
-Building needs Xcode 16+ and CocoaPods:
+Building needs Xcode 26+ and CocoaPods:
 
 ```bash
 flutter pub get

@@ -43,6 +43,10 @@
 	<string>Filmbuster connects to your self-hosted Cinema server on your local network.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Filmbuster uses motion sensors for head tracking in VR Cinema mode.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Filmbuster uses the microphone only when you activate voice search.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Filmbuster converts your voice search query into text to find movies.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

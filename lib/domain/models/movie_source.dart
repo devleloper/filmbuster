@@ -25,6 +25,15 @@ class MovieSource extends Equatable {
     this.sourcePageUrl,
     this.delivery = SourceDelivery.progressive,
     this.subtitles = const [],
+    this.score,
+    this.matchScore,
+    this.indexer,
+    this.seeders,
+    this.hdr,
+    this.voiceover,
+    this.audioTracks,
+    this.hasSubtitles,
+    this.estimatedBitrateMbps,
   });
 
   final String id;
@@ -42,6 +51,17 @@ class MovieSource extends Equatable {
   final Uri? sourcePageUrl;
   final SourceDelivery delivery;
   final List<SubtitleTrackModel> subtitles;
+
+  /// Optional Smart Source Selection metadata populated by the server.
+  final double? score;
+  final double? matchScore;
+  final String? indexer;
+  final int? seeders;
+  final String? hdr;
+  final String? voiceover;
+  final int? audioTracks;
+  final bool? hasSubtitles;
+  final double? estimatedBitrateMbps;
 
   /// An unknown `kind` or a malformed field throws [FormatException].
   factory MovieSource.fromJson(Map<String, dynamic> json) {
@@ -84,6 +104,15 @@ class MovieSource extends Equatable {
       sourcePageUrl: pageUrl == null ? null : parseAbsoluteUrl(pageUrl),
       delivery: delivery,
       subtitles: subtitles,
+      score: (json['score'] as num?)?.toDouble(),
+      matchScore: (json['matchScore'] as num?)?.toDouble(),
+      indexer: json['indexer'] as String?,
+      seeders: (json['seeders'] as num?)?.toInt(),
+      hdr: json['hdr'] as String?,
+      voiceover: json['voiceover'] as String?,
+      audioTracks: (json['audioTracks'] as num?)?.toInt(),
+      hasSubtitles: json['hasSubtitles'] as bool?,
+      estimatedBitrateMbps: (json['estimatedBitrateMbps'] as num?)?.toDouble(),
     );
   }
 
@@ -114,6 +143,15 @@ class MovieSource extends Equatable {
     sourcePageUrl,
     delivery,
     subtitles,
+    score,
+    matchScore,
+    indexer,
+    seeders,
+    hdr,
+    voiceover,
+    audioTracks,
+    hasSubtitles,
+    estimatedBitrateMbps,
   ];
 }
 

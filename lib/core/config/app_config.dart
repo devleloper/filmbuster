@@ -15,6 +15,12 @@ abstract final class AppConfig {
     'CINEMA_WEB',
   );
 
+  /// When true on a `same-origin` web build, new visitors open directly in
+  /// Cinema mode connected to the site's origin with zero manual setup.
+  static const bool _compileTimeAutoStartCinemaWeb = bool.fromEnvironment(
+    'CINEMA_WEB_AUTO_START',
+  );
+
   /// Lays the app out for a remote control on any device, for trying the
   /// TV layout on a phone or desktop.
   static const bool forceLeanback = bool.fromEnvironment('FORCE_LEANBACK');
@@ -37,6 +43,11 @@ abstract final class AppConfig {
   /// Whether this web build connects automatically to its own origin.
   static bool get isSameOriginWeb =>
       resolveSameOriginWeb(isWeb: kIsWeb, cinemaWebMode: cinemaWebMode);
+
+  /// Whether a same-origin self-hosted web build should auto-enter Cinema mode
+  /// on first visit without showing Demo mode or a setup prompt.
+  static bool get autoStartSameOriginCinema =>
+      isSameOriginWeb && _compileTimeAutoStartCinemaWeb;
 
   static bool resolveCinemaBlockedOnWeb({
     required bool isWeb,

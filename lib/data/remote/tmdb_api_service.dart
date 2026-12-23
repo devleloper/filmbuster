@@ -13,9 +13,13 @@ class TmdbApiService {
 
   final Dio _dio;
 
-  Future<List<TmdbMovie>> searchMovies(String query) => _get(
+  Future<List<TmdbMovie>> searchMovies(
+    String query, {
+    CancelToken? cancelToken,
+  }) => _get(
     '/api/v1/tmdb/search',
     queryParameters: {'q': query},
+    cancelToken: cancelToken,
     decode: _movies,
     fallbackMessage: 'Search failed. Please try again.',
   );
@@ -58,6 +62,7 @@ class TmdbApiService {
     required T Function(Object? data) decode,
     required String fallbackMessage,
     Map<String, dynamic>? queryParameters,
+    CancelToken? cancelToken,
     String? notFoundMessage,
   }) {
     return guardApiCall(
@@ -65,6 +70,7 @@ class TmdbApiService {
         final response = await _dio.get<dynamic>(
           path,
           queryParameters: queryParameters,
+          cancelToken: cancelToken,
         );
         return decode(response.data);
       },

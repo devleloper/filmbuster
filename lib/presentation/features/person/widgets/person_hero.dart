@@ -8,15 +8,12 @@ import '../../../widgets/person_avatar.dart';
 
 /// Portrait, name, profession and biography.
 class PersonHero extends StatelessWidget {
-  const PersonHero({super.key, required this.person, this.filmPoster});
+  const PersonHero({super.key, required this.person});
 
   static double avatarSizeFor(ResponsiveLayout layout) =>
       layout.isCompact ? 80 : 104;
 
   final TmdbPersonDetails person;
-
-  /// Path of the poster that colours the initials without a portrait.
-  final String? filmPoster;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +34,6 @@ class PersonHero extends StatelessWidget {
               name: person.name,
               profilePath: person.profilePath,
               size: avatarSizeFor(layout),
-              filmPoster: filmPoster,
               initialsStyle: AppTextStyles.monogram,
             ),
             Expanded(

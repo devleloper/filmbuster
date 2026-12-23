@@ -9,9 +9,6 @@ abstract final class AppDurations {
   /// Artwork changing in the showcase and a film opening.
   static const Duration artwork = Duration(milliseconds: 360);
 
-  /// Ambient light moving from one film's colour to the next.
-  static const Duration ambient = Duration(milliseconds: 450);
-
   static const Duration dialogEnter = Duration(milliseconds: 200);
   static const Duration sheetEnter = Duration(milliseconds: 280);
   static const Duration sheetExit = Duration(milliseconds: 220);
@@ -48,4 +45,14 @@ abstract final class AppDurations {
 
   /// Upper bound on server-advised retry delays.
   static const Duration maxRetryDelay = Duration(seconds: 30);
+
+  /// Debounce window before live search queries hit the backend.
+  static const Duration searchDebounce = Duration(milliseconds: 350);
+
+  /// Dwell time on a film page before warming up its top stream source.
+  static const Duration prebufferDwell = Duration(milliseconds: 550);
+
+  /// Base exponential backoff delay before automatically retrying a failed
+  /// network poster or backdrop load.
+  static const Duration imageRetryBase = Duration(milliseconds: 500);
 }

@@ -156,4 +156,20 @@ void main() {
     expect(title.overlaps(tester.getRect(playerButton('Back'))), isFalse);
     expect(title.overlaps(tester.getRect(playerButton('VR'))), isFalse);
   });
+
+  testWidgets('stays clear of macOS window buttons in wide mode', (
+    tester,
+  ) async {
+    const macTitleBar = EdgeInsets.only(top: 38);
+    await _pump(
+      tester,
+      window: const Size(1440, 810),
+      safeArea: macTitleBar,
+      title: 'Spider-Man: Brand New Day',
+    );
+
+    final back = tester.getRect(playerButton('Back'));
+    expect(back.top, greaterThanOrEqualTo(macTitleBar.top + 8));
+    expect(back.left, lessThanOrEqualTo(24));
+  });
 }

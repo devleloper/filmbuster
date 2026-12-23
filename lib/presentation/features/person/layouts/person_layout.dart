@@ -8,7 +8,6 @@ import '../../../../core/router/back_navigation.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
-import '../../../widgets/ambient/ambient_light.dart';
 import '../../../widgets/ambient/screen_light.dart';
 import '../../../widgets/app_header.dart';
 import '../../../widgets/feedback/status_views.dart';
@@ -23,8 +22,7 @@ class PersonLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: _PersonLight(
+      body: ScreenLight(
         child: Column(
           children: [
             AppHeader(
@@ -51,40 +49,6 @@ class PersonLayout extends StatelessWidget {
   }
 }
 
-/// Adds the colour of the person's first film to the light of the page.
-class _PersonLight extends StatelessWidget {
-  const _PersonLight({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final layout = ResponsiveLayout.of(context);
-    final poster = context.select(
-      (PersonCubit cubit) => switch (cubit.state) {
-        PersonSuccess(:final movies) => movies.firstOrNull?.posterPath,
-        _ => null,
-      },
-    );
-    return ScreenLight(
-      child: Stack(
-        fit: StackFit.passthrough,
-        children: [
-          if (poster != null)
-            Positioned(
-              left: -80,
-              top: -100,
-              width: layout.size.width * 0.9,
-              height: layout.isCompact ? 410 : 530,
-              child: AmbientLight(picture: poster, opacity: 0.43, blur: 115),
-            ),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
 class _PersonBody extends StatelessWidget {
   const _PersonBody({required this.state});
 
@@ -103,10 +67,7 @@ class _PersonBody extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PersonHero(
-                  person: state.person,
-                  filmPoster: state.movies.firstOrNull?.posterPath,
-                ),
+                PersonHero(person: state.person),
                 const SizedBox(height: 46),
                 Semantics(
                   header: true,

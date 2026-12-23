@@ -38,11 +38,14 @@ class PlayerScreen extends StatefulWidget {
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
 
-class _PlayerScreenState extends State<PlayerScreen> implements PlayerCommands {
+class _PlayerScreenState extends State<PlayerScreen>
+    with WidgetsBindingObserver
+    implements PlayerCommands {
   late final PlaybackEngine _engine = getIt<PlaybackEngine>();
   late final PlayerBloc _bloc = _createBloc()..add(const PlayerStarted());
 
   late final StreamSubscription<bool> _fullscreenSubscription;
+  bool _enteringVr = false;
 
   PlayerBloc _createBloc() {
     final modeController = getIt.isRegistered<AppModeController>()
@@ -74,6 +77,7 @@ class _PlayerScreenState extends State<PlayerScreen> implements PlayerCommands {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _fullscreenSubscription = fullscreenChanges.listen(
       (fullscreen) => _bloc.add(PlayerFullscreenChanged(fullscreen)),
     );
@@ -86,7 +90,17 @@ class _PlayerScreenState extends State<PlayerScreen> implements PlayerCommands {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final backgrounded =
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached;
+    _bloc.add(PlayerAppBackgroundChanged(backgrounded: backgrounded));
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _fullscreenSubscription.cancel();
     _bloc.close();
     SystemChrome.setEnabledSystemUIMode(
@@ -144,6 +158,8 @@ class _PlayerScreenState extends State<PlayerScreen> implements PlayerCommands {
 
   @override
   Future<void> enterVr() async {
+    if (_enteringVr) return;
+    _enteringVr = true;
     final camera = VrCamera();
     try {
       final selection = await showVrModeSelector(context, camera);
@@ -153,6 +169,7 @@ class _PlayerScreenState extends State<PlayerScreen> implements PlayerCommands {
       if (mounted) await _showVrScene(selection, camera);
     } finally {
       await camera.close();
+      _enteringVr = false;
     }
   }
 
