@@ -50,7 +50,7 @@ dependencies:
 
   # VR Spatial Scene (camera passthrough)
   camera: ^0.12.2
-  permission_handler: ^13.0.2
+  permission_handler: ^13.1.1
 
   # External links: trailers, licenses, credits (BSD-3-Clause)
   url_launcher: ^6.3.3
