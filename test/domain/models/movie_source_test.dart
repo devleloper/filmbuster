@@ -24,10 +24,24 @@ void main() {
     });
   });
 
-  test('toPlayerSource labels the stream with quality and provider', () {
-    final player = MovieSource.fromJson(movieSourceJson()).toPlayerSource();
+  group('toPlayerSource', () {
+    final source = MovieSource.fromJson(movieSourceJson());
 
-    expect(player.label, '1080p · Open movies');
+    test('labels the stream with its quality', () {
+      expect(source.toPlayerSource().label, '1080p');
+      expect(source.toPlayerSource(among: [source]).label, '1080p');
+    });
+
+    test('adds the provider when another source has the same quality', () {
+      final other = MovieSource.fromJson(
+        movieSourceJson(id: 'archive.sintel-1080p'),
+      );
+
+      expect(
+        source.toPlayerSource(among: [source, other]).label,
+        '1080p · Open movies',
+      );
+    });
   });
 
   group('MovieSourceList.fromJson', () {

@@ -13,14 +13,14 @@ void main() {
     await tester.pumpWidget(
       inApp(
         const Center(
-          child: RatingLabel(rating: 7.25, style: AppTextStyles.labelMedium),
+          child: RatingLabel(rating: 7.25, style: AppTextStyles.label),
         ),
       ),
     );
 
     expect(find.text('7.3'), findsOneWidget);
     final star = tester.widget<Icon>(find.byIcon(Icons.star));
-    expect(star.color, AppColors.primaryYellow);
+    expect(star.color, AppColors.accent);
   });
 
   testWidgets('sizes the star to the font size of its style', (tester) async {

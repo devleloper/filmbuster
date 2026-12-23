@@ -117,6 +117,10 @@ class FakePlaybackEngine implements PlaybackEngine {
   }
 
   @override
+  Future<void> setFullscreen(bool fullscreen) =>
+      _call('setFullscreen', '$fullscreen');
+
+  @override
   Future<void> selectAudioTrack(String id) => _call('selectAudioTrack', id);
 
   @override

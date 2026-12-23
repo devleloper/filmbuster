@@ -1,0 +1,97 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/router/app_routes.dart';
+import '../../../../core/utils/responsive.dart';
+import '../../../../domain/models/tmdb_movie.dart';
+import '../../../../l10n/l10n.dart';
+import '../../../theme/app_theme.dart';
+import '../../../widgets/movie_poster_reel.dart';
+import '../bloc/home_cubit.dart';
+import 'film_showcase.dart';
+
+/// The loaded Home page: header, showcase and shelves scroll as one.
+class HomeContent extends StatelessWidget {
+  const HomeContent({
+    super.key,
+    required this.state,
+    required this.isDemo,
+    required this.header,
+    required this.pullToRefresh,
+  });
+
+  final HomeSuccess state;
+
+  /// The bundled catalogue is one shelf; TMDB has charts.
+  final bool isDemo;
+  final Widget header;
+  final bool pullToRefresh;
+
+  static const double _shelfGap = 28;
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = ResponsiveLayout.of(context);
+    final l10n = context.l10n;
+    void open(TmdbMovie movie) => context.push(AppRoutes.detail(movie.id));
+
+    final shelves = [
+      if (isDemo)
+        (l10n.homeOpenMovies, state.popular)
+      else ...[
+        (l10n.homePopular, state.popular),
+        (l10n.homeTopRated, state.topRated),
+        (l10n.homeTrending, state.trending),
+      ],
+    ].where((shelf) => shelf.$2.isNotEmpty);
+
+    final page = SingleChildScrollView(
+      key: const PageStorageKey('home'),
+      // Lets a short page be pulled down too.
+      physics: pullToRefresh ? const AlwaysScrollableScrollPhysics() : null,
+      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (state.trending.isEmpty)
+            header
+          else
+            FilmShowcase(
+              movies: state.trending,
+              header: header,
+              onMovieTap: open,
+            ),
+          SizedBox(height: layout.isCompact ? 27 : 15),
+          if (state.continueWatching.isNotEmpty) ...[
+            MoviePosterReel(
+              title: l10n.homeContinueWatching,
+              movies: state.continueWatching,
+              leadingMargin: layout.stillMargin,
+              progressOf: (movie) => state.watchProgress[movie.id],
+              onMovieTap: open,
+            ),
+            const SizedBox(height: _shelfGap),
+          ],
+          for (final (title, movies) in shelves) ...[
+            MoviePosterReel(
+              title: title,
+              movies: movies,
+              leadingMargin: layout.stillMargin,
+              onMovieTap: open,
+            ),
+            const SizedBox(height: _shelfGap),
+          ],
+        ],
+      ),
+    );
+    if (!pullToRefresh) return page;
+
+    return RefreshIndicator(
+      onRefresh: context.read<HomeCubit>().refresh,
+      color: AppColors.textPrimary,
+      backgroundColor: AppColors.surfaceRaised,
+      child: page,
+    );
+  }
+}

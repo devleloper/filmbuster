@@ -1,85 +1,122 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../../core/router/app_routes.dart';
 import '../../../../core/router/back_navigation.dart';
+import '../../../../core/utils/device_detector.dart';
 import '../../../../core/utils/responsive.dart';
-import '../../../../domain/models/tmdb_movie.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
-import '../../../widgets/animations/staggered_entrance.dart';
-import '../../../widgets/feedback/shimmer_placeholder.dart';
-import '../../../widgets/feedback/status_views.dart';
-import '../../../widgets/focusable_lift_card.dart';
+import '../../../widgets/ambient/screen_light.dart';
 import '../../../widgets/navigation/app_tab.dart';
 import '../../../widgets/navigation/shell_focus_scope.dart';
 import '../bloc/search_cubit.dart';
-import '../widgets/search_bar.dart';
-import '../widgets/search_result_card.dart';
-
-/// Keeps the scaled-up focused card inside the list's clip.
-const double _focusLiftPadding = 6;
+import '../widgets/search_field.dart';
+import '../widgets/search_results.dart';
 
 class SearchLayout extends StatefulWidget {
-  const SearchLayout({super.key});
+  const SearchLayout({super.key, this.isDemo = true});
+
+  /// Whether the films come from the bundled catalogue.
+  final bool isDemo;
 
   @override
   State<SearchLayout> createState() => _SearchLayoutState();
 }
 
 class _SearchLayoutState extends State<SearchLayout> {
-  final _searchBarFocusNode = FocusNode();
+  final _query = TextEditingController();
+  final _searchFieldFocusNode = FocusNode();
   final _firstResultFocusNode = FocusNode();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_searchBarFocusNode.context != null) {
-        _searchBarFocusNode.requestFocus();
+      // On touch the keyboard would cover the suggested films.
+      if (!_isTouch && _searchFieldFocusNode.context != null) {
+        _searchFieldFocusNode.requestFocus();
       }
     });
   }
 
   @override
   void dispose() {
-    _searchBarFocusNode.dispose();
+    _query.dispose();
+    _searchFieldFocusNode.dispose();
     _firstResultFocusNode.dispose();
     super.dispose();
+  }
+
+  bool get _isTouch => DeviceDetector.inputKindOf(context) == InputKind.touch;
+
+  /// Goes back to the films on the page and to the query they answer.
+  void _cancelTyping() {
+    switch (context.read<SearchCubit>().state) {
+      case SearchInitial():
+        _query.clear();
+      case SearchSuccess(:final query) || SearchFailure(:final query):
+        _query.text = query;
+      case SearchLoading():
+    }
+    _searchFieldFocusNode.unfocus();
+  }
+
+  void _clear() {
+    _query.clear();
+    context.read<SearchCubit>().search('');
+    _searchFieldFocusNode.requestFocus();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    ShellFocusScope.registerEntry(context, AppTab.search, _searchBarFocusNode);
+    ShellFocusScope.registerEntry(
+      context,
+      AppTab.search,
+      _searchFieldFocusNode,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final suggestionsTitle = widget.isDemo
+        ? l10n.homeOpenMovies
+        : l10n.homePopular;
+    final hasKeyboard = _isTouch && ResponsiveLayout.of(context).isCompact;
     return Scaffold(
-      backgroundColor: AppColors.transparent,
-      body: ColoredBox(
-        color: AppColors.backgroundDeep,
-        child: SafeArea(
-          bottom: false,
-          child: FocusTraversalGroup(
-            child: _EscapeReturnsToSearchBar(
-              searchBarFocusNode: _searchBarFocusNode,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _SearchHeader(
-                    searchBarFocusNode: _searchBarFocusNode,
-                    firstResultFocusNode: _firstResultFocusNode,
-                  ),
-                  Expanded(
-                    child: _SearchResults(
+      backgroundColor: AppColors.background,
+      body: ScreenLight(
+        child: FocusTraversalGroup(
+          child: _EscapeReturnsToField(
+            searchFieldFocusNode: _searchFieldFocusNode,
+            child: ListenableBuilder(
+              listenable: _searchFieldFocusNode,
+              builder: (context, _) {
+                final isTyping = hasKeyboard && _searchFieldFocusNode.hasFocus;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _SearchHeader(
+                      onCancel: isTyping ? _cancelTyping : null,
+                      controller: _query,
+                      searchFieldFocusNode: _searchFieldFocusNode,
                       firstResultFocusNode: _firstResultFocusNode,
                     ),
-                  ),
-                ],
-              ),
+                    Expanded(
+                      child: SearchResults(
+                        firstResultFocusNode: _firstResultFocusNode,
+                        suggestionsTitle: suggestionsTitle,
+                        isDense: isTyping,
+                        onClear: _clear,
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -88,22 +125,22 @@ class _SearchLayoutState extends State<SearchLayout> {
   }
 }
 
-/// Escape or Back from the results returns to the search bar; from the
-/// search bar it leaves Search for Home.
-class _EscapeReturnsToSearchBar extends StatelessWidget {
-  const _EscapeReturnsToSearchBar({
-    required this.searchBarFocusNode,
+/// Escape or Back from the results returns to the search field; from the
+/// search field it leaves Search for Home.
+class _EscapeReturnsToField extends StatelessWidget {
+  const _EscapeReturnsToField({
+    required this.searchFieldFocusNode,
     required this.child,
   });
 
-  final FocusNode searchBarFocusNode;
+  final FocusNode searchFieldFocusNode;
   final Widget child;
 
   void _onEscape(BuildContext context) {
-    if (searchBarFocusNode.hasPrimaryFocus) {
+    if (searchFieldFocusNode.hasPrimaryFocus) {
       context.popOrGoHome();
     } else {
-      searchBarFocusNode.requestFocus();
+      searchFieldFocusNode.requestFocus();
     }
   }
 
@@ -123,235 +160,67 @@ class _EscapeReturnsToSearchBar extends StatelessWidget {
 
 class _SearchHeader extends StatelessWidget {
   const _SearchHeader({
-    required this.searchBarFocusNode,
+    required this.controller,
+    required this.searchFieldFocusNode,
     required this.firstResultFocusNode,
+    required this.onCancel,
   });
 
-  final FocusNode searchBarFocusNode;
+  final TextEditingController controller;
+  final FocusNode searchFieldFocusNode;
   final FocusNode firstResultFocusNode;
+  final VoidCallback? onCancel;
 
-  void _focusFirstResult() {
-    if (firstResultFocusNode.context != null) {
+  /// Goes to the first film found, or to whatever the page shows instead.
+  void _leaveDownwards() {
+    // A node keeps the context of a widget that has left the page.
+    if (firstResultFocusNode.context?.mounted ?? false) {
       firstResultFocusNode.requestFocus();
+    } else {
+      FocusManager.instance.primaryFocus?.focusInDirection(
+        TraversalDirection.down,
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final r = ResponsiveLayout.of(context);
-    final gap = r.scaled(AppSpacing.md);
-
+    final layout = ResponsiveLayout.of(context);
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.arrowDown): _focusFirstResult,
+        const SingleActivator(LogicalKeyboardKey.arrowDown): _leaveDownwards,
       },
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          r.horizontalPadding,
-          gap,
-          r.horizontalPadding,
-          r.scaled(AppSpacing.lg),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Search',
-              style: r.scaleText(
-                AppTextStyles.displayLarge.copyWith(
-                  fontSize: 26, // design-literal: one-off heading size
-                ),
+        padding:
+            layout.pageMargins +
+            EdgeInsets.only(
+              top: math.max(
+                MediaQuery.paddingOf(context).top + AppSpacing.sm,
+                layout.isCompact ? 48 : 52,
               ),
             ),
-            SizedBox(height: gap),
-            AppSearchBar(
-              focusNode: searchBarFocusNode,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                context.l10n.searchTitle,
+                style: layout.isCompact
+                    ? AppTextStyles.screen
+                    : AppTextStyles.screenLarge,
+              ),
+            ),
+            SizedBox(height: layout.isCompact ? AppSpacing.xl : 18),
+            SearchField(
+              controller: controller,
+              focusNode: searchFieldFocusNode,
               onSubmit: context.read<SearchCubit>().search,
+              onCancel: onCancel,
             ),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _SearchResults extends StatelessWidget {
-  const _SearchResults({required this.firstResultFocusNode});
-
-  final FocusNode firstResultFocusNode;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = ResponsiveLayout.of(context);
-
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: r.horizontalPadding),
-      child: BlocBuilder<SearchCubit, SearchState>(
-        builder: (context, state) => switch (state) {
-          SearchInitial() => const _FindMoviesHint(),
-          SearchLoading() => const _SearchShimmer(),
-          SearchFailure(:final message) => ErrorStateView(
-            message: message,
-            onRetry: context.read<SearchCubit>().retry,
-          ),
-          SearchSuccess(:final results, :final query) when results.isEmpty =>
-            EmptyStateView(
-              icon: Icons.search_off_rounded,
-              title: 'No results for “$query”',
-              description: 'Check the spelling or try another title.',
-            ),
-          SearchSuccess(:final results) => _ResultsList(
-            results: results,
-            firstResultFocusNode: firstResultFocusNode,
-          ),
-        },
-      ),
-    );
-  }
-}
-
-class _FindMoviesHint extends StatelessWidget {
-  const _FindMoviesHint();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Text(
-        'Find movies',
-        style: AppTextStyles.base.copyWith(color: AppColors.textSecondary),
-        textAlign: TextAlign.center,
-      ),
-    );
-  }
-}
-
-class _ResultsList extends StatefulWidget {
-  const _ResultsList({
-    required this.results,
-    required this.firstResultFocusNode,
-  });
-
-  final List<TmdbMovie> results;
-  final FocusNode firstResultFocusNode;
-
-  @override
-  State<_ResultsList> createState() => _ResultsListState();
-}
-
-class _ResultsListState extends State<_ResultsList> {
-  // Cards built after the first frame are scrolled into view rather than
-  // arriving with the results, so they appear without an entrance.
-  bool _firstFrameShown = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _firstFrameShown = true,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final r = ResponsiveLayout.of(context);
-    final results = widget.results;
-
-    return ListView.separated(
-      padding: EdgeInsets.only(
-        top: AppSpacing.lg + _focusLiftPadding,
-        bottom: MediaQuery.paddingOf(context).bottom,
-      ),
-      itemCount: results.length,
-      separatorBuilder: (context, index) =>
-          SizedBox(height: r.scaled(AppSpacing.md)),
-      itemBuilder: (context, index) => Padding(
-        padding: const EdgeInsets.all(_focusLiftPadding),
-        child: StaggeredEntrance(
-          index: index,
-          enabled: !_firstFrameShown,
-          child: _ResultCard(
-            movie: results[index],
-            focusNode: index == 0 ? widget.firstResultFocusNode : null,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ResultCard extends StatelessWidget {
-  const _ResultCard({required this.movie, this.focusNode});
-
-  final TmdbMovie movie;
-  final FocusNode? focusNode;
-
-  @override
-  Widget build(BuildContext context) {
-    return FocusableLiftCard(
-      focusNode: focusNode,
-      onTap: () => context.push(AppRoutes.detail(movie.id)),
-      borderRadius: BorderRadius.circular(
-        ResponsiveLayout.of(context).scaled(SearchResultCard.radius),
-      ),
-      child: SearchResultCard(movie: movie),
-    );
-  }
-}
-
-class _SearchShimmer extends StatelessWidget {
-  const _SearchShimmer();
-
-  static const int _rowCount = 4;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = ResponsiveLayout.of(context);
-    final gap = r.scaled(AppSpacing.md);
-
-    return ShimmerGroup(
-      child: ListView.builder(
-        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-        itemCount: _rowCount,
-        itemBuilder: (context, index) => Padding(
-          padding: EdgeInsets.only(bottom: gap),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ShimmerBox(
-                width: r.scaled(SearchResultCard.posterSize.width),
-                height: r.scaled(SearchResultCard.posterSize.height),
-                radius: r.scaled(AppRadius.md),
-              ),
-              SizedBox(width: gap),
-              const Expanded(child: _ShimmerTextLines()),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ShimmerTextLines extends StatelessWidget {
-  const _ShimmerTextLines();
-
-  @override
-  Widget build(BuildContext context) {
-    final r = ResponsiveLayout.of(context);
-    final gap = r.scaled(AppSpacing.sm);
-    final titleBar = r.scaled(AppTextStyles.titleMedium.fontSize!);
-    final detailBar = r.scaled(AppTextStyles.bodyMedium.fontSize!);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ShimmerBox(height: titleBar, width: double.infinity),
-        SizedBox(height: gap),
-        ShimmerBox(height: detailBar, width: r.scaled(80)),
-        SizedBox(height: gap),
-        ShimmerBox(height: detailBar, width: double.infinity),
-      ],
     );
   }
 }

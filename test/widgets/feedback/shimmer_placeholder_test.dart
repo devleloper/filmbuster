@@ -29,7 +29,7 @@ void main() {
       final filter = tester.widget<ColorFiltered>(find.byType(ColorFiltered));
       expect(
         filter.colorFilter,
-        const ColorFilter.mode(AppColors.glassSurfaceStrong, BlendMode.srcIn),
+        const ColorFilter.mode(AppColors.surfaceRaised, BlendMode.srcIn),
       );
     });
   });

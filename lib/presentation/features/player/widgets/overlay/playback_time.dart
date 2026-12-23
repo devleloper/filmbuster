@@ -1,46 +1,57 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../../../l10n/l10n.dart';
 import '../../../../theme/app_theme.dart';
 
+/// How far playback is and how long the film runs; a screen reader hears both
+/// as one label.
 class PlaybackTime extends StatelessWidget {
   const PlaybackTime({
     super.key,
     required this.position,
     required this.duration,
-    required this.fontSize,
-    this.spread = false,
-    this.overflow = TextOverflow.ellipsis,
-  });
+  }) : _toEdges = false;
+
+  /// The position on the left and the length on the right of the line.
+  const PlaybackTime.toEdges({
+    super.key,
+    required this.position,
+    required this.duration,
+  }) : _toEdges = true;
 
   final String position;
   final String duration;
-  final double fontSize;
+  final bool _toEdges;
 
-  /// Puts the position at the start and the duration at the end of the line.
-  final bool spread;
-  final TextOverflow overflow;
+  static const _enSpace = '\u2002';
 
   @override
   Widget build(BuildContext context) {
-    final style = AppTextStyles.base.copyWith(
-      fontSize: fontSize,
-      // Keeps the digits from shifting as they change.
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    Text line(String text) => Text(
-      text,
-      style: style,
-      maxLines: 1,
-      softWrap: false,
-      overflow: overflow,
-    );
-
     return Semantics(
-      label: 'Elapsed $position of $duration',
+      label: context.l10n.playerElapsed(position, duration),
       excludeSemantics: true,
-      child: spread
-          ? Row(children: [line(position), const Spacer(), line(duration)])
-          : line('$position / $duration'),
+      child: _toEdges
+          ? Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              spacing: AppSpacing.sm,
+              children: [
+                Flexible(child: _line(position)),
+                Flexible(child: _line(duration, color: AppColors.textCaption)),
+              ],
+            )
+          : _line('$position$_enSpace /$_enSpace $duration'),
     );
   }
+
+  /// Very large text shrinks to the room there is: a time cut short would be
+  /// wrong.
+  static Widget _line(String text, {Color? color}) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(
+      text,
+      style: AppTextStyles.time.copyWith(color: color),
+      maxLines: 1,
+      softWrap: false,
+    ),
+  );
 }

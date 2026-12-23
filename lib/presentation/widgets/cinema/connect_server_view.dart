@@ -15,11 +15,13 @@ import '../../theme/app_theme.dart';
 import '../app_buttons.dart';
 import '../app_text_field.dart';
 import '../feedback/app_loading_indicator.dart';
+import '../glass_sheet.dart';
+import '../glass_surface.dart';
 import '../text_link.dart';
 
 enum _StepStatus { pending, running, done, failed }
 
-/// Full-screen or modal flow for entering, validating, and probing a
+/// Page or sheet for entering, validating, and probing a
 /// Filmbuster server address before entering Cinema mode.
 class ConnectServerView extends StatefulWidget {
   const ConnectServerView({
@@ -33,6 +35,7 @@ class ConnectServerView extends StatefulWidget {
     this.sameOriginUri,
     this.checklistDelay = AppDurations.statusDelay,
     this.showBackToDemo = true,
+    this.inSheet = false,
   });
 
   final ServerProber prober;
@@ -40,7 +43,7 @@ class ConnectServerView extends StatefulWidget {
   onConnected;
   final VoidCallback onBackToDemo;
   final Uri? initialAddress;
-  final String? initialError;
+  final ServerProbeFailure? initialError;
 
   /// When `true`, skips the address field and probes [sameOriginUri] directly.
   final bool sameOriginMode;
@@ -51,6 +54,9 @@ class ConnectServerView extends StatefulWidget {
 
   /// Whether to show the "Back to Demo" secondary button.
   final bool showBackToDemo;
+
+  /// Whether the view fills a sheet instead of a page.
+  final bool inSheet;
 
   @override
   State<ConnectServerView> createState() => _ConnectServerViewState();
@@ -76,9 +82,7 @@ class _ConnectServerViewState extends State<ConnectServerView> {
   _StepStatus _healthStatus = _StepStatus.pending;
   _StepStatus _capabilitiesStatus = _StepStatus.pending;
 
-  ServerProbeErrorKind? _probeErrorKind;
-  String? _probeReportedVersion;
-  String? _initialErrorMessage;
+  ServerProbeFailure? _probeFailure;
 
   @override
   void initState() {
@@ -86,7 +90,7 @@ class _ConnectServerViewState extends State<ConnectServerView> {
     _controller = TextEditingController(
       text: widget.initialAddress?.toString() ?? '',
     );
-    _initialErrorMessage = widget.initialError;
+    _probeFailure = widget.initialError;
     if (widget.sameOriginMode && widget.sameOriginUri != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _probeUri(widget.sameOriginUri!);
@@ -116,7 +120,9 @@ class _ConnectServerViewState extends State<ConnectServerView> {
     setState(() {
       _validationError = switch (validation) {
         ServerAddressValid() => null,
-        ServerAddressInvalid(:final message) => message,
+        ServerAddressInvalid(:final problem) => context.l10n.addressProblem(
+          problem,
+        ),
       };
     });
   }
@@ -141,20 +147,18 @@ class _ConnectServerViewState extends State<ConnectServerView> {
 
     final validation = ServerAddressValidator.validate(_controller.text);
     switch (validation) {
-      case ServerAddressInvalid(:final message):
+      case ServerAddressInvalid(:final problem):
         setState(() {
           _hasValidationError = true;
-          _validationError = message;
-          _probeErrorKind = null;
-          _initialErrorMessage = null;
+          _validationError = context.l10n.addressProblem(problem);
+          _probeFailure = null;
         });
         _fieldFocusNode.requestFocus();
       case ServerAddressValid(:final uri):
         setState(() {
           _hasValidationError = false;
           _validationError = null;
-          _probeErrorKind = null;
-          _initialErrorMessage = null;
+          _probeFailure = null;
         });
         await _probeUri(uri);
     }
@@ -167,9 +171,7 @@ class _ConnectServerViewState extends State<ConnectServerView> {
 
     setState(() {
       _isChecking = true;
-      _probeErrorKind = null;
-      _probeReportedVersion = null;
-      _initialErrorMessage = null;
+      _probeFailure = null;
       _healthStatus = _StepStatus.running;
       _capabilitiesStatus = _StepStatus.pending;
       _showChecklist = widget.checklistDelay <= Duration.zero;
@@ -215,9 +217,7 @@ class _ConnectServerViewState extends State<ConnectServerView> {
           _isChecking = false;
           _healthStatus = _StepStatus.done;
           _capabilitiesStatus = _StepStatus.done;
-          _probeErrorKind = null;
-          _probeReportedVersion = null;
-          _initialErrorMessage = null;
+          _probeFailure = null;
         });
         unawaited(
           SemanticsService.sendAnnouncement(
@@ -227,8 +227,8 @@ class _ConnectServerViewState extends State<ConnectServerView> {
           ),
         );
         widget.onConnected(normalizedUri, capabilities);
-      case ServerProbeFailure(:final kind, :final reportedVersion):
-        if (kind == ServerProbeErrorKind.cancelled) {
+      case final ServerProbeFailure failure:
+        if (failure.kind == ServerProbeErrorKind.cancelled) {
           setState(() {
             _isChecking = false;
             _showChecklist = false;
@@ -242,9 +242,7 @@ class _ConnectServerViewState extends State<ConnectServerView> {
           } else if (_capabilitiesStatus == _StepStatus.running) {
             _capabilitiesStatus = _StepStatus.failed;
           }
-          _probeErrorKind = kind;
-          _probeReportedVersion = reportedVersion;
-          _initialErrorMessage = null;
+          _probeFailure = failure;
         });
         _primaryFocusNode.requestFocus();
     }
@@ -253,138 +251,155 @@ class _ConnectServerViewState extends State<ConnectServerView> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final r = ResponsiveLayout.of(context);
-    final probeError = _probeErrorKind != null
-        ? _errorCopyFor(l10n, _probeErrorKind!, _probeReportedVersion)
-        : _initialErrorMessage != null
-        ? _ProbeErrorCopy(
-            title: l10n.probeUnreachableTitle,
-            explanation: _initialErrorMessage!,
-          )
-        : null;
+    final probeError = switch (_probeFailure) {
+      final failure? => _errorCopyFor(l10n, failure),
+      null => null,
+    };
     final primaryLabel = _isChecking
         ? l10n.actionCancel
         : probeError != null
         ? l10n.actionTryAgain
         : l10n.connectAction;
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(
-        horizontal: r.horizontalPadding,
-        vertical: AppSpacing.xxl,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: ResponsiveLayout.maxTextWidth,
+    final secondaryAction = widget.showBackToDemo
+        ? SecondaryButton(
+            onPressed: widget.onBackToDemo,
+            child: Text(l10n.connectBackToDemo),
+          )
+        : null;
+    final form = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!widget.sameOriginMode) ...[
+          AppTextField(
+            controller: _controller,
+            focusNode: _fieldFocusNode,
+            label: l10n.connectServerAddressLabel,
+            hintText: l10n.connectServerAddressHint,
+            helperText: l10n.connectServerAddressHelper,
+            errorText: _validationError,
+            keyboardType: TextInputType.url,
+            textInputAction: TextInputAction.go,
+            autocorrect: false,
+            enableSuggestions: false,
+            readOnly: _isChecking,
+            onChanged: _onAddressChanged,
+            onSubmitted: (_) => _onPrimaryPressed(),
           ),
+          AppSpacing.vGapXl,
+        ],
+        if (_showChecklist && _isChecking) ...[
+          _Checklist(health: _healthStatus, capabilities: _capabilitiesStatus),
+          AppSpacing.vGapXl,
+        ],
+        if (probeError != null) ...[_ProbeError(probeError), AppSpacing.vGapXl],
+        PrimaryButton(
+          focusNode: _primaryFocusNode,
+          autofocus: probeError != null,
+          onPressed: _onPrimaryPressed,
+          child: Text(primaryLabel),
+        ),
+        if (secondaryAction != null) ...[AppSpacing.vGapMd, secondaryAction],
+        AppSpacing.vGapSm,
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextLink(
+            label: l10n.connectGuideLink,
+            onTap: ExternalUrl.onTapFor(_setupGuideUri),
+            semanticHint: ExternalUrl.semanticHint,
+          ),
+        ),
+      ],
+    );
+    final description = widget.sameOriginMode
+        ? l10n.connectSameOriginBody
+        : l10n.connectEnterAddressBody;
+
+    return widget.inSheet
+        ? _SheetFrame(
+            title: l10n.connectTitle,
+            description: description,
+            form: form,
+          )
+        : _PageFrame(
+            title: l10n.connectTitle,
+            description: description,
+            form: form,
+          );
+  }
+}
+
+/// The form on a frosted panel under a screen heading.
+class _PageFrame extends StatelessWidget {
+  const _PageFrame({
+    required this.title,
+    required this.description,
+    required this.form,
+  });
+
+  final String title;
+  final String description;
+  final Widget form;
+
+  /// Distance above the heading as a share of the page, so that the form
+  /// moves up when a keyboard takes the lower part.
+  static const double _topShare = 0.185;
+
+  static const double _headingGap = 34;
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = ResponsiveLayout.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: EdgeInsets.only(
+          left: layout.stillMargin,
+          top: constraints.maxHeight * _topShare,
+          right: layout.trailingMargin,
+          bottom: AppSpacing.xxl + MediaQuery.paddingOf(context).bottom,
+        ),
+        child: SizedBox(
+          width: double.infinity,
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const ExcludeSemantics(
-                child: Icon(
-                  Icons.dns_rounded,
-                  size: AppSizes.iconXl,
-                  color: AppColors.primaryYellow,
+              Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: layout.isCompact
+                      ? AppTextStyles.screen
+                      : AppTextStyles.screenLarge,
                 ),
               ),
-              AppSpacing.vGapLg,
-              Text(l10n.connectTitle, style: AppTextStyles.headlineMedium),
-              AppSpacing.vGapLg,
-              Text(
-                widget.sameOriginMode
-                    ? l10n.connectSameOriginBody
-                    : l10n.connectEnterAddressBody,
-                style: AppTextStyles.bodyMedium,
+              const SizedBox(height: _headingGap),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: ResponsiveLayout.maxTextWidth,
+                ),
+                child: Text(
+                  description,
+                  style: AppTextStyles.body.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
               ),
-              if (!widget.sameOriginMode) ...[
-                AppSpacing.vGapLg,
-                AppTextField(
-                  controller: _controller,
-                  focusNode: _fieldFocusNode,
-                  label: l10n.connectServerAddressLabel,
-                  hintText: l10n.connectServerAddressHint,
-                  helperText: l10n.connectServerAddressHelper,
-                  errorText: _validationError,
-                  keyboardType: TextInputType.url,
-                  textInputAction: TextInputAction.go,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  readOnly: _isChecking,
-                  onChanged: _onAddressChanged,
-                  onSubmitted: (_) => _onPrimaryPressed(),
-                ),
-              ],
-              if (_showChecklist && _isChecking) ...[
-                AppSpacing.vGapLg,
-                Semantics(
-                  liveRegion: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: AppSpacing.sm,
-                    children: [
-                      _ChecklistRow(
-                        label: l10n.connectStepReaching,
-                        status: _healthStatus,
-                      ),
-                      _ChecklistRow(
-                        label: l10n.connectStepCapabilities,
-                        status: _capabilitiesStatus,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              if (probeError case final error?) ...[
-                AppSpacing.vGapLg,
-                Semantics(
-                  liveRegion: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: AppSpacing.xxs,
-                    children: [
-                      Text(
-                        error.title,
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        error.explanation,
-                        style: AppTextStyles.caption.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
               AppSpacing.vGapXxl,
-              Wrap(
-                spacing: AppSpacing.md,
-                runSpacing: AppSpacing.sm,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  PrimaryButton(
-                    focusNode: _primaryFocusNode,
-                    autofocus: probeError != null,
-                    onPressed: _onPrimaryPressed,
-                    child: Text(primaryLabel),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppSizes.dialogMaxWidth,
+                ),
+                child: GlassSurface(
+                  tint: GlassTint.dense,
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.xl,
+                    AppSpacing.xl,
+                    AppSpacing.xl,
+                    AppSpacing.md,
                   ),
-                  if (widget.showBackToDemo)
-                    SecondaryButton(
-                      onPressed: widget.onBackToDemo,
-                      child: Text(l10n.connectBackToDemo),
-                    ),
-                ],
-              ),
-              AppSpacing.vGapLg,
-              TextLink(
-                label: l10n.connectGuideLink,
-                onTap: ExternalUrl.onTapFor(_setupGuideUri),
-                semanticHint: ExternalUrl.semanticHint,
+                  child: form,
+                ),
               ),
             ],
           ),
@@ -392,6 +407,84 @@ class _ConnectServerViewState extends State<ConnectServerView> {
       ),
     );
   }
+}
+
+/// The form inside a sheet that already has a title.
+class _SheetFrame extends StatelessWidget {
+  const _SheetFrame({
+    required this.title,
+    required this.description,
+    required this.form,
+  });
+
+  final String title;
+  final String description;
+  final Widget form;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: GlassSheet.listPadding,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(title, style: AppTextStyles.action),
+        ),
+        AppSpacing.vGapSm,
+        Text(
+          description,
+          style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+        ),
+        AppSpacing.vGapXl,
+        form,
+      ],
+    ),
+  );
+}
+
+/// The steps of a check that takes long enough to notice.
+class _Checklist extends StatelessWidget {
+  const _Checklist({required this.health, required this.capabilities});
+
+  final _StepStatus health;
+  final _StepStatus capabilities;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpacing.sm,
+      children: [
+        _ChecklistRow(label: context.l10n.connectStepReaching, status: health),
+        _ChecklistRow(
+          label: context.l10n.connectStepCapabilities,
+          status: capabilities,
+        ),
+      ],
+    ),
+  );
+}
+
+class _ProbeError extends StatelessWidget {
+  const _ProbeError(this.copy);
+
+  final _ProbeErrorCopy copy;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpacing.xxs,
+      children: [
+        Text(copy.title, style: AppTextStyles.label),
+        Text(copy.explanation, style: AppTextStyles.note),
+      ],
+    ),
+  );
 }
 
 class _ChecklistRow extends StatelessWidget {
@@ -419,7 +512,7 @@ class _ChecklistRow extends StatelessWidget {
       _StepStatus.done => const Icon(
         Icons.check_rounded,
         size: AppSizes.iconSm,
-        color: AppColors.primaryYellow,
+        color: AppColors.accent,
       ),
       _StepStatus.failed => const Icon(
         Icons.close_rounded,
@@ -432,7 +525,7 @@ class _ChecklistRow extends StatelessWidget {
       spacing: AppSpacing.md,
       children: [
         leading,
-        Expanded(child: Text(label, style: AppTextStyles.bodyMedium)),
+        Expanded(child: Text(label, style: AppTextStyles.note)),
       ],
     );
   }
@@ -447,9 +540,8 @@ class _ProbeErrorCopy {
 
 _ProbeErrorCopy _errorCopyFor(
   AppLocalizations l10n,
-  ServerProbeErrorKind kind,
-  String? reportedVersion,
-) => switch (kind) {
+  ServerProbeFailure failure,
+) => switch (failure.kind) {
   ServerProbeErrorKind.unreachable ||
   ServerProbeErrorKind.cancelled => _ProbeErrorCopy(
     title: l10n.probeUnreachableTitle,
@@ -474,7 +566,7 @@ _ProbeErrorCopy _errorCopyFor(
   ServerProbeErrorKind.versionTooOld => _ProbeErrorCopy(
     title: l10n.probeVersionTooOldTitle,
     explanation: l10n.probeVersionTooOldBody(
-      reportedVersion ?? l10n.probeOlderVersionFallback,
+      failure.reportedVersion ?? l10n.probeOlderVersionFallback,
     ),
   ),
   ServerProbeErrorKind.refusedDevice => _ProbeErrorCopy(

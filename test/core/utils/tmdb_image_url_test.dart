@@ -21,7 +21,6 @@ void main() {
 
     test('never builds a network URL for a bundled path', () {
       expect(TmdbImageUrl.build(path, size: TmdbImageSize.w500), isNull);
-      expect(TmdbImageUrl.backdrop(path), isNull);
     });
   });
 
@@ -31,16 +30,20 @@ void main() {
         TmdbImageUrl.build('/abc.jpg', size: TmdbImageSize.w500),
         'https://image.tmdb.org/t/p/w500/abc.jpg',
       );
-      expect(
-        TmdbImageUrl.backdrop('/b.jpg'),
-        'https://image.tmdb.org/t/p/w780/b.jpg',
-      );
     });
 
     test('returns null for a missing or empty path', () {
       expect(TmdbImageUrl.build(null, size: TmdbImageSize.w500), isNull);
       expect(TmdbImageUrl.build('', size: TmdbImageSize.w500), isNull);
     });
+  });
+
+  test('TmdbImageUrl.backdropSizeFor picks the smallest size that covers the '
+      'width and stops at w1280', () {
+    expect(TmdbImageUrl.backdropSizeFor(228), TmdbImageSize.w300);
+    expect(TmdbImageUrl.backdropSizeFor(301), TmdbImageSize.w780);
+    expect(TmdbImageUrl.backdropSizeFor(781), TmdbImageSize.w1280);
+    expect(TmdbImageUrl.backdropSizeFor(2564), TmdbImageSize.w1280);
   });
 
   group('TmdbImageUrl.posterSizeFor', () {

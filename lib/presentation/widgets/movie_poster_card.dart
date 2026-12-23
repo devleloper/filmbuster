@@ -2,26 +2,31 @@ import 'package:flutter/widgets.dart';
 
 import '../../core/utils/responsive.dart';
 import '../../domain/models/tmdb_movie.dart';
+import '../../l10n/l10n.dart';
 import '../theme/app_theme.dart';
 import 'app_progress_bar.dart';
 import 'focusable_lift_card.dart';
 import 'media_image.dart';
+import 'meta_line.dart';
 import 'no_poster_placeholder.dart';
-import 'rating_label.dart';
 
-/// A movie's poster above its title, rating and release year, sized for the
-/// current breakpoint and text scale.
+/// A movie's poster with its title and facts below, sized for the current
+/// window class.
 class MoviePosterCard extends StatelessWidget {
   const MoviePosterCard({
     super.key,
     required this.movie,
     required this.onTap,
+    this.showFacts = true,
     this.progress,
     this.progressSemanticLabel,
   });
 
   final TmdbMovie movie;
   final VoidCallback onTap;
+
+  /// Whether year and length stand under the title.
+  final bool showFacts;
 
   /// Optional watch progress (`0.0..1.0`); rendered as an inset bar at the
   /// bottom of the poster when between 2% and 95%.
@@ -31,153 +36,157 @@ class MoviePosterCard extends StatelessWidget {
   /// "12 minutes left").
   final String? progressSemanticLabel;
 
-  static const int _titleMaxLines = 2;
+  static const double _captionGap = AppSpacing.md;
+  static const double _factsGap = AppSpacing.xxs;
+  static const int _titleLines = 2;
+
+  /// Height of a card whose title takes all its lines.
+  static double heightOf(BuildContext context, {bool showFacts = true}) {
+    final layout = ResponsiveLayout.of(context);
+    final title = AppTextStyles.lineHeightOf(context, _titleStyle(layout));
+    final facts = AppTextStyles.lineHeightOf(context, _factsStyle(layout));
+    return layout.posterCardHeight +
+        _captionGap +
+        _titleLines * title +
+        (showFacts ? _factsGap + facts : 0);
+  }
+
+  static TextStyle _titleStyle(ResponsiveLayout layout) => layout.isCompact
+      ? AppTextStyles.posterTitleSmall
+      : AppTextStyles.posterTitle;
+
+  static TextStyle _factsStyle(ResponsiveLayout layout) => layout.isCompact
+      ? AppTextStyles.posterFactsSmall
+      : AppTextStyles.posterFacts;
+
   static const double _minVisibleProgress = 0.02;
   static const double _maxVisibleProgress = 0.95;
 
-  static const _border = Border.fromBorderSide(
-    BorderSide(color: AppColors.border),
-  );
+  double? get _visibleProgress => switch (progress) {
+    final value?
+        when value >= _minVisibleProgress && value <= _maxVisibleProgress =>
+      value,
+    _ => null,
+  };
 
-  static TextStyle _titleStyle(ResponsiveLayout r) =>
-      r.scaleText(AppTextStyles.captionStrong);
-
-  static TextStyle _detailStyle(ResponsiveLayout r) =>
-      r.scaleText(AppTextStyles.caption);
-
-  static EdgeInsets _captionPadding(ResponsiveLayout r) => EdgeInsets.symmetric(
-    horizontal: r.scaled(AppSpacing.sm),
-    vertical: r.scaled(AppSpacing.xxs),
-  );
-
-  /// Card height for the current breakpoint and text scale. The caption
-  /// always reserves two title lines, so cards in a row line up.
-  static double heightFor(BuildContext context) {
-    final r = ResponsiveLayout.of(context);
-    final caption =
-        _captionPadding(r).vertical +
-        AppTextStyles.lineHeightOf(context, _titleStyle(r)) * _titleMaxLines +
-        r.scaled(AppSpacing.xxxs) +
-        AppTextStyles.lineHeightOf(context, _detailStyle(r));
-    return (_border.dimensions.vertical + r.posterCardHeight + caption)
-        .ceilToDouble();
-  }
-
-  bool get _showsProgress {
-    final value = progress;
-    return value != null &&
-        value >= _minVisibleProgress &&
-        value <= _maxVisibleProgress;
+  /// Moving focus scrolls no further than to the poster, which leaves the
+  /// title under it below the edge of the page. A poster that is out of sight
+  /// stays there: focus came back to it from another screen or window.
+  void _revealCaption(BuildContext context, double posterHeight) {
+    final page = Scrollable.maybeOf(context, axis: Axis.vertical);
+    if (page == null) return;
+    final card = context.findRenderObject()! as RenderBox;
+    final window = page.context.findRenderObject()! as RenderBox;
+    final top = card.localToGlobal(Offset.zero, ancestor: window).dy;
+    final isPosterInView = top + posterHeight < window.size.height + 1;
+    if (!isPosterInView) return;
+    Scrollable.ensureVisible(
+      context,
+      alignment: 1,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final r = ResponsiveLayout.of(context);
-    final radius = Radius.circular(r.scaled(AppRadius.lg));
-    final width = r.posterCardWidth;
-    final showsProgress = _showsProgress;
-    final progressValue = progress;
-    final progressLabel = progressSemanticLabel;
+    final layout = ResponsiveLayout.of(context);
+    final width = layout.posterCardWidth;
+    final height = layout.posterCardHeight;
+    final visibleProgress = _visibleProgress;
 
-    return FocusableLiftCard(
+    final radius = layout.isCompact
+        ? AppRadius.cardAll
+        : AppRadius.cardLargeAll;
+
+    final poster = FocusableLiftCard(
       onTap: onTap,
-      borderRadius: BorderRadius.all(radius),
+      borderRadius: radius,
+      semanticLabel: [
+        movie.title,
+        ?movie.releaseYear?.toString(),
+        if (visibleProgress != null) ?progressSemanticLabel,
+      ].join(', '),
       child: Container(
         width: width,
-        height: heightFor(context),
-        decoration: BoxDecoration(
-          color: AppColors.glassSurfaceStrong,
-          borderRadius: BorderRadius.all(radius),
-          border: _border,
+        height: height,
+        foregroundDecoration: BoxDecoration(
+          borderRadius: radius,
+          border: const Border.fromBorderSide(
+            BorderSide(color: AppColors.posterBorder),
+          ),
         ),
-        child: Stack(
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.vertical(top: radius),
-                  child: SizedBox(
-                    width: width,
-                    height: r.posterCardHeight,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        MediaImage(
-                          path: movie.posterPath,
-                          width: width,
-                          height: r.posterCardHeight,
-                          fallback: NoPosterPlaceholder(
-                            width: width,
-                            height: r.posterCardHeight,
-                          ),
-                        ),
-                        if (showsProgress && progressValue != null)
-                          Positioned(
-                            left: AppSpacing.xs,
-                            right: AppSpacing.xs,
-                            bottom: AppSpacing.xs,
-                            child: ExcludeSemantics(
-                              child: AppProgressBar(value: progressValue),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              MediaImage(
+                path: movie.posterPath,
+                width: width,
+                height: height,
+                fallback: NoPosterPlaceholder(
+                  title: movie.title,
+                  width: width,
+                  height: height,
                 ),
-                Padding(
-                  padding: _captionPadding(r),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: r.scaled(AppSpacing.xxxs),
-                    children: [
-                      Text(
-                        movie.title,
-                        maxLines: _titleMaxLines,
-                        overflow: TextOverflow.ellipsis,
-                        style: _titleStyle(r),
-                      ),
-                      _Details(movie: movie, style: _detailStyle(r)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (showsProgress && progressLabel != null)
-              Positioned.fill(
-                child: IgnorePointer(child: Semantics(label: progressLabel)),
               ),
-          ],
+              if (visibleProgress != null)
+                Positioned(
+                  left: AppSpacing.sm,
+                  right: AppSpacing.sm,
+                  bottom: AppSpacing.sm,
+                  child: AppProgressBar(value: visibleProgress),
+                ),
+            ],
+          ),
         ),
       ),
     );
-  }
-}
 
-class _Details extends StatelessWidget {
-  const _Details({required this.movie, required this.style});
-
-  final TmdbMovie movie;
-  final TextStyle style;
-
-  @override
-  Widget build(BuildContext context) {
-    final rating = movie.voteAverage;
-    final year = movie.releaseYear;
-
-    return Row(
-      spacing: AppSpacing.xs,
-      children: [
-        if (rating != null)
-          RatingLabel(
-            rating: rating,
-            style: style.copyWith(color: AppColors.textPrimary),
+    return SizedBox(
+      width: width,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            includeSemantics: false,
+            onFocusChange: (focused) {
+              if (focused) _revealCaption(context, height);
+            },
+            child: poster,
           ),
-        if (year != null)
-          Flexible(
-            child: Text('$year', overflow: TextOverflow.ellipsis, style: style),
+          const SizedBox(height: _captionGap),
+          // The poster already carries these texts for screen readers.
+          GestureDetector(
+            onTap: onTap,
+            excludeFromSemantics: true,
+            child: ExcludeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: _factsGap,
+                children: [
+                  Text(
+                    movie.title,
+                    style: _titleStyle(layout),
+                    maxLines: _titleLines,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (showFacts)
+                    MetaLine.of(
+                      movie,
+                      context.l10n,
+                      style: _factsStyle(layout),
+                      spaces: 3,
+                      maxLines: 1,
+                    ),
+                ],
+              ),
+            ),
           ),
-      ],
+        ],
+      ),
     );
   }
 }

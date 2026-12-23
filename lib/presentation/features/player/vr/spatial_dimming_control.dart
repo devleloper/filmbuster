@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/app_slider.dart';
 
@@ -32,15 +33,12 @@ class SpatialDimmingControl extends StatelessWidget {
                 size: 18,
               ),
               AppSpacing.hGapSm,
-              const Text(
-                'Background Dimming',
-                style: AppTextStyles.labelMedium,
-              ),
+              Text(context.l10n.vrDimming, style: AppTextStyles.label),
               const Spacer(),
               Text(
                 '${(dimming * 100).round()}%',
                 style: AppTextStyles.captionStrong.copyWith(
-                  color: AppColors.primaryYellow,
+                  color: AppColors.accent,
                 ),
               ),
             ],
@@ -48,15 +46,15 @@ class SpatialDimmingControl extends StatelessWidget {
           AppSpacing.vGapSm,
           AppSlider(
             value: dimming / maxDimming,
-            semanticLabel: 'Spatial dimming',
-            thumbColor: AppColors.primaryYellow,
+            semanticLabel: context.l10n.vrDimming,
+            thumbColor: AppColors.accent,
             onChanged: (value) => onChanged(value * maxDimming),
           ),
-          const Row(
+          Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Bright', style: AppTextStyles.caption),
-              Text('Dark', style: AppTextStyles.caption),
+              Text(context.l10n.vrBright, style: AppTextStyles.caption),
+              Text(context.l10n.vrDark, style: AppTextStyles.caption),
             ],
           ),
         ],

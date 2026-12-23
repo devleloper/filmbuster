@@ -10,16 +10,19 @@ import 'package:filmbuster/domain/models/watch_providers.dart';
 import 'package:filmbuster/domain/repositories/cinema_repository.dart';
 import 'package:filmbuster/presentation/features/detail/bloc/detail_cubit.dart';
 import 'package:filmbuster/presentation/features/detail/layouts/detail_layout.dart';
-import 'package:filmbuster/presentation/features/detail/widgets/play_section.dart';
 import 'package:filmbuster/presentation/features/detail/widgets/where_to_watch_section.dart';
 import 'package:filmbuster/presentation/theme/app_theme.dart';
+import 'package:filmbuster/presentation/widgets/app_buttons.dart';
+import 'package:filmbuster/presentation/widgets/app_icon_button.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../support/app.dart';
+import '../../support/focus.dart';
 import '../../support/mocks.dart';
 import '../../support/shared_preferences.dart';
 import '../../support/test_view.dart';
@@ -195,108 +198,140 @@ void main() {
     );
   });
 
-  group('PlaySection & SourcesSheet', () {
-    testWidgets(
-      'shows Resume from MM:SS and Start over when savedPosition exists',
-      (tester) async {
-        var resumed = false;
-        var startedOver = false;
-        await tester.pumpWidget(
-          inApp(
-            PlaySection(
-              title: 'Example Film',
-              sources: SourcesLoaded(playable: [_directSource], partial: false),
-              savedPosition: const Duration(minutes: 4, seconds: 9),
-              onPlay: () => startedOver = true,
-              onResume: () => resumed = true,
-              onRetry: () {},
+  group('playing a film', () {
+    PlayerRouteArgs? launched;
+
+    setUp(() => launched = null);
+
+    Future<void> pumpDetail(
+      WidgetTester tester,
+      List<MovieSource> sources, {
+      Duration? savedPosition,
+    }) async {
+      usePhoneView(tester);
+      when(
+        () => sourcesRepo.getSources(550),
+      ).thenAnswer((_) async => MovieSourceList(results: sources));
+      final preferences = AppPreferencesImpl(InMemorySharedPreferences());
+      if (savedPosition != null) {
+        await preferences.setPlaybackPosition(AppMode.demo, 550, savedPosition);
+      }
+      final cubit = DetailCubit(
+        movies,
+        sourcesRepo,
+        550,
+        preferences: preferences,
+      );
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => BlocProvider<DetailCubit>.value(
+              value: cubit,
+              child: const DetailLayout(),
             ),
           ),
-        );
+          GoRoute(
+            path: AppRoutes.player,
+            builder: (_, state) {
+              launched = state.extra as PlayerRouteArgs?;
+              return const Scaffold(body: Text('player-screen'));
+            },
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(theme: buildAppTheme(), routerConfig: router),
+      );
+      await tester.pumpAndSettle();
+    }
 
-        expect(find.text('Resume from 04:09'), findsOneWidget);
-        expect(find.text('Start over'), findsOneWidget);
-        expect(find.text('Other sources'), findsNothing);
+    testWidgets('Play starts the best source without asking', (tester) async {
+      await pumpDetail(tester, [_directSource, _streamSource]);
 
-        await tester.tap(find.text('Resume from 04:09'));
-        await tester.tap(find.text('Start over'));
-        expect(resumed, isTrue);
-        expect(startedOver, isTrue);
-      },
-    );
+      await tester.tap(find.text('Play'));
+      await tester.pumpAndSettle();
 
-    testWidgets(
-      'single source launches directly; multiple sources open Choose a source modal',
-      (tester) async {
-        usePhoneView(tester);
-        PlayerRouteArgs? launched;
+      expect(find.text('player-screen'), findsOneWidget);
+      expect(launched?.sourceId, 'src-1');
+      expect(launched?.isServerStream, isFalse);
+      expect(launched?.sources, hasLength(2));
+    });
 
-        Future<void> pumpDetail(List<MovieSource> list) async {
-          when(
-            () => sourcesRepo.getSources(550),
-          ).thenAnswer((_) async => MovieSourceList(results: list));
-          final cubit = DetailCubit(movies, sourcesRepo, 550);
-          await cubit.load();
-          addTearDown(cubit.close);
+    testWidgets('Other sources asks which one and plays the choice', (
+      tester,
+    ) async {
+      await pumpDetail(tester, [_directSource, _streamSource]);
 
-          final router = GoRouter(
-            routes: [
-              GoRoute(
-                path: '/',
-                builder: (_, _) => BlocProvider<DetailCubit>.value(
-                  value: cubit,
-                  child: const DetailLayout(),
-                ),
-              ),
-              GoRoute(
-                path: AppRoutes.player,
-                builder: (_, state) {
-                  launched = state.extra as PlayerRouteArgs?;
-                  return const Scaffold(body: Text('player-screen'));
-                },
-              ),
-            ],
-          );
-          await tester.pumpWidget(
-            MaterialApp.router(theme: buildAppTheme(), routerConfig: router),
-          );
-          await tester.pumpAndSettle();
-        }
+      await tester.tap(find.text('Other sources'));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose a source'), findsOneWidget);
+      expect(find.textContaining('Open movies'), findsOneWidget);
+      expect(find.textContaining('Library'), findsOneWidget);
+      expect(find.textContaining('Converted for this device'), findsOneWidget);
 
-        // 1 source: direct launch, no Other sources link.
-        await pumpDetail([_directSource]);
-        expect(find.text('Other sources'), findsNothing);
-        await tester.tap(find.text('Play'));
-        await tester.pumpAndSettle();
-        expect(find.text('player-screen'), findsOneWidget);
-        expect(launched?.sourceId, 'src-1');
-        expect(launched?.isServerStream, isFalse);
+      await tester.tap(find.text('720p'));
+      await tester.pumpAndSettle();
+      expect(launched, isNull);
+      await tester.tap(find.text('Play').last);
+      await tester.pumpAndSettle();
 
-        // 2 sources: Play opens Choose a source modal and Other sources is visible.
-        launched = null;
-        await pumpDetail([_directSource, _streamSource]);
-        expect(find.text('Other sources'), findsOneWidget);
-        await tester.tap(find.text('Play'));
-        await tester.pumpAndSettle();
+      expect(find.text('player-screen'), findsOneWidget);
+      expect(launched?.sourceId, 'src-2');
+      expect(launched?.isServerStream, isTrue);
+    });
 
-        expect(find.text('Choose a source'), findsOneWidget);
-        expect(find.text('Open movies'), findsOneWidget);
-        expect(find.text('Library'), findsOneWidget);
-        expect(
-          find.textContaining('Converted for this device'),
-          findsOneWidget,
-        );
+    testWidgets('a D-pad walks from Back to Play and starts the film', (
+      tester,
+    ) async {
+      useKeyboardHighlight();
+      await pumpDetail(tester, [_directSource]);
 
-        await tester.tap(find.text('Library'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Play').last);
-        await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(focusIsIn(find.byType(AppIconButton)), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(focusIsIn(find.byType(PrimaryButton)), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
 
-        expect(find.text('player-screen'), findsOneWidget);
-        expect(launched?.sourceId, 'src-2');
-        expect(launched?.isServerStream, isTrue);
-      },
-    );
+      expect(launched?.sourceId, 'src-1');
+    });
+
+    testWidgets('closing the choice of sources plays nothing', (tester) async {
+      await pumpDetail(tester, [_directSource, _streamSource]);
+
+      await tester.tap(find.text('Other sources'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Close'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Choose a source'), findsNothing);
+      expect(find.text('player-screen'), findsNothing);
+      expect(launched, isNull);
+    });
+
+    testWidgets('Resume starts where the viewer stopped, Start over does not', (
+      tester,
+    ) async {
+      const stoppedAt = Duration(minutes: 4, seconds: 9);
+      await pumpDetail(tester, [_directSource], savedPosition: stoppedAt);
+
+      await tester.tap(find.text('Resume from 04:09'));
+      await tester.pumpAndSettle();
+      expect(launched?.initialPosition, stoppedAt);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start over'));
+      await tester.pumpAndSettle();
+      expect(launched?.initialPosition, isNull);
+    });
   });
 
   group('WhereToWatchSection', () {

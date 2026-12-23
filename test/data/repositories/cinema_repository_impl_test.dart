@@ -210,10 +210,8 @@ void main() {
         expect(caps.features.library, isTrue);
         expect(caps.features.transcode, isTrue);
         expect(caps.features.watchProviders, isTrue);
-        expect(
-          caps.describeFeatures(),
-          'Open movies · Public domain · Library',
-        );
+        expect(caps.hasOpenMovies, isTrue);
+        expect(caps.hasPublicDomain, isTrue);
 
         final providers = await repository.getWatchProviders(
           45745,

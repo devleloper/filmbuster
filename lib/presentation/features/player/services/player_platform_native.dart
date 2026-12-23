@@ -1,9 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/utils/responsive.dart';
 import '../../../../domain/models/playback_session.dart';
 
 const _pipChannel = MethodChannel('dev.devlet.filmbuster/pip');
+const _windowFullscreenChannel = EventChannel(
+  'dev.devlet.filmbuster/window_fullscreen',
+);
 
 /// Detects the server playback profile for native builds.
 PlaybackProfile detectPlaybackProfile() => PlaybackProfile.nativeMpv;
@@ -11,6 +15,23 @@ PlaybackProfile detectPlaybackProfile() => PlaybackProfile.nativeMpv;
 /// Picture-in-Picture is offered on Android; iOS and macOS keep it hidden.
 bool isPictureInPictureSupported() =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+/// Reports whether the window is fullscreen, now and whenever it changes, by
+/// its green button and its menu too. Phones and tablets have no such window.
+Stream<bool> get fullscreenChanges =>
+    defaultTargetPlatform == TargetPlatform.macOS
+    ? _windowFullscreenChannel.receiveBroadcastStream().cast<bool>()
+    : const Stream.empty();
+
+/// Whether fullscreen gives the video more room than a [window] of this size
+/// has: a phone held upright turns on its side, while on one that lies on its
+/// side already and on a tablet the app has the whole screen as it is.
+bool fullscreenEnlarges(Size window) => switch (defaultTargetPlatform) {
+  TargetPlatform.android || TargetPlatform.iOS =>
+    window.width < window.height &&
+        window.width < ResponsiveBreakpoint.medium.minWidth,
+  _ => true,
+};
 
 /// Enters Picture-in-Picture on Android via the platform channel.
 Future<bool> togglePictureInPicture() async {

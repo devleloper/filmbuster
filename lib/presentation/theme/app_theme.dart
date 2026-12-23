@@ -24,8 +24,8 @@ ThemeData buildAppTheme() {
   return ThemeData(
     brightness: Brightness.dark,
     colorScheme: const ColorScheme.dark(
-      primary: AppColors.primaryYellow,
-      secondary: AppColors.primaryYellow,
+      primary: AppColors.accent,
+      secondary: AppColors.accent,
       surface: AppColors.surface,
     ),
     textTheme: const TextTheme(
@@ -36,24 +36,24 @@ ThemeData buildAppTheme() {
       headlineSmall: baseText,
       titleLarge: baseText,
       bodyLarge: baseText,
-      bodyMedium: AppTextStyles.bodyMedium,
-      bodySmall: AppTextStyles.bodyMuted,
+      bodyMedium: AppTextStyles.note,
+      bodySmall: AppTextStyles.note,
       labelLarge: baseText,
     ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(
-      color: AppColors.primaryYellow,
+      color: AppColors.accent,
     ),
     textSelectionTheme: const TextSelectionThemeData(
       selectionColor: AppColors.selection,
-      cursorColor: AppColors.primaryYellow,
-      selectionHandleColor: AppColors.primaryYellow,
+      cursorColor: AppColors.accent,
+      selectionHandleColor: AppColors.accent,
     ),
     useMaterial3: true,
     cupertinoOverrideTheme: const CupertinoThemeData(
-      primaryColor: AppColors.primaryYellow,
-      primaryContrastingColor: AppColors.black,
+      primaryColor: AppColors.accent,
+      primaryContrastingColor: AppColors.onAccent,
       brightness: Brightness.dark,
-      selectionHandleColor: AppColors.primaryYellow,
+      selectionHandleColor: AppColors.accent,
     ),
   );
 }
@@ -82,23 +82,23 @@ ThemeData buildLicensePageTheme() {
       surfaceTintColor: AppColors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
-      titleTextStyle: AppTextStyles.titleLarge,
+      titleTextStyle: AppTextStyles.subsection,
     ),
     cardTheme: const CardThemeData(
       color: AppColors.surface,
       surfaceTintColor: AppColors.transparent,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.mdAll,
+        borderRadius: AppRadius.controlAll,
         side: BorderSide(color: AppColors.border),
       ),
     ),
     listTileTheme: ListTileThemeData(
       textColor: AppColors.textPrimary,
       iconColor: AppColors.textPrimary,
-      selectedColor: AppColors.primaryYellow,
-      selectedTileColor: AppColors.glassSurfaceStrong,
-      titleTextStyle: AppTextStyles.labelMedium,
+      selectedColor: AppColors.accent,
+      selectedTileColor: AppColors.surfaceRaised,
+      titleTextStyle: AppTextStyles.label,
       // White, not textTertiary: it must keep 4.5:1 on the focus fill.
       subtitleTextStyle: AppTextStyles.caption.copyWith(
         color: AppColors.textPrimary,
@@ -110,7 +110,7 @@ ThemeData buildLicensePageTheme() {
     textButtonTheme: TextButtonThemeData(
       style: ButtonStyle(
         overlayColor: focusOverlay,
-        foregroundColor: const WidgetStatePropertyAll(AppColors.primaryYellow),
+        foregroundColor: const WidgetStatePropertyAll(AppColors.accent),
       ),
     ),
   );

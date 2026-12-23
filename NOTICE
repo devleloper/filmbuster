@@ -4,16 +4,16 @@ Copyright (c) 2026 devleloper
 The Filmbuster client source code is licensed under the MIT License (see
 LICENSE). This NOTICE lists third-party material that ships with the client
 or with its builds, and the terms under which it is used. Those terms apply to
-that material, not the MIT License. The Filmbuster brand assets (section 5)
+that material, not the MIT License. The Filmbuster brand assets (section 4)
 are not covered by the MIT License either.
 
 -------------------------------------------------------------------------------
-1. Poppins font
+1. Inter font
 -------------------------------------------------------------------------------
 
-Files:     assets/fonts/Poppins-*.ttf (version 4.004)
-Copyright: Copyright 2020 The Poppins Project Authors
-           (https://github.com/itfoundry/Poppins)
+File:      assets/fonts/InterVariable.ttf (version 4.1, unmodified)
+Copyright: Copyright (c) 2016 The Inter Project Authors
+           (https://github.com/rsms/inter)
 License:   SIL Open Font License, Version 1.1
            Full text: assets/fonts/OFL.txt
            https://openfontlicense.org
@@ -155,26 +155,18 @@ The full texts of the licenses above ship inside the app: GNU LGPL 2.1, GNU
 LGPL 3.0 with the GNU GPL 3.0 it builds on, BSD-2-Clause (dav1d), ISC
 (libass), MIT (HarfBuzz, libxml2, media-kit-android-helper), Apache 2.0
 (Mbed TLS), the FreeType License and the libpng license (libpng-2.0), as well
-as the SIL Open Font License for Poppins. They are registered with Flutter's
+as the SIL Open Font License for Inter. They are registered with Flutter's
 LicenseRegistry in lib/core/licenses/ (called from lib/main.dart). The app's
 About > Open-source licenses screen shows them together with the licenses of
 the Dart and Flutter packages. Web builds register only the
-Poppins license, because they contain no native media libraries. Online
+Inter license, because they contain no native media libraries. Online
 copies:
 https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html,
 https://www.gnu.org/licenses/lgpl-3.0.html,
 https://www.gnu.org/licenses/gpl-3.0.html
 
 -------------------------------------------------------------------------------
-4. Loading animation
--------------------------------------------------------------------------------
-
-File:    assets/animations/film_reel.json
-Author:  Filmbuster project
-License: MIT, same as the client (see LICENSE)
-
--------------------------------------------------------------------------------
-5. Brand assets
+4. Brand assets
 -------------------------------------------------------------------------------
 
 Files and their use in the build:
@@ -192,7 +184,7 @@ modified versions must replace them with their own name and logo.
 Filmbuster brand assets; see section 2.)
 
 -------------------------------------------------------------------------------
-6. Dart and Flutter packages
+5. Dart and Flutter packages
 -------------------------------------------------------------------------------
 
 Dart and Flutter packages are listed with exact versions in pubspec.lock. Each
@@ -200,7 +192,7 @@ keeps its own license. Flutter collects these package licenses into the
 NOTICES file of every build.
 
 -------------------------------------------------------------------------------
-7. Open movies in the demo catalogue
+6. Open movies in the demo catalogue
 -------------------------------------------------------------------------------
 
 The demo catalogue (assets/demo/catalog.json) lists open movies by the Blender

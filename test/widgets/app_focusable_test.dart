@@ -18,7 +18,7 @@ void main() {
       onPressed: () {},
     );
 
-    testWidgets('draws a black halo, then the yellow ring, around the '
+    testWidgets('draws a dark halo, then the light ring, around the '
         'focused control', (tester) async {
       useKeyboardHighlight();
       final node = FocusNode();

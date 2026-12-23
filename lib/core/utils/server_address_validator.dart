@@ -10,9 +10,18 @@ final class ServerAddressValid extends ServerAddressValidation {
 }
 
 final class ServerAddressInvalid extends ServerAddressValidation {
-  const ServerAddressInvalid(this.message);
+  const ServerAddressInvalid(this.problem);
 
-  final String message;
+  final ServerAddressProblem problem;
+}
+
+enum ServerAddressProblem {
+  empty,
+  malformed,
+
+  /// Plain http to a host outside the home network.
+  publicHttp,
+  queryOrFragment,
 }
 
 /// Validates and normalises server URLs for Cinema mode.
@@ -20,14 +29,6 @@ final class ServerAddressInvalid extends ServerAddressValidation {
 /// Plain `http://` is permitted only for private, loopback, or home-network
 /// hosts; public hosts require `https://`.
 abstract final class ServerAddressValidator {
-  static const String emptyMessage = "Enter your server's address.";
-  static const String malformedMessage =
-      "This doesn't look like a web address. Example: https://media.home.arpa";
-  static const String publicHttpMessage =
-      'Use https for servers outside your home network.';
-  static const String queryOrFragmentMessage =
-      'Remove everything after ? or #.';
-
   static final _whitespace = RegExp(r'\s');
   static final _schemePrefix = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://');
   static final _asciiDigits = RegExp(r'^[0-9]+$');
@@ -35,10 +36,10 @@ abstract final class ServerAddressValidator {
   static ServerAddressValidation validate(String input) {
     final trimmed = input.trim();
     if (trimmed.isEmpty) {
-      return const ServerAddressInvalid(emptyMessage);
+      return const ServerAddressInvalid(ServerAddressProblem.empty);
     }
     if (_whitespace.hasMatch(trimmed)) {
-      return const ServerAddressInvalid(malformedMessage);
+      return const ServerAddressInvalid(ServerAddressProblem.malformed);
     }
 
     final candidate = _schemePrefix.hasMatch(trimmed)
@@ -51,13 +52,13 @@ abstract final class ServerAddressValidator {
         parsed.userInfo.isNotEmpty ||
         (parsed.hasPort && (parsed.port < 1 || parsed.port > 65535)) ||
         !_isPlausibleHost(parsed.host)) {
-      return const ServerAddressInvalid(malformedMessage);
+      return const ServerAddressInvalid(ServerAddressProblem.malformed);
     }
     if (parsed.hasQuery || parsed.hasFragment) {
-      return const ServerAddressInvalid(queryOrFragmentMessage);
+      return const ServerAddressInvalid(ServerAddressProblem.queryOrFragment);
     }
     if (parsed.isScheme('http') && !isPrivateNetworkHost(parsed.host)) {
-      return const ServerAddressInvalid(publicHttpMessage);
+      return const ServerAddressInvalid(ServerAddressProblem.publicHttp);
     }
 
     // Keep reverse-proxy path prefixes while stripping a bare trailing slash.

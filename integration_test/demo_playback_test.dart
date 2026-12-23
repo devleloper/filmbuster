@@ -25,7 +25,6 @@ void main() {
         launchApp();
 
         await pumpUntilFound(tester, find.text('Demo'));
-        await pumpUntilFound(tester, find.text('Open movies'));
         final card = posterCard(_title);
         await pumpUntilFound(tester, card);
 

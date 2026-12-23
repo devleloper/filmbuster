@@ -1,117 +1,81 @@
 import 'package:filmbuster/presentation/theme/app_theme.dart';
 import 'package:filmbuster/presentation/widgets/app_buttons.dart';
+import 'package:filmbuster/presentation/widgets/app_icon_button.dart';
 import 'package:filmbuster/presentation/widgets/glass_sheet.dart';
+import 'package:filmbuster/presentation/widgets/glass_surface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app.dart';
+import '../support/inter.dart';
 import '../support/test_view.dart';
 
+const _phone = Size(400, 800);
+const _desktop = Size(1000, 800);
+
 void main() {
-  testWidgets('GlassSheet shows its title above the content on the frosted '
-      'surface', (tester) async {
-    await tester.pumpWidget(
-      inApp(
-        const Center(
-          child: GlassSheet(title: 'Quality', child: Text('Auto')),
+  setUpAll(loadInter);
+
+  group('GlassSheet', () {
+    testWidgets('shows its title above the content on the frosted surface', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        inApp(
+          const Center(
+            child: GlassSheet(title: 'Quality', child: Text('Auto')),
+          ),
         ),
-      ),
-    );
+      );
 
-    final surface = find.byType(GlassSheetSurface);
-    expect(
-      find.descendant(of: surface, matching: find.text('Quality')),
-      findsOneWidget,
-    );
-    expect(
-      tester.getTopLeft(find.text('Quality')).dy,
-      lessThan(tester.getTopLeft(find.text('Auto')).dy),
-    );
-  });
+      expect(
+        find.descendant(
+          of: find.byType(GlassSurface),
+          matching: find.text('Quality'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(find.text('Quality')).dy,
+        lessThan(tester.getTopLeft(find.text('Auto')).dy),
+      );
+    });
 
-  testWidgets('GlassSheet sizes to short content and caps tall content at '
-      'modalMaxHeightFactor with pinned footer', (tester) async {
-    useViewSize(tester, const Size(400, 800));
-
-    await tester.pumpWidget(
-      inApp(
-        const Align(
-          alignment: Alignment.bottomCenter,
-          child: GlassSheet(
-            title: 'Short',
-            child: Padding(
-              padding: EdgeInsets.all(AppSpacing.lg),
-              child: Text('Brief body'),
+    testWidgets('announces its title as a heading and names the close '
+        'button', (tester) async {
+      var closed = 0;
+      await tester.pumpWidget(
+        inApp(
+          Center(
+            child: GlassSheet(
+              title: 'Quality',
+              onClose: () => closed++,
+              child: const Text('Auto'),
             ),
           ),
         ),
-      ),
-    );
-    final shortHeight = tester.getSize(find.byType(GlassSheet)).height;
-    expect(shortHeight, lessThan(800 * 0.55));
+      );
 
-    await tester.pumpWidget(
-      inApp(
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: GlassSheet(
-            title: 'Long',
-            footer: PrimaryButton(
-              onPressed: () {},
-              child: const Text('Confirm'),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                children: [
-                  for (var i = 0; i < 40; i++)
-                    Padding(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      child: Text('Line $i'),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    final tallHeight = tester.getSize(find.byType(GlassSheet)).height;
-    expect(tallHeight, lessThanOrEqualTo(800 * AppSizes.modalMaxHeightFactor));
-    expect(find.text('Confirm').hitTestable(), findsOneWidget);
-  });
-
-  testWidgets('GlassSheetSurface blurs what lies behind and pads its child', (
-    tester,
-  ) async {
-    const child = Key('child');
-    await tester.pumpWidget(
-      inApp(
-        const Center(
-          child: GlassSheetSurface(
-            padding: EdgeInsets.all(AppSpacing.xxl),
-            child: SizedBox(key: child, width: 100, height: 50),
-          ),
-        ),
-      ),
-    );
-
-    expect(find.byType(BackdropFilter), findsOneWidget);
-    final inset =
-        tester.getTopLeft(find.byKey(child)) -
-        tester.getTopLeft(find.byType(GlassSheetSurface));
-    expect(inset.dx, greaterThanOrEqualTo(AppSpacing.xxl));
-    expect(inset.dy, greaterThanOrEqualTo(AppSpacing.xxl));
+      expect(
+        tester.getSemantics(find.text('Quality')),
+        isSemantics(label: 'Quality', isHeader: true),
+      );
+      await tester.tap(find.bySemanticsLabel('Close'));
+      expect(closed, 1);
+    });
   });
 
   group('showGlassModal', () {
-    Future<Future<String?>> openModal(
+    late Future<String?> result;
+
+    Future<void> openModal(
       WidgetTester tester, {
       required Size viewSize,
       NavigationMode navigationMode = NavigationMode.traditional,
+      Widget body = const Text('Modal body'),
     }) async {
       useViewSize(tester, viewSize);
-      late Future<String?> result;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -133,12 +97,7 @@ void main() {
                             onPressed: () => Navigator.pop(context, 'ok'),
                             child: const Text('Continue'),
                           ),
-                          builder: (_) => const Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: AppSpacing.xxxl,
-                            ),
-                            child: Text('Modal body'),
-                          ),
+                          builder: (_) => body,
                         );
                       },
                       child: const Text('Open'),
@@ -152,23 +111,19 @@ void main() {
       );
 
       await tester.tap(find.text('Open'));
-      return result;
     }
 
-    testWidgets('presents a bottom sheet on compact touch/pointer widths', (
-      tester,
-    ) async {
-      final result = await openModal(tester, viewSize: const Size(400, 800));
+    Rect surfaceRect(WidgetTester tester) =>
+        tester.getRect(find.byType(GlassSurface));
+
+    testWidgets('presents a bottom sheet on a phone', (tester) async {
+      await openModal(tester, viewSize: _phone);
       await tester.pumpAndSettle();
 
-      final surface = tester.widget<GlassSheetSurface>(
-        find.byType(GlassSheetSurface),
-      );
+      final surface = tester.widget<GlassSurface>(find.byType(GlassSurface));
       expect(surface.borderRadius, AppRadius.sheetTop);
-      expect(
-        tester.getBottomLeft(find.byType(GlassSheetSurface)).dy,
-        moreOrLessEquals(800),
-      );
+      expect(surfaceRect(tester).bottom, moreOrLessEquals(800));
+      expect(surfaceRect(tester).width, 400);
 
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
@@ -177,15 +132,13 @@ void main() {
 
     testWidgets('presents a centred dialog capped at dialogMaxWidth on wide '
         'screens', (tester) async {
-      final result = await openModal(tester, viewSize: const Size(1000, 800));
+      await openModal(tester, viewSize: _desktop);
       await tester.pumpAndSettle();
 
-      final surface = tester.widget<GlassSheetSurface>(
-        find.byType(GlassSheetSurface),
-      );
-      expect(surface.borderRadius, AppRadius.xlAll);
+      final surface = tester.widget<GlassSurface>(find.byType(GlassSurface));
+      expect(surface.borderRadius, AppRadius.sheetAll);
 
-      final rect = tester.getRect(find.byType(GlassSheetSurface));
+      final rect = surfaceRect(tester);
       expect(rect.width, lessThanOrEqualTo(AppSizes.dialogMaxWidth));
       expect(rect.center.dx, moreOrLessEquals(500));
       expect(rect.center.dy, moreOrLessEquals(400));
@@ -205,32 +158,111 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final surface = tester.widget<GlassSheetSurface>(
-        find.byType(GlassSheetSurface),
+      expect(
+        surfaceRect(tester).center,
+        offsetMoreOrLessEquals(const Offset(250, 400)),
       );
-      expect(surface.borderRadius, AppRadius.xlAll);
     });
 
-    testWidgets('with reduced motion, compact sheet finishes without pending '
-        'animation frames', (tester) async {
-      reduceMotion(tester);
+    for (final (name, size) in [('sheet', _phone), ('dialog', _desktop)]) {
+      testWidgets('the close button dismisses the $name', (tester) async {
+        await openModal(tester, viewSize: size);
+        await tester.pumpAndSettle();
 
-      await openModal(tester, viewSize: const Size(400, 800));
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('Modal title'), findsOneWidget);
-      expect(tester.binding.hasScheduledFrame, isFalse);
+        await tester.tap(find.byType(AppIconButton));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Modal title'), findsNothing);
+        expect(await result, isNull);
+      });
+
+      testWidgets('a tap outside dismisses the $name', (tester) async {
+        await openModal(tester, viewSize: size);
+        await tester.pumpAndSettle();
+
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+
+        expect(await result, isNull);
+      });
+
+      testWidgets('the $name fits short content and caps tall content with '
+          'the footer in reach', (tester) async {
+        await openModal(tester, viewSize: size);
+        await tester.pumpAndSettle();
+        expect(surfaceRect(tester).height, lessThan(size.height * 0.55));
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+
+        await openModal(
+          tester,
+          viewSize: size,
+          body: SingleChildScrollView(
+            child: Column(
+              children: [for (var i = 0; i < 80; i++) Text('Line $i')],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          surfaceRect(tester).height,
+          lessThanOrEqualTo(size.height * AppSizes.modalMaxHeightFactor),
+        );
+        expect(find.text('Continue').hitTestable(), findsOneWidget);
+      });
+
+      testWidgets('the $name moves above the keyboard', (tester) async {
+        await openModal(tester, viewSize: size);
+        await tester.pumpAndSettle();
+
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpAndSettle();
+
+        expect(surfaceRect(tester).bottom, lessThanOrEqualTo(500));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('with reduced motion the $name only fades in, briefly', (
+        tester,
+      ) async {
+        reduceMotion(tester);
+
+        await openModal(tester, viewSize: size);
+        await tester.pump();
+        await tester.pump(AppDurations.instant);
+        await tester.pump();
+
+        expect(find.text('Modal title'), findsOneWidget);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+      });
+    }
+
+    testWidgets('a swipe down dismisses the sheet', (tester) async {
+      await openModal(tester, viewSize: _phone);
+      await tester.pumpAndSettle();
+
+      await tester.fling(find.text('Modal title'), const Offset(0, 300), 1500);
+      await tester.pumpAndSettle();
+
+      expect(await result, isNull);
     });
 
-    testWidgets('with reduced motion, wide dialog finishes without pending '
-        'animation frames', (tester) async {
+    testWidgets('with reduced motion the dialog does not grow', (tester) async {
       reduceMotion(tester);
 
-      await openModal(tester, viewSize: const Size(1000, 800));
+      await openModal(tester, viewSize: _desktop);
       await tester.pump();
-      await tester.pump();
-      expect(find.text('Modal title'), findsOneWidget);
-      expect(tester.binding.hasScheduledFrame, isFalse);
+      await tester.pump(const Duration(milliseconds: 20));
+
+      expect(
+        find.ancestor(
+          of: find.byType(GlassSurface),
+          matching: find.byType(ScaleTransition),
+        ),
+        findsNothing,
+      );
+      await tester.pumpAndSettle();
     });
   });
 }

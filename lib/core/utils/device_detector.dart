@@ -55,10 +55,7 @@ abstract final class DeviceDetector {
       switch (inputKindOf(context)) {
         InputKind.directional => true,
         InputKind.touch => false,
-        InputKind.pointer => switch (ResponsiveLayout.of(context).breakpoint) {
-          ResponsiveBreakpoint.large || ResponsiveBreakpoint.xlarge => true,
-          ResponsiveBreakpoint.compact || ResponsiveBreakpoint.medium => false,
-        },
+        InputKind.pointer => ResponsiveLayout.of(context).isExpanded,
       };
 
   /// Whether VR Cinema can run here: it needs the motion sensors that only

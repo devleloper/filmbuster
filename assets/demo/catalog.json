@@ -1,12 +1,20 @@
 {
   "schemaVersion": 1,
   "order": [
-    10378,
     45745,
     133701,
-    9761,
     358332,
+    10378,
+    9761,
     593048
+  ],
+  "showcase": [
+    593048,
+    45745,
+    10378,
+    9761,
+    133701,
+    358332
   ],
   "people": [
     {
@@ -44,7 +52,15 @@
     {
       "id": 10378,
       "title": "Big Buck Bunny",
+      "tagline": "Three bullies disturb the kindest rabbit in the forest. Time for him to plan his revenge.",
       "overview": "A big, good-natured rabbit only wants a quiet morning in his meadow, but three small rodents keep tormenting the forest's gentler creatures. When they go one prank too far, he prepares a slapstick revenge of his own.",
+      "studio": "Blender Studio",
+      "translations": {
+        "ru": {
+          "tagline": "Три хулигана нарушают покой самого доброго кролика в лесу. Пора придумать план мести.",
+          "overview": "Кролик мечтает о тихом утре на лужайке. Когда трое грызунов в очередной раз обижают лесных жителей, он придумывает план мести."
+        }
+      },
       "releaseDate": "2008-04-10",
       "runtime": 10,
       "genres": [
@@ -100,67 +116,17 @@
       }
     },
     {
-      "id": 9761,
-      "title": "Elephants Dream",
-      "overview": "An old man, Proog, guides the young Emo through a vast machine that keeps rearranging itself. Proog is sure he understands its rules, while Emo starts to question everything he is told about the place.",
-      "releaseDate": "2006-03-24",
-      "runtime": 11,
-      "genres": [
-        "Animation",
-        "Short"
-      ],
-      "posterPath": "asset:assets/demo/images/elephants-dream-poster.webp",
-      "backdropPath": "asset:assets/demo/images/elephants-dream-backdrop.webp",
-      "credits": {
-        "cast": [],
-        "crew": [
-          {
-            "id": 2,
-            "name": "Bassam Kurdali",
-            "job": "Director",
-            "department": "Directing"
-          }
-        ]
-      },
-      "openMovie": {
-        "slug": "elephants-dream",
-        "year": 2006,
-        "license": {
-          "spdxId": "CC-BY-2.5",
-          "name": "CC BY 2.5",
-          "url": "https://creativecommons.org/licenses/by/2.5/"
-        },
-        "attribution": "(c) copyright 2006, Blender Foundation / Netherlands Media Art Institute / www.elephantsdream.org",
-        "sourcePageUrl": "https://orange.blender.org/",
-        "streams": [
-          {
-            "url": "https://video.blender.org/object-storage/web_videos/cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-720.mp4",
-            "mimeType": "video/mp4",
-            "codecs": "avc1.64001F,mp4a.40.2",
-            "quality": "720p",
-            "sizeBytes": 117134159
-          },
-          {
-            "url": "https://video.blender.org/object-storage/web_videos/cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-480.mp4",
-            "mimeType": "video/mp4",
-            "codecs": "avc1.64001F,mp4a.40.2",
-            "quality": "480p",
-            "sizeBytes": 69682629
-          },
-          {
-            "url": "https://video.blender.org/object-storage/web_videos/cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-360.mp4",
-            "mimeType": "video/mp4",
-            "codecs": "avc1.64001F,mp4a.40.2",
-            "quality": "360p",
-            "sizeBytes": 49785927
-          }
-        ]
-      }
-    },
-    {
       "id": 45745,
       "title": "Sintel",
+      "tagline": "A young warrior crosses snowy mountains to find the baby dragon she once saved.",
       "overview": "A lone young warrior crosses snowfields, forests and a walled city to find the baby dragon she once rescued and raised. The search grows harder at every step, and its end is not what she hopes for.",
+      "studio": "Blender Studio",
+      "translations": {
+        "ru": {
+          "tagline": "Юная воительница идёт через снежные горы, чтобы найти дракончика, которого однажды спасла.",
+          "overview": "Юная воительница пересекает снежные равнины, леса и город за крепостной стеной в поисках дракончика, которого когда-то спасла и вырастила."
+        }
+      },
       "releaseDate": "2010-09-30",
       "runtime": 15,
       "genres": [
@@ -218,7 +184,15 @@
     {
       "id": 133701,
       "title": "Tears of Steel",
+      "tagline": "To save Amsterdam from robots, scientists have to replay one breakup.",
       "overview": "In a future Amsterdam overrun by hostile robots, a small team of scientists and fighters tries to restage a painful breakup from years ago, hoping that one changed moment can save the world.",
+      "studio": "Blender Studio",
+      "translations": {
+        "ru": {
+          "tagline": "Чтобы спасти Амстердам от роботов, учёным нужно заново разыграть одно расставание.",
+          "overview": "В Амстердаме будущего учёные и бойцы пытаются воссоздать сцену расставания, чтобы спасти мир от роботов."
+        }
+      },
       "releaseDate": "2012-09-25",
       "runtime": 12,
       "genres": [
@@ -274,9 +248,83 @@
       }
     },
     {
+      "id": 9761,
+      "title": "Elephants Dream",
+      "tagline": "Proog leads Emo through a vast machine that changes at every step. Can the guide be trusted?",
+      "overview": "An old man, Proog, guides the young Emo through a vast machine that keeps rearranging itself. Proog is sure he understands its rules, while Emo starts to question everything he is told about the place.",
+      "studio": "Blender Studio",
+      "translations": {
+        "ru": {
+          "tagline": "Пруг ведёт Эмо по огромной машине, которая меняется на каждом шагу. Можно ли доверять проводнику?",
+          "overview": "Пруг ведёт юного Эмо сквозь огромную машину. Механизм постоянно меняется, и Эмо начинает сомневаться в объяснениях своего проводника."
+        }
+      },
+      "releaseDate": "2006-03-24",
+      "runtime": 11,
+      "genres": [
+        "Animation",
+        "Short"
+      ],
+      "posterPath": "asset:assets/demo/images/elephants-dream-poster.webp",
+      "backdropPath": "asset:assets/demo/images/elephants-dream-backdrop.webp",
+      "credits": {
+        "cast": [],
+        "crew": [
+          {
+            "id": 2,
+            "name": "Bassam Kurdali",
+            "job": "Director",
+            "department": "Directing"
+          }
+        ]
+      },
+      "openMovie": {
+        "slug": "elephants-dream",
+        "year": 2006,
+        "license": {
+          "spdxId": "CC-BY-2.5",
+          "name": "CC BY 2.5",
+          "url": "https://creativecommons.org/licenses/by/2.5/"
+        },
+        "attribution": "(c) copyright 2006, Blender Foundation / Netherlands Media Art Institute / www.elephantsdream.org",
+        "sourcePageUrl": "https://orange.blender.org/",
+        "streams": [
+          {
+            "url": "https://video.blender.org/object-storage/web_videos/cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-720.mp4",
+            "mimeType": "video/mp4",
+            "codecs": "avc1.64001F,mp4a.40.2",
+            "quality": "720p",
+            "sizeBytes": 117134159
+          },
+          {
+            "url": "https://video.blender.org/object-storage/web_videos/cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-480.mp4",
+            "mimeType": "video/mp4",
+            "codecs": "avc1.64001F,mp4a.40.2",
+            "quality": "480p",
+            "sizeBytes": 69682629
+          },
+          {
+            "url": "https://video.blender.org/object-storage/web_videos/cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-360.mp4",
+            "mimeType": "video/mp4",
+            "codecs": "avc1.64001F,mp4a.40.2",
+            "quality": "360p",
+            "sizeBytes": 49785927
+          }
+        ]
+      }
+    },
+    {
       "id": 358332,
       "title": "Cosmos Laundromat",
+      "tagline": "A mysterious salesman offers Franck a deal. One turn of a timer, and he is in another world.",
       "overview": "On a bleak island, Franck, a weary sheep, has had enough of life. A mysterious salesman named Victor offers him a deal that hurls him from one strange world into the next.",
+      "studio": "Blender Studio",
+      "translations": {
+        "ru": {
+          "tagline": "Загадочный торговец предлагает Франку сделку. Один поворот таймера — и он в другом мире.",
+          "overview": "На далёком острове таинственный торговец предлагает овечке Франку сделку, которая переносит его из одного странного мира в другой."
+        }
+      },
       "releaseDate": "2015-08-10",
       "runtime": 12,
       "genres": [
@@ -334,7 +382,15 @@
     {
       "id": 593048,
       "title": "Spring",
+      "tagline": "A young shepherd and her loyal dog climb into the mountains to wake the land from a long winter.",
       "overview": "High in snowy mountains, a young shepherd and her loyal dog are pulled into a clash with towering forest spirits. Winter has lasted too long, and only they can wake the land again.",
+      "studio": "Blender Studio",
+      "translations": {
+        "ru": {
+          "tagline": "Юная пастушка и её верный пёс отправляются в горы, чтобы пробудить землю от долгой зимы.",
+          "overview": "Юная пастушка и её пёс встречают в горах лесных духов. Зима затянулась, и только им под силу разбудить землю."
+        }
+      },
       "releaseDate": "2019-04-04",
       "runtime": 8,
       "genres": [

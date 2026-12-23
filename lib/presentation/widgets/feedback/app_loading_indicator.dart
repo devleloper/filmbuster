@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../theme/app_theme.dart';
 
 /// Spinning arc for indeterminate waits; a still arc under reduced motion.
@@ -45,7 +46,7 @@ class _AppLoadingIndicatorState extends State<AppLoadingIndicator>
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Loading',
+      label: context.l10n.commonLoading,
       child: SizedBox.square(
         dimension: widget._size,
         child: AnimatedBuilder(
@@ -113,7 +114,7 @@ class _ArcPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round
-      ..color = AppColors.white;
+      ..color = AppColors.textPrimary;
     canvas
       ..drawArc(rect, 0, 2 * math.pi, false, track)
       ..drawArc(rect, start, sweep, false, arc);

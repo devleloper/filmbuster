@@ -4,6 +4,10 @@ import 'app_localizations.dart';
 import 'app_localizations_en.dart';
 
 export 'app_localizations.dart';
+export 'catalogue_terms.dart';
+export 'failure_text.dart';
+export 'file_size.dart';
+export 'server_text.dart';
 
 final AppLocalizations _fallbackLocalizations = AppLocalizationsEn();
 

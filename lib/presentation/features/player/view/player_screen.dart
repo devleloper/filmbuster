@@ -42,6 +42,8 @@ class _PlayerScreenState extends State<PlayerScreen> implements PlayerCommands {
   late final PlaybackEngine _engine = getIt<PlaybackEngine>();
   late final PlayerBloc _bloc = _createBloc()..add(const PlayerStarted());
 
+  late final StreamSubscription<bool> _fullscreenSubscription;
+
   PlayerBloc _createBloc() {
     final modeController = getIt.isRegistered<AppModeController>()
         ? getIt<AppModeController>()
@@ -72,6 +74,9 @@ class _PlayerScreenState extends State<PlayerScreen> implements PlayerCommands {
   @override
   void initState() {
     super.initState();
+    _fullscreenSubscription = fullscreenChanges.listen(
+      (fullscreen) => _bloc.add(PlayerFullscreenChanged(fullscreen)),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       SystemChrome.setEnabledSystemUIMode(
         SystemUiMode.immersiveSticky,
@@ -82,6 +87,7 @@ class _PlayerScreenState extends State<PlayerScreen> implements PlayerCommands {
 
   @override
   void dispose() {
+    _fullscreenSubscription.cancel();
     _bloc.close();
     SystemChrome.setEnabledSystemUIMode(
       SystemUiMode.manual,
@@ -123,6 +129,9 @@ class _PlayerScreenState extends State<PlayerScreen> implements PlayerCommands {
   @override
   void setFillsScreen(bool fillsScreen) =>
       _bloc.add(PlayerFillScreenChanged(fillsScreen));
+
+  @override
+  void toggleFullscreen() => _bloc.add(const PlayerFullscreenToggled());
 
   @override
   void adjustVolume(double delta) => _bloc.add(PlayerVolumeAdjusted(delta));
@@ -180,6 +189,8 @@ class _PlayerScreenState extends State<PlayerScreen> implements PlayerCommands {
       child: HideSystemVolumeIndicator(
         child: PlayerLayout(
           commands: this,
+          movie: widget.args.movie,
+          sourceSizes: widget.args.sourceSizes,
           videoController: () => _engine.controller,
         ),
       ),

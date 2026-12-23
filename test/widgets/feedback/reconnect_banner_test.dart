@@ -1,16 +1,16 @@
 import 'package:filmbuster/presentation/theme/app_theme.dart';
 import 'package:filmbuster/presentation/widgets/feedback/app_loading_indicator.dart';
 import 'package:filmbuster/presentation/widgets/feedback/reconnect_banner.dart';
-import 'package:filmbuster/presentation/widgets/glass_sheet.dart';
+import 'package:filmbuster/presentation/widgets/glass_surface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app.dart';
-import '../../support/poppins.dart';
+import '../../support/inter.dart';
 import '../../support/test_view.dart';
 
 void main() {
-  setUpAll(loadPoppins);
+  setUpAll(loadInter);
 
   testWidgets('waits for revealDelay before appearing and does not flash on '
       'short disconnects', (tester) async {
@@ -25,9 +25,9 @@ void main() {
       ),
     );
 
-    expect(find.byType(GlassSheetSurface), findsNothing);
+    expect(find.byType(GlassSurface), findsNothing);
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byType(GlassSheetSurface), findsNothing);
+    expect(find.byType(GlassSurface), findsNothing);
 
     // Recover before revealDelay elapses.
     await tester.pumpWidget(
@@ -39,7 +39,7 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.byType(GlassSheetSurface), findsNothing);
+    expect(find.byType(GlassSurface), findsNothing);
   });
 
   testWidgets('reveals reconnecting banner with spinner, liveRegion, and '
@@ -64,7 +64,7 @@ void main() {
     await tester.pump(delay);
     await tester.pump(AppDurations.fast);
 
-    expect(find.byType(GlassSheetSurface), findsOneWidget);
+    expect(find.byType(GlassSurface), findsOneWidget);
     expect(find.byType(AppLoadingIndicator), findsOneWidget);
     expect(find.text('Reconnecting to your server…'), findsOneWidget);
     expect(
@@ -90,7 +90,7 @@ void main() {
       ),
     );
     await tester.pump(AppDurations.fast);
-    expect(find.byType(GlassSheetSurface), findsNothing);
+    expect(find.byType(GlassSurface), findsNothing);
   });
 
   testWidgets('offline mode uses cloud_off icon and offline copy', (
@@ -135,7 +135,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byType(GlassSheetSurface), findsOneWidget);
+    expect(find.byType(GlassSurface), findsOneWidget);
     expect(tester.binding.hasScheduledFrame, isFalse);
 
     await tester.pumpWidget(
@@ -151,7 +151,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byType(GlassSheetSurface), findsNothing);
+    expect(find.byType(GlassSurface), findsNothing);
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 

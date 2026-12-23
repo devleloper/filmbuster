@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 
-/// Shows [message] as a floating error at the bottom of the screen.
-void showErrorSnackBar(BuildContext context, String message) {
+/// Shows [message] as a floating error [bottomInset] above the bottom edge.
+void showErrorSnackBar(
+  BuildContext context,
+  String message, {
+  double bottomInset = AppSpacing.xl,
+}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
@@ -13,7 +17,13 @@ void showErrorSnackBar(BuildContext context, String message) {
         elevation: 0,
         duration: AppDurations.errorMessage,
         padding: EdgeInsets.zero,
-        content: _ErrorMessage(message),
+        margin: EdgeInsets.fromLTRB(
+          AppSpacing.xl,
+          0,
+          AppSpacing.xl,
+          bottomInset,
+        ),
+        content: Center(heightFactor: 1, child: _ErrorMessage(message)),
       ),
     );
 }
@@ -25,48 +35,32 @@ class _ErrorMessage extends StatelessWidget {
 
   static const double _iconSize = 20;
 
+  static const double _maxWidth = 480;
+
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
+    return Container(
+      constraints: const BoxConstraints(maxWidth: _maxWidth),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md,
+      ),
       decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadius.mdAll,
-        border: Border.fromBorderSide(BorderSide(color: AppColors.border)),
+        color: AppColors.surfaceRaised,
+        borderRadius: AppRadius.controlAll,
         boxShadow: AppShadows.floating,
       ),
-      child: ClipRRect(
-        borderRadius: AppRadius.mdAll,
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(width: AppSpacing.xxs, color: AppColors.error),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Row(
-                    spacing: AppSpacing.md,
-                    children: [
-                      const Icon(
-                        Icons.error_outline,
-                        size: _iconSize,
-                        color: AppColors.error,
-                      ),
-                      Expanded(
-                        child: Text(
-                          message,
-                          style: AppTextStyles.bodyMedium.copyWith(
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppSpacing.md,
+        children: [
+          const Icon(
+            Icons.error_outline,
+            size: _iconSize,
+            color: AppColors.error,
           ),
-        ),
+          Flexible(child: Text(message, style: AppTextStyles.meta)),
+        ],
       ),
     );
   }

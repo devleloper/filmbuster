@@ -27,12 +27,12 @@ Future<Map<String, String>> _byPackage({required bool native}) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('Poppins entry carries the bundled OFL text', () async {
+  test('Inter entry carries the bundled OFL text', () async {
     final licenses = await _byPackage(native: false);
 
-    expect(licenses.keys, ['Poppins']);
-    expect(licenses['Poppins'], contains('The Poppins Project Authors'));
-    expect(licenses['Poppins'], contains('SIL OPEN FONT LICENSE Version 1.1'));
+    expect(licenses.keys, ['Inter']);
+    expect(licenses['Inter'], contains('The Inter Project Authors'));
+    expect(licenses['Inter'], contains('SIL OPEN FONT LICENSE Version 1.1'));
   });
 
   test('native media libraries ship full license texts', () async {
@@ -73,6 +73,6 @@ void main() {
     final packages = await LicenseRegistry.licenses
         .expand((entry) => entry.packages)
         .toSet();
-    expect(packages, containsAll(['Poppins', 'FFmpeg', 'Mbed TLS']));
+    expect(packages, containsAll(['Inter', 'FFmpeg', 'Mbed TLS']));
   });
 }

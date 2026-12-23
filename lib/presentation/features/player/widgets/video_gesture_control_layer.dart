@@ -188,7 +188,7 @@ class _LevelIndicator extends StatelessWidget {
       ),
       child: Icon(
         level == _Level.brightness ? Icons.wb_sunny : Icons.volume_up,
-        color: AppColors.white,
+        color: AppColors.textPrimary,
         size: 24,
       ),
     );

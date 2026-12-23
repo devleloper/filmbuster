@@ -13,6 +13,8 @@ class OpenMovie extends Equatable {
     required this.attribution,
     required this.license,
     required this.sourceUrl,
+    this.posterPath,
+    this.stillPath,
   });
 
   final int tmdbId;
@@ -22,6 +24,10 @@ class OpenMovie extends Equatable {
   final String attribution;
   final ContentLicense license;
   final Uri sourceUrl;
+  final String? posterPath;
+
+  /// A wide picture from the film.
+  final String? stillPath;
 
   @override
   List<Object?> get props => [
@@ -32,5 +38,7 @@ class OpenMovie extends Equatable {
     attribution,
     license,
     sourceUrl,
+    posterPath,
+    stillPath,
   ];
 }

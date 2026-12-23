@@ -1,4 +1,5 @@
 import 'package:filmbuster/presentation/widgets/app_icon_button.dart';
+import 'package:filmbuster/presentation/widgets/glass_surface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,6 +46,29 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     expect(taps, 1);
+  });
+
+  testWidgets('the glass button has a 48 dp disc and works like the plain '
+      'one', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      inApp(
+        Center(
+          child: AppIconButton.glass(
+            icon: Icons.arrow_back,
+            semanticLabel: 'Back',
+            onPressed: () => taps++,
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.getSize(find.byType(GlassSurface)), const Size.square(48));
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await pressTab(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+
+    expect(taps, 2);
   });
 
   testWidgets('cannot be focused or tapped when disabled', (tester) async {

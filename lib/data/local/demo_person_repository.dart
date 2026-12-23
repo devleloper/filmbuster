@@ -7,9 +7,17 @@ import 'bundled_catalog.dart';
 /// People have local ids; a filmography is the bundled titles that credit
 /// the person.
 class DemoPersonRepository implements PersonRepository {
-  const DemoPersonRepository(this._catalog);
+  /// [languageCode] is asked on every read, so texts follow a language
+  /// change without a restart.
+  const DemoPersonRepository(
+    this._catalog, {
+    String Function() languageCode = _english,
+  }) : _languageCode = languageCode;
 
   final BundledCatalog _catalog;
+  final String Function() _languageCode;
+
+  static String _english() => 'en';
 
   @override
   Future<TmdbPersonDetails> getDetails(int personId) async {
@@ -26,9 +34,11 @@ class DemoPersonRepository implements PersonRepository {
     if (!catalog.people.containsKey(personId)) {
       throw const NotFoundFailure(message: NotFoundFailure.personMessage);
     }
+    final languageCode = _languageCode();
     return [
-      for (final movie in catalog.ordered)
-        if (movie.credits.any((credit) => credit.id == personId))
+      for (final id in catalog.order)
+        if (catalog.movie(id, languageCode: languageCode) case final movie?
+            when movie.credits.any((credit) => credit.id == personId))
           movie.toSummary(),
     ];
   }

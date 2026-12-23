@@ -3,6 +3,7 @@ import 'package:equatable/equatable.dart';
 import '../../../../core/error/app_failure.dart';
 import '../../../../domain/models/player_source.dart';
 import '../models/playback_status.dart';
+import '../models/player_notice.dart';
 import '../models/player_tracks.dart';
 
 class PlayerState extends Equatable {
@@ -17,12 +18,12 @@ class PlayerState extends Equatable {
     this.pendingSeekTarget,
     this.engineGeneration = 0,
     this.fillsScreen = false,
-    this.artworkPath,
+    this.isFullscreen = false,
     this.movieTitle,
     this.sources = const [],
     this.notice,
     this.noticeId = 0,
-    this.waitingMessage,
+    this.waiting,
     this.maxBitrate,
     this.supportsBitrateCap = false,
     this.isMuted = false,
@@ -46,22 +47,21 @@ class PlayerState extends Equatable {
   /// render handle.
   final int engineGeneration;
 
+  /// The video is zoomed until it covers the window.
   final bool fillsScreen;
+  final bool isFullscreen;
 
-  final String? artworkPath;
   final String? movieTitle;
   final List<PlayerSource> sources;
 
-  /// A one-off message for the viewer.
-  final String? notice;
+  final PlayerNotice? notice;
 
-  /// Grows with every notice set through [copyWith], so a repeated message
+  /// Grows with every notice set through [copyWith], so a repeated one
   /// shows again.
   final int noticeId;
 
-  /// Transient waiting pill shown over video on network interruption or
-  /// server-side stream preparation.
-  final String? waitingMessage;
+  /// Set while the network or the server holds playback up.
+  final PlayerWait? waiting;
 
   /// Active server-side bitrate cap in bits/sec, or `null` for Auto.
   final int? maxBitrate;
@@ -74,6 +74,13 @@ class PlayerState extends Equatable {
 
   bool get hasVideo => playback != null;
 
+  /// The video stands still although the viewer wants it to play.
+  bool get isBuffering =>
+      isSeekBuffering ||
+      isSwitchingQuality ||
+      waiting != null ||
+      (playback != null && playback!.playing && playback!.buffering);
+
   /// Ignores playback progress, which only moves the controls.
   bool sameSurfaceAs(PlayerState other) =>
       loading == other.loading &&
@@ -81,8 +88,8 @@ class PlayerState extends Equatable {
       hasVideo == other.hasVideo &&
       engineGeneration == other.engineGeneration &&
       fillsScreen == other.fillsScreen &&
-      isSeekBuffering == other.isSeekBuffering &&
-      waitingMessage == other.waitingMessage &&
+      isBuffering == other.isBuffering &&
+      waiting == other.waiting &&
       playback?.aspectRatio == other.playback?.aspectRatio;
 
   @override
@@ -97,12 +104,12 @@ class PlayerState extends Equatable {
     pendingSeekTarget,
     engineGeneration,
     fillsScreen,
-    artworkPath,
+    isFullscreen,
     movieTitle,
     sources,
     notice,
     noticeId,
-    waitingMessage,
+    waiting,
     maxBitrate,
     supportsBitrateCap,
     isMuted,
@@ -122,9 +129,10 @@ class PlayerState extends Equatable {
     bool clearPendingSeekTarget = false,
     int? engineGeneration,
     bool? fillsScreen,
-    String? notice,
-    String? waitingMessage,
-    bool clearWaitingMessage = false,
+    bool? isFullscreen,
+    PlayerNotice? notice,
+    PlayerWait? waiting,
+    bool clearWaiting = false,
     int? maxBitrate,
     bool clearMaxBitrate = false,
     bool? supportsBitrateCap,
@@ -144,14 +152,12 @@ class PlayerState extends Equatable {
           : (pendingSeekTarget ?? this.pendingSeekTarget),
       engineGeneration: engineGeneration ?? this.engineGeneration,
       fillsScreen: fillsScreen ?? this.fillsScreen,
-      artworkPath: artworkPath,
+      isFullscreen: isFullscreen ?? this.isFullscreen,
       movieTitle: movieTitle,
       sources: sources,
       notice: notice ?? this.notice,
       noticeId: notice == null ? noticeId : noticeId + 1,
-      waitingMessage: clearWaitingMessage
-          ? null
-          : (waitingMessage ?? this.waitingMessage),
+      waiting: clearWaiting ? null : (waiting ?? this.waiting),
       maxBitrate: clearMaxBitrate ? null : (maxBitrate ?? this.maxBitrate),
       supportsBitrateCap: supportsBitrateCap ?? this.supportsBitrateCap,
       isMuted: isMuted ?? this.isMuted,

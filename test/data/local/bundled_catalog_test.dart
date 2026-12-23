@@ -20,6 +20,7 @@ String _validJson({Map<String, dynamic> Function(Map<String, dynamic>)? edit}) {
   final json = <String, dynamic>{
     'schemaVersion': 1,
     'order': [45745],
+    'showcase': [45745],
     'people': [
       {'id': 3, 'name': 'Colin Levy', 'knownForDepartment': 'Directing'},
     ],
@@ -76,7 +77,8 @@ void main() {
     test('parses with at least 6 titles in curated order', () async {
       final catalog = await bundledCatalogFromDisk().load();
       expect(catalog.order.length, greaterThanOrEqualTo(6));
-      expect(catalog.ordered.map((m) => m.id), catalog.order);
+      expect(catalog.order.toSet(), catalog.movies.keys.toSet());
+      expect(catalog.showcase.toSet(), catalog.movies.keys.toSet());
     });
 
     test('every entry is licensed, attributed, https and MP4', () {
@@ -106,6 +108,27 @@ void main() {
         ];
         expect(heights.length, greaterThan(1), reason: '$id');
         expect(heights, [...heights]..sort((a, b) => b - a), reason: '$id');
+      }
+    });
+
+    test('every movie has a tagline and an overview in each language of the '
+        'app', () {
+      final catalog = bundledCatalogContents();
+      final cyrillic = RegExp('[а-яё]', caseSensitive: false);
+      for (final id in catalog.order) {
+        final english = catalog.movie(id, languageCode: 'en')!;
+        final russian = catalog.movie(id, languageCode: 'ru')!;
+        for (final text in [english.tagline, english.overview]) {
+          expect(
+            text,
+            allOf(isNotEmpty, isNot(contains(cyrillic))),
+            reason: english.title,
+          );
+        }
+        for (final text in [russian.tagline, russian.overview]) {
+          expect(text, contains(cyrillic), reason: english.title);
+        }
+        expect(russian.title, english.title);
       }
     });
 
@@ -223,6 +246,8 @@ void main() {
           'unsupported schemaVersion': (j) => j..['schemaVersion'] = 2,
           'missing movies': (j) => j..remove('movies'),
           'order not covering every movie': (j) => j..['order'] = <int>[],
+          'showcase not covering every movie': (j) => j..['showcase'] = <int>[],
+          'missing showcase': (j) => j..remove('showcase'),
           'unknown credited person': (j) => j..['people'] = <Object>[],
           'http stream': (j) {
             ((_openMovie(j)['streams'] as List).first as Map)['url'] =

@@ -14,9 +14,8 @@ Future<void> showSelfHostExplainerModal(BuildContext context) {
   return showGlassModal<void>(
     context: context,
     title: l10n.selfHostTitle,
-    footer: Align(
-      alignment: Alignment.centerRight,
-      child: PrimaryButton(
+    footer: Builder(
+      builder: (context) => PrimaryButton(
         autofocus: true,
         onPressed: () => Navigator.of(context).pop(),
         child: Text(l10n.actionGotIt),
@@ -32,9 +31,8 @@ class SelfHostExplainerBody extends StatelessWidget {
   static final Uri _guideUri = Uri.parse(
     'https://github.com/devleloper/filmbuster#cinema-mode',
   );
-  static final Uri _releasesUri = Uri.https(
-    'github.com',
-    '/devleloper/filmbuster/releases',
+  static final Uri _appsUri = Uri.parse(
+    'https://github.com/devleloper/filmbuster#platforms',
   );
 
   @override
@@ -43,18 +41,19 @@ class SelfHostExplainerBody extends StatelessWidget {
     final steps = [l10n.selfHostStep1, l10n.selfHostStep2, l10n.selfHostStep3];
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.xxxl,
-        AppSpacing.xs,
-        AppSpacing.xxxl,
-        AppSpacing.xl,
-      ),
+      padding: GlassSheet.listPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpacing.md,
         children: [
-          for (final step in steps) Text(step, style: AppTextStyles.bodyMedium),
-          AppSpacing.vGapXs,
+          for (final step in steps) ...[
+            Text(
+              step,
+              style: AppTextStyles.body.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+            AppSpacing.vGapMd,
+          ],
           TextLink(
             label: l10n.selfHostGuideLink,
             onTap: ExternalUrl.onTapFor(_guideUri),
@@ -62,7 +61,7 @@ class SelfHostExplainerBody extends StatelessWidget {
           ),
           TextLink(
             label: l10n.selfHostAppsLink,
-            onTap: ExternalUrl.onTapFor(_releasesUri),
+            onTap: ExternalUrl.onTapFor(_appsUri),
             semanticHint: ExternalUrl.semanticHint,
           ),
         ],

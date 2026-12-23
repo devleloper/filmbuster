@@ -1,11 +1,32 @@
 abstract final class AppDurations {
+  /// Longest transition under reduced motion.
   static const Duration instant = Duration(milliseconds: 100);
+
+  static const Duration press = Duration(milliseconds: 120);
+  static const Duration release = Duration(milliseconds: 140);
+  static const Duration hover = Duration(milliseconds: 180);
+
+  /// Artwork changing in the showcase and a film opening.
+  static const Duration artwork = Duration(milliseconds: 360);
+
+  /// Ambient light moving from one film's colour to the next.
+  static const Duration ambient = Duration(milliseconds: 450);
+
+  static const Duration dialogEnter = Duration(milliseconds: 200);
+  static const Duration sheetEnter = Duration(milliseconds: 280);
+  static const Duration sheetExit = Duration(milliseconds: 220);
+
+  static const Duration playerPanel = Duration(milliseconds: 150);
+
+  /// Idle time after which the player hides its controls.
+  static const Duration playerIdle = Duration(milliseconds: 2850);
+
   static const Duration fast = Duration(milliseconds: 200);
   static const Duration medium = Duration(milliseconds: 300);
   static const Duration slow = Duration(milliseconds: 500);
 
-  /// Delay between consecutive items of a staggered entrance.
-  static const Duration stagger = Duration(milliseconds: 50);
+  /// How long one film stays in the showcase before the next.
+  static const Duration showcaseInterval = Duration(seconds: 8);
 
   /// One revolution of the loading spinner.
   static const Duration spinner = Duration(milliseconds: 1100);

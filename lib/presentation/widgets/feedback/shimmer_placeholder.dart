@@ -15,14 +15,14 @@ class ShimmerGroup extends StatelessWidget {
     if (AppMotion.reduced(context)) {
       return ColorFiltered(
         colorFilter: const ColorFilter.mode(
-          AppColors.glassSurfaceStrong,
+          AppColors.surfaceRaised,
           BlendMode.srcIn,
         ),
         child: child,
       );
     }
     return Shimmer.fromColors(
-      baseColor: AppColors.glassSurfaceStrong,
+      baseColor: AppColors.surfaceRaised,
       highlightColor: AppColors.borderStrong,
       child: child,
     );
@@ -51,7 +51,7 @@ class ShimmerBox extends StatelessWidget {
       height: height,
       margin: margin,
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: AppColors.textPrimary,
         borderRadius: BorderRadius.all(Radius.circular(radius)),
       ),
     );

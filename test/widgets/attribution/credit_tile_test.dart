@@ -9,7 +9,6 @@ import '../../support/focus.dart';
 void main() {
   Widget tile() => CreditTile(
     title: 'Big Buck Bunny',
-    subtitle: '2008 · CC BY 3.0',
     details: const [
       '(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org',
       'Poster cropped and resized.',
@@ -29,6 +28,24 @@ void main() {
     expect(text.label, contains('Big Buck Bunny'));
     expect(text.label, contains('www.bigbuckbunny.org'));
     expect(find.bySemanticsLabel('Source'), findsOneWidget);
+  });
+
+  testWidgets('puts the picture above the title', (tester) async {
+    await tester.pumpWidget(
+      inApp(
+        const Center(
+          child: CreditTile(
+            title: 'Big Buck Bunny',
+            picture: SizedBox(key: Key('still'), height: 62),
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      tester.getRect(find.byKey(const Key('still'))).bottom,
+      lessThan(tester.getRect(find.text('Big Buck Bunny')).top),
+    );
   });
 
   testWidgets('keyboard traversal reaches every link in order', (tester) async {

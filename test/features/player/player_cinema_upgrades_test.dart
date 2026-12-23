@@ -8,22 +8,13 @@ import 'package:filmbuster/domain/repositories/cinema_repository.dart';
 import 'package:filmbuster/presentation/features/player/bloc/player_bloc.dart';
 import 'package:filmbuster/presentation/features/player/bloc/player_event.dart';
 import 'package:filmbuster/presentation/features/player/models/playback_status.dart';
+import 'package:filmbuster/presentation/features/player/models/player_notice.dart';
 import 'package:filmbuster/presentation/features/player/models/player_timings.dart';
-import 'package:filmbuster/presentation/features/player/models/player_tracks.dart';
-import 'package:filmbuster/presentation/features/player/widgets/overlay/player_overlay_data.dart';
-import 'package:filmbuster/presentation/features/player/widgets/overlay/player_top_controls.dart';
-import 'package:filmbuster/presentation/features/player/widgets/player_overlay.dart';
-import 'package:filmbuster/presentation/features/player/widgets/quality_selector_sheet.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../support/app.dart';
 import '../../support/fake_playback_engine.dart';
-import '../../support/player_overlay_harness.dart';
 import '../../support/shared_preferences.dart';
-import '../../support/test_view.dart';
 
 class _MockCinemaRepository extends Mock implements CinemaRepository {}
 
@@ -260,7 +251,7 @@ void main() {
     );
 
     test(
-      'shows waiting pill and retries when server returns 503 source-not-ready',
+      'waits for the file and retries when server returns 503 source-not-ready',
       () async {
         var attempt = 0;
         when(
@@ -298,16 +289,14 @@ void main() {
           notReadyRetryDelay: const Duration(milliseconds: 15),
         );
 
-        final waitingMessages = <String?>[];
-        final sub = bloc.stream.listen(
-          (s) => waitingMessages.add(s.waitingMessage),
-        );
+        final waits = <PlayerWait?>[];
+        final sub = bloc.stream.listen((s) => waits.add(s.waiting));
 
         bloc.add(const PlayerStarted());
         await Future<void>.delayed(const Duration(milliseconds: 60));
 
         expect(attempt, 2);
-        expect(waitingMessages, contains('Getting the file ready…'));
+        expect(waits, contains(PlayerWait.fileReady));
         expect(bloc.state.failure, isNull);
 
         await sub.cancel();
@@ -586,6 +575,44 @@ void main() {
   });
 
   group('Position persistence', () {
+    test('a stream that is lost for good leaves the saved position', () async {
+      final prefs = AppPreferencesImpl(InMemorySharedPreferences());
+      final engine = FakePlaybackEngine();
+      final bloc = PlayerBloc(
+        args: const PlayerRouteArgs(source: _directSource, movieId: 45745),
+        engine: engine,
+        timings: _fastTimings,
+        preferences: prefs,
+      );
+      const reached = PlaybackStatus(
+        playing: true,
+        position: Duration(minutes: 4),
+        duration: Duration(minutes: 20),
+      );
+      bloc.add(const PlayerStarted());
+      await _settle();
+      engine.report(reached);
+      await _settle();
+
+      bloc.add(const PlayerStallRecoveryRequested());
+      await bloc.stream.firstWhere(
+        (state) => state.notice == PlayerNotice.sourceStopped,
+      );
+      engine.report(
+        const PlaybackStatus(
+          playing: true,
+          buffering: true,
+          position: Duration(seconds: 40),
+        ),
+      );
+      await bloc.close();
+
+      expect(
+        await prefs.playbackPosition(AppMode.demo, 45745),
+        reached.position,
+      );
+    });
+
     test(
       'persists position periodically and on exit, and clears past 95% completion',
       () async {
@@ -637,125 +664,6 @@ void main() {
 
         expect(await prefs.playbackPosition(AppMode.demo, 45745), isNull);
       },
-    );
-  });
-
-  group('QualitySelectorSheet bitrate presets, keyboard shortcuts & PiP/VR', () {
-    testWidgets(
-      'QualitySelectorSheet renders bitrate presets and reports selected cap',
-      (tester) async {
-        int? picked = -1;
-        await tester.pumpWidget(
-          inApp(
-            QualitySelectorSheet(
-              sources: const [_streamSource],
-              onSourceSelected: (_) {},
-              showBitrateCaps: true,
-              selectedMaxBitrate: null,
-              onMaxBitrateSelected: (v) => picked = v,
-            ),
-          ),
-        );
-
-        expect(find.text('Auto'), findsOneWidget);
-        expect(find.text('1080p (8 Mbps)'), findsOneWidget);
-        expect(find.text('720p (4 Mbps)'), findsOneWidget);
-        expect(find.text('480p (1.5 Mbps)'), findsOneWidget);
-
-        await tester.tap(find.text('720p (4 Mbps)'));
-        await tester.pumpAndSettle();
-        expect(picked, 4000000);
-      },
-    );
-
-    testWidgets(
-      'F toggles fullscreen, M toggles mute, C opens subtitles sheet, and ↑/↓ adjust volume',
-      (tester) async {
-        useViewSize(tester, const Size(1280, 720));
-        var filled = false;
-        var muted = false;
-        final volumeDeltas = <double>[];
-        await tester.pumpWidget(
-          inApp(
-            PlayerOverlay(
-              data: const PlayerOverlayData(
-                status: samplePlayback,
-                fillsScreen: false,
-                movieTitle: 'Sintel',
-                tracks: PlayerTracks(
-                  subtitles: [MediaTrack(id: 'sub-1', title: 'English')],
-                ),
-              ),
-              commands: CallbackPlayerCommands(
-                onFillsScreen: (v) => filled = v,
-                onToggleMute: () => muted = !muted,
-                onAdjustVolume: volumeDeltas.add,
-              ),
-            ),
-          ),
-        );
-        await waitForControls(tester);
-
-        await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-        await tester.pump();
-        expect(filled, isTrue);
-
-        await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
-        await tester.pump();
-        expect(muted, isTrue);
-
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-        await tester.pump();
-        expect(volumeDeltas, [10.0, -10.0]);
-
-        await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
-        await tester.pumpAndSettle();
-        expect(find.text('Subtitles'), findsOneWidget);
-        expect(find.text('Off'), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'PlayerTopControls shows PiP when supported, hides on iOS by default, and renders VR icon/label',
-      (tester) async {
-        usePhoneView(tester, landscape: true);
-        var pipToggled = false;
-
-        // Default on iOS: PiP hidden, VR button uses Icons.view_in_ar + 'VR'.
-        await tester.pumpWidget(
-          inApp(
-            PlayerTopControls(
-              title: 'Sintel',
-              fillsScreen: false,
-              commands: CallbackPlayerCommands(
-                onEnterPip: () => pipToggled = true,
-              ),
-            ),
-          ),
-        );
-        expect(playerButton('Picture in picture'), findsNothing);
-        expect(playerButton('VR'), findsOneWidget);
-        expect(find.byIcon(Icons.view_in_ar), findsOneWidget);
-
-        // When feature-detected PiP is enabled, PiP button renders and triggers callback.
-        await tester.pumpWidget(
-          inApp(
-            PlayerTopControls(
-              title: 'Sintel',
-              fillsScreen: false,
-              showPipOverride: true,
-              commands: CallbackPlayerCommands(
-                onEnterPip: () => pipToggled = true,
-              ),
-            ),
-          ),
-        );
-        expect(playerButton('Picture in picture'), findsOneWidget);
-        await tester.tap(playerButton('Picture in picture'));
-        expect(pipToggled, isTrue);
-      },
-      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
     );
   });
 }

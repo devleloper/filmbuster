@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../theme/app_theme.dart';
 import 'app_focusable.dart';
 
-/// An underlined yellow label with an optional trailing icon and a 48 dp
+/// A yellow label with an optional trailing icon and a 48 dp
 /// minimum target; a null [onTap] draws it as disabled text.
 class TextLink extends StatelessWidget {
   const TextLink({
@@ -13,8 +13,8 @@ class TextLink extends StatelessWidget {
     required this.onTap,
     this.semanticLabel,
     this.semanticHint,
-    this.icon = Icons.open_in_new_rounded,
-    this.style = AppTextStyles.labelMedium,
+    this.icon = Icons.open_in_new,
+    this.style = AppTextStyles.meta,
   });
 
   final String label;
@@ -24,22 +24,20 @@ class TextLink extends StatelessWidget {
   final String? semanticLabel;
   final String? semanticHint;
 
-  /// `Icons.open_in_new_rounded` for links that leave the app,
+  /// `Icons.open_in_new` for links that leave the app,
   /// `Icons.chevron_right_rounded` for in-app pages, null for none.
   final IconData? icon;
 
-  /// Colour and underline are overridden.
+  /// Its colour is overridden.
   final TextStyle style;
+
+  static const double _iconSize = 16;
 
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
-    final color = enabled ? AppColors.primaryYellow : AppColors.textDisabled;
-    final textStyle = style.copyWith(
-      color: color,
-      decoration: enabled ? TextDecoration.underline : TextDecoration.none,
-      decorationColor: color,
-    );
+    final color = enabled ? AppColors.accent : AppColors.textDisabled;
+    final textStyle = style.copyWith(color: color);
 
     return AppFocusable(
       onPressed: onTap,
@@ -54,19 +52,16 @@ class TextLink extends StatelessWidget {
           minWidth: kMinInteractiveDimension,
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.xxs,
-          ),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
           child: Row(
             mainAxisSize: MainAxisSize.min,
-            spacing: AppSpacing.xxs,
+            spacing: AppSpacing.xs,
             children: [
               Flexible(child: Text(label, style: textStyle)),
               if (icon != null)
                 Icon(
                   icon,
-                  size: style.fontSize,
+                  size: _iconSize,
                   applyTextScaling: true,
                   color: color,
                 ),

@@ -371,7 +371,7 @@ abstract class AppLocalizations {
   /// No description provided for @selfHostAppsLink.
   ///
   /// In en, this message translates to:
-  /// **'Get the Android and macOS apps'**
+  /// **'Build the Android and macOS apps'**
   String get selfHostAppsLink;
 
   /// No description provided for @connectTitle.
@@ -409,6 +409,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use https. Plain http works only for addresses on your home network.'**
   String get connectServerAddressHelper;
+
+  /// No description provided for @serverAddressEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your server\'s address.'**
+  String get serverAddressEmpty;
+
+  /// No description provided for @serverAddressMalformed.
+  ///
+  /// In en, this message translates to:
+  /// **'This doesn\'t look like a web address. Example: https://media.home.arpa'**
+  String get serverAddressMalformed;
+
+  /// No description provided for @serverAddressPublicHttp.
+  ///
+  /// In en, this message translates to:
+  /// **'Use https for servers outside your home network.'**
+  String get serverAddressPublicHttp;
+
+  /// No description provided for @serverAddressQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove everything after ? or #.'**
+  String get serverAddressQuery;
+
+  /// No description provided for @serverFeatureOpenMovies.
+  ///
+  /// In en, this message translates to:
+  /// **'Open movies'**
+  String get serverFeatureOpenMovies;
+
+  /// No description provided for @serverFeaturePublicDomain.
+  ///
+  /// In en, this message translates to:
+  /// **'Public domain'**
+  String get serverFeaturePublicDomain;
+
+  /// No description provided for @serverFeatureLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get serverFeatureLibrary;
+
+  /// No description provided for @serverFeatureCatalogue.
+  ///
+  /// In en, this message translates to:
+  /// **'TMDB catalogue'**
+  String get serverFeatureCatalogue;
 
   /// No description provided for @connectAction.
   ///
@@ -829,6 +877,870 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Playback error'**
   String get playerErrorTitle;
+
+  /// No description provided for @modeGroupLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'App mode'**
+  String get modeGroupLabel;
+
+  /// No description provided for @commonLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading'**
+  String get commonLoading;
+
+  /// No description provided for @commonNoPoster.
+  ///
+  /// In en, this message translates to:
+  /// **'No poster'**
+  String get commonNoPoster;
+
+  /// No description provided for @commonGoBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back'**
+  String get commonGoBack;
+
+  /// No description provided for @metaMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String metaMinutes(int minutes);
+
+  /// No description provided for @carouselPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Featured film'**
+  String get carouselPosition;
+
+  /// No description provided for @carouselSlide.
+  ///
+  /// In en, this message translates to:
+  /// **'{index} of {count}'**
+  String carouselSlide(int index, int count);
+
+  /// No description provided for @carouselPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause featured films'**
+  String get carouselPause;
+
+  /// No description provided for @carouselResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Play featured films'**
+  String get carouselResume;
+
+  /// No description provided for @carouselPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous film'**
+  String get carouselPrevious;
+
+  /// No description provided for @carouselNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next film'**
+  String get carouselNext;
+
+  /// No description provided for @carouselOpenFilm.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {title}'**
+  String carouselOpenFilm(String title);
+
+  /// No description provided for @carouselShowFilm.
+  ///
+  /// In en, this message translates to:
+  /// **'Show {title}'**
+  String carouselShowFilm(String title);
+
+  /// No description provided for @homeFilmDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get homeFilmDetails;
+
+  /// No description provided for @homeNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get homeNext;
+
+  /// No description provided for @fileSizeMegabytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} MB'**
+  String fileSizeMegabytes(int count);
+
+  /// No description provided for @fileSizeGigabytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} GB'**
+  String fileSizeGigabytes(double count);
+
+  /// No description provided for @homeRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh catalogue'**
+  String get homeRefresh;
+
+  /// No description provided for @homeOpenMovies.
+  ///
+  /// In en, this message translates to:
+  /// **'Open movies'**
+  String get homeOpenMovies;
+
+  /// No description provided for @homePopular.
+  ///
+  /// In en, this message translates to:
+  /// **'Popular'**
+  String get homePopular;
+
+  /// No description provided for @homeTopRated.
+  ///
+  /// In en, this message translates to:
+  /// **'Top rated'**
+  String get homeTopRated;
+
+  /// No description provided for @homeTrending.
+  ///
+  /// In en, this message translates to:
+  /// **'Trending today'**
+  String get homeTrending;
+
+  /// No description provided for @homeEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to show yet'**
+  String get homeEmptyTitle;
+
+  /// No description provided for @homeEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The catalogue came back empty. Try again in a moment.'**
+  String get homeEmptyBody;
+
+  /// No description provided for @searchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get searchTitle;
+
+  /// No description provided for @searchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Film title'**
+  String get searchHint;
+
+  /// No description provided for @searchSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get searchSubmit;
+
+  /// No description provided for @searchClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get searchClear;
+
+  /// No description provided for @searchReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get searchReset;
+
+  /// No description provided for @searchUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Search is unavailable'**
+  String get searchUnavailable;
+
+  /// No description provided for @searchEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a film title'**
+  String get searchEmptyBody;
+
+  /// No description provided for @searchNoResultsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found'**
+  String get searchNoResultsTitle;
+
+  /// No description provided for @searchNoResultsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the title or enter another one.'**
+  String get searchNoResultsBody;
+
+  /// No description provided for @searchResultCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} film found} other{{count} films found}}'**
+  String searchResultCount(int count);
+
+  /// No description provided for @searchNeedsServerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect your server to search'**
+  String get searchNeedsServerTitle;
+
+  /// No description provided for @searchNeedsServerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Home to enter the address of your Filmbuster server.'**
+  String get searchNeedsServerBody;
+
+  /// No description provided for @detailNoOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'No description.'**
+  String get detailNoOverview;
+
+  /// No description provided for @detailCrewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Film crew'**
+  String get detailCrewTitle;
+
+  /// No description provided for @detailCastAndCrewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cast and crew'**
+  String get detailCastAndCrewTitle;
+
+  /// No description provided for @detailSimilarTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You might like'**
+  String get detailSimilarTitle;
+
+  /// No description provided for @detailSourcesUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources are unavailable.'**
+  String get detailSourcesUnavailable;
+
+  /// No description provided for @detailNoSources.
+  ///
+  /// In en, this message translates to:
+  /// **'There is nothing to play for this film yet.'**
+  String get detailNoSources;
+
+  /// No description provided for @detailRetrySources.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry loading sources'**
+  String get detailRetrySources;
+
+  /// No description provided for @detailLicenseLink.
+  ///
+  /// In en, this message translates to:
+  /// **'License: {name}'**
+  String detailLicenseLink(String name);
+
+  /// No description provided for @detailSourceLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: {name}'**
+  String detailSourceLink(String name);
+
+  /// No description provided for @attributionModified.
+  ///
+  /// In en, this message translates to:
+  /// **'Poster and still cropped and resized.'**
+  String get attributionModified;
+
+  /// No description provided for @personFilmography.
+  ///
+  /// In en, this message translates to:
+  /// **'Filmography'**
+  String get personFilmography;
+
+  /// No description provided for @personNoFilms.
+  ///
+  /// In en, this message translates to:
+  /// **'No films listed.'**
+  String get personNoFilms;
+
+  /// No description provided for @playerPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get playerPlay;
+
+  /// No description provided for @playerPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get playerPause;
+
+  /// No description provided for @playerSeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Seek'**
+  String get playerSeek;
+
+  /// No description provided for @playerSkipBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back {seconds} seconds'**
+  String playerSkipBack(int seconds);
+
+  /// No description provided for @playerSkipForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward {seconds} seconds'**
+  String playerSkipForward(int seconds);
+
+  /// No description provided for @playerElapsed.
+  ///
+  /// In en, this message translates to:
+  /// **'{position} of {duration}'**
+  String playerElapsed(String position, String duration);
+
+  /// No description provided for @playerShowControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Show player controls'**
+  String get playerShowControls;
+
+  /// No description provided for @playerQualityButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Quality: {quality}'**
+  String playerQualityButton(String quality);
+
+  /// No description provided for @playerTrackNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Track {number}'**
+  String playerTrackNumber(int number);
+
+  /// No description provided for @playerTrackLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Language: {language}'**
+  String playerTrackLanguage(String language);
+
+  /// No description provided for @playerLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the film'**
+  String get playerLoading;
+
+  /// No description provided for @playerBuffering.
+  ///
+  /// In en, this message translates to:
+  /// **'Buffering…'**
+  String get playerBuffering;
+
+  /// No description provided for @playerErrorNoSource.
+  ///
+  /// In en, this message translates to:
+  /// **'No playable source was provided for this film.'**
+  String get playerErrorNoSource;
+
+  /// No description provided for @playerErrorNoUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'The server returned no playable address for this source.'**
+  String get playerErrorNoUrl;
+
+  /// No description provided for @playerErrorNeverStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'This source never started playing. Try another one.'**
+  String get playerErrorNeverStarted;
+
+  /// No description provided for @playerErrorSourceStalled.
+  ///
+  /// In en, this message translates to:
+  /// **'This source stopped responding. Try another one.'**
+  String get playerErrorSourceStalled;
+
+  /// No description provided for @playerErrorStalled.
+  ///
+  /// In en, this message translates to:
+  /// **'The player stopped responding. Reconnecting.'**
+  String get playerErrorStalled;
+
+  /// No description provided for @playerErrorQualitySwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t switch. Playing {quality}'**
+  String playerErrorQualitySwitch(String quality);
+
+  /// No description provided for @playerErrorLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load the film'**
+  String get playerErrorLoad;
+
+  /// No description provided for @vrChooseEnvironment.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your environment'**
+  String get vrChooseEnvironment;
+
+  /// No description provided for @vrBlackScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Black screen'**
+  String get vrBlackScreen;
+
+  /// No description provided for @vrSpatial.
+  ///
+  /// In en, this message translates to:
+  /// **'Spatial'**
+  String get vrSpatial;
+
+  /// No description provided for @vrEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter VR'**
+  String get vrEnter;
+
+  /// No description provided for @vrDimming.
+  ///
+  /// In en, this message translates to:
+  /// **'Background dimming'**
+  String get vrDimming;
+
+  /// No description provided for @vrBright.
+  ///
+  /// In en, this message translates to:
+  /// **'Bright'**
+  String get vrBright;
+
+  /// No description provided for @vrDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get vrDark;
+
+  /// No description provided for @vrRecenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Recenter'**
+  String get vrRecenter;
+
+  /// No description provided for @vrDimmingLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Dimming: {percent}%'**
+  String vrDimmingLevel(int percent);
+
+  /// No description provided for @vrHoldToExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to exit…'**
+  String get vrHoldToExit;
+
+  /// No description provided for @vrCameraPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera permission required. Tap to open settings.'**
+  String get vrCameraPermission;
+
+  /// No description provided for @aboutDataSourceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Data source'**
+  String get aboutDataSourceTitle;
+
+  /// No description provided for @aboutTmdbLink.
+  ///
+  /// In en, this message translates to:
+  /// **'The Movie Database website'**
+  String get aboutTmdbLink;
+
+  /// No description provided for @aboutOpenMoviesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open movies'**
+  String get aboutOpenMoviesTitle;
+
+  /// No description provided for @aboutOpenMoviesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Blender Foundation films play from their public releases. Posters and stills are cropped and resized.'**
+  String get aboutOpenMoviesBody;
+
+  /// No description provided for @aboutDirectedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Directed by {name}'**
+  String aboutDirectedBy(String name);
+
+  /// No description provided for @aboutSourceLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get aboutSourceLink;
+
+  /// No description provided for @aboutLicenseLink.
+  ///
+  /// In en, this message translates to:
+  /// **'License {name}'**
+  String aboutLicenseLink(String name);
+
+  /// No description provided for @aboutLicensesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Licenses'**
+  String get aboutLicensesTitle;
+
+  /// No description provided for @aboutOpenSourceLicenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Open-source licenses'**
+  String get aboutOpenSourceLicenses;
+
+  /// The running app's version and build number.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} ({build})'**
+  String aboutVersion(String version, String build);
+
+  /// No description provided for @aboutDiagnosticsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics'**
+  String get aboutDiagnosticsTitle;
+
+  /// No description provided for @aboutDiagnosticsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The app keeps its recent log on this device only. Copy it to attach to a bug report.'**
+  String get aboutDiagnosticsBody;
+
+  /// No description provided for @aboutCopyLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy app log'**
+  String get aboutCopyLog;
+
+  /// No description provided for @aboutLogCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'App log copied'**
+  String get aboutLogCopied;
+
+  /// No description provided for @aboutLogEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The app log is empty'**
+  String get aboutLogEmpty;
+
+  /// No description provided for @aboutLogCopyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t copy the app log'**
+  String get aboutLogCopyFailed;
+
+  /// No description provided for @failureNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot connect to the server. Check your connection.'**
+  String get failureNetwork;
+
+  /// No description provided for @failureTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The server took too long to answer. Try again.'**
+  String get failureTimeout;
+
+  /// No description provided for @failureServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Server error. Try again later.'**
+  String get failureServer;
+
+  /// No description provided for @failureForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'The server denied access.'**
+  String get failureForbidden;
+
+  /// No description provided for @failureNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was found here.'**
+  String get failureNotFound;
+
+  /// No description provided for @failureMovieNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Film not found.'**
+  String get failureMovieNotFound;
+
+  /// No description provided for @failurePersonNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Person not found.'**
+  String get failurePersonNotFound;
+
+  /// No description provided for @failureValidation.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid request. Check what you entered.'**
+  String get failureValidation;
+
+  /// No description provided for @failureParsing.
+  ///
+  /// In en, this message translates to:
+  /// **'Unexpected answer from the server.'**
+  String get failureParsing;
+
+  /// No description provided for @failureUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again.'**
+  String get failureUnknown;
+
+  /// No description provided for @genreAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Action'**
+  String get genreAction;
+
+  /// No description provided for @genreAdventure.
+  ///
+  /// In en, this message translates to:
+  /// **'Adventure'**
+  String get genreAdventure;
+
+  /// No description provided for @genreAnimation.
+  ///
+  /// In en, this message translates to:
+  /// **'Animation'**
+  String get genreAnimation;
+
+  /// No description provided for @genreComedy.
+  ///
+  /// In en, this message translates to:
+  /// **'Comedy'**
+  String get genreComedy;
+
+  /// No description provided for @genreCrime.
+  ///
+  /// In en, this message translates to:
+  /// **'Crime'**
+  String get genreCrime;
+
+  /// No description provided for @genreDocumentary.
+  ///
+  /// In en, this message translates to:
+  /// **'Documentary'**
+  String get genreDocumentary;
+
+  /// No description provided for @genreDrama.
+  ///
+  /// In en, this message translates to:
+  /// **'Drama'**
+  String get genreDrama;
+
+  /// No description provided for @genreFamily.
+  ///
+  /// In en, this message translates to:
+  /// **'Family'**
+  String get genreFamily;
+
+  /// No description provided for @genreFantasy.
+  ///
+  /// In en, this message translates to:
+  /// **'Fantasy'**
+  String get genreFantasy;
+
+  /// No description provided for @genreHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get genreHistory;
+
+  /// No description provided for @genreHorror.
+  ///
+  /// In en, this message translates to:
+  /// **'Horror'**
+  String get genreHorror;
+
+  /// No description provided for @genreMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Music'**
+  String get genreMusic;
+
+  /// No description provided for @genreMystery.
+  ///
+  /// In en, this message translates to:
+  /// **'Mystery'**
+  String get genreMystery;
+
+  /// No description provided for @genreRomance.
+  ///
+  /// In en, this message translates to:
+  /// **'Romance'**
+  String get genreRomance;
+
+  /// No description provided for @genreScienceFiction.
+  ///
+  /// In en, this message translates to:
+  /// **'Science Fiction'**
+  String get genreScienceFiction;
+
+  /// No description provided for @genreTvMovie.
+  ///
+  /// In en, this message translates to:
+  /// **'TV Movie'**
+  String get genreTvMovie;
+
+  /// No description provided for @genreThriller.
+  ///
+  /// In en, this message translates to:
+  /// **'Thriller'**
+  String get genreThriller;
+
+  /// No description provided for @genreWar.
+  ///
+  /// In en, this message translates to:
+  /// **'War'**
+  String get genreWar;
+
+  /// No description provided for @genreWestern.
+  ///
+  /// In en, this message translates to:
+  /// **'Western'**
+  String get genreWestern;
+
+  /// No description provided for @genreShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Short'**
+  String get genreShort;
+
+  /// No description provided for @jobDirector.
+  ///
+  /// In en, this message translates to:
+  /// **'Director'**
+  String get jobDirector;
+
+  /// No description provided for @jobScreenplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Screenplay'**
+  String get jobScreenplay;
+
+  /// No description provided for @jobWriter.
+  ///
+  /// In en, this message translates to:
+  /// **'Writer'**
+  String get jobWriter;
+
+  /// No description provided for @jobProducer.
+  ///
+  /// In en, this message translates to:
+  /// **'Producer'**
+  String get jobProducer;
+
+  /// No description provided for @jobExecutiveProducer.
+  ///
+  /// In en, this message translates to:
+  /// **'Executive Producer'**
+  String get jobExecutiveProducer;
+
+  /// No description provided for @jobOriginalMusicComposer.
+  ///
+  /// In en, this message translates to:
+  /// **'Original Music Composer'**
+  String get jobOriginalMusicComposer;
+
+  /// No description provided for @jobDirectorofPhotography.
+  ///
+  /// In en, this message translates to:
+  /// **'Director of Photography'**
+  String get jobDirectorofPhotography;
+
+  /// No description provided for @jobEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Editor'**
+  String get jobEditor;
+
+  /// No description provided for @jobNovel.
+  ///
+  /// In en, this message translates to:
+  /// **'Novel'**
+  String get jobNovel;
+
+  /// No description provided for @jobStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Story'**
+  String get jobStory;
+
+  /// No description provided for @jobCharacters.
+  ///
+  /// In en, this message translates to:
+  /// **'Characters'**
+  String get jobCharacters;
+
+  /// No description provided for @departmentActing.
+  ///
+  /// In en, this message translates to:
+  /// **'Actor'**
+  String get departmentActing;
+
+  /// No description provided for @departmentDirecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Director'**
+  String get departmentDirecting;
+
+  /// No description provided for @departmentWriting.
+  ///
+  /// In en, this message translates to:
+  /// **'Writer'**
+  String get departmentWriting;
+
+  /// No description provided for @departmentProduction.
+  ///
+  /// In en, this message translates to:
+  /// **'Producer'**
+  String get departmentProduction;
+
+  /// No description provided for @departmentSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get departmentSound;
+
+  /// No description provided for @departmentCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get departmentCamera;
+
+  /// No description provided for @departmentEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Editor'**
+  String get departmentEditing;
+
+  /// No description provided for @playerSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String playerSeconds(int seconds);
+
+  /// No description provided for @vrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'VR cinema'**
+  String get vrTitle;
 }
 
 class _AppLocalizationsDelegate

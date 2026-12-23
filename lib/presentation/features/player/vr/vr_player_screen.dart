@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/feedback/app_loading_indicator.dart';
 import '../../../widgets/feedback/status_views.dart';
@@ -111,16 +112,22 @@ class _VrPlayerScreenState extends State<VrPlayerScreen>
             context.read<PlayerBloc>().state.playback?.playing ?? false;
         commands.togglePlayPause();
         if (playing) {
-          _showAction(Icons.pause_rounded, 'Pause');
+          _showAction(Icons.pause_rounded, context.l10n.playerPause);
         } else {
-          _showAction(Icons.play_arrow_rounded, 'Play');
+          _showAction(Icons.play_arrow_rounded, context.l10n.playerPlay);
         }
       case HeadGesture.seekForward:
         commands.seekBy(skipSeconds);
-        _showAction(Icons.forward_10_rounded, '+${skipSeconds}s');
+        _showAction(
+          Icons.forward_10_rounded,
+          '+${context.l10n.playerSeconds(skipSeconds)}',
+        );
       case HeadGesture.seekBackward:
         commands.seekBy(-skipSeconds);
-        _showAction(Icons.replay_10_rounded, '-${skipSeconds}s');
+        _showAction(
+          Icons.replay_10_rounded,
+          '−${context.l10n.playerSeconds(skipSeconds)}',
+        );
       case HeadGesture.recenter:
         _recenter();
     }
@@ -128,7 +135,7 @@ class _VrPlayerScreenState extends State<VrPlayerScreen>
 
   void _recenter() {
     widget.headTracker.resetOrientation();
-    _showAction(Icons.center_focus_strong_rounded, 'Recenter');
+    _showAction(Icons.center_focus_strong_rounded, context.l10n.vrRecenter);
   }
 
   void _restoreScreenSize() {
@@ -145,7 +152,7 @@ class _VrPlayerScreenState extends State<VrPlayerScreen>
     setState(() => _dimming = next);
     _showAction(
       next > 0 ? Icons.brightness_medium : Icons.brightness_high,
-      'Dim: ${(next * 100).round()}%',
+      context.l10n.vrDimmingLevel((next * 100).round()),
     );
     HapticFeedback.selectionClick();
   }
@@ -176,6 +183,7 @@ class _VrPlayerScreenState extends State<VrPlayerScreen>
   @override
   Widget build(BuildContext context) {
     return VrHeadsetMode(
+      isFullscreen: context.read<PlayerBloc>().state.isFullscreen,
       child: GestureDetector(
         onScaleStart: _onScaleStart,
         onScaleUpdate: _onScaleUpdate,
@@ -194,8 +202,8 @@ class _VrPlayerScreenState extends State<VrPlayerScreen>
           builder: (context, state) {
             if (state.failure case final failure?) {
               return ErrorStateView(
-                title: 'Playback error',
-                message: failure.message,
+                title: context.l10n.playerErrorTitle,
+                message: context.l10n.failure(failure),
                 onBack: () => Navigator.pop(context),
               );
             }
@@ -281,7 +289,7 @@ class _VrPlayerScreenState extends State<VrPlayerScreen>
 
   static const _subtitleStyle = SubtitleViewConfiguration(
     style: TextStyle(
-      color: AppColors.white,
+      color: AppColors.textPrimary,
       fontSize: 14,
       fontWeight: FontWeight.w600,
       shadows: [

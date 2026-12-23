@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/feedback/app_loading_indicator.dart';
 
@@ -20,7 +21,7 @@ class VrExitProgress extends AnimatedWidget {
         ),
         decoration: const BoxDecoration(
           color: AppColors.scrimMedium,
-          borderRadius: AppRadius.xlAll,
+          borderRadius: AppRadius.cardAll,
           border: Border.fromBorderSide(
             BorderSide(color: AppColors.borderStrong),
           ),
@@ -32,14 +33,11 @@ class VrExitProgress extends AnimatedWidget {
               alignment: Alignment.center,
               children: [
                 AppProgressRing(value: progress),
-                const Icon(Icons.close, color: AppColors.white, size: 24),
+                const Icon(Icons.close, color: AppColors.textPrimary, size: 24),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
-            const Text(
-              'Holding to Exit...',
-              style: AppTextStyles.captionStrong,
-            ),
+            Text(context.l10n.vrHoldToExit, style: AppTextStyles.captionStrong),
           ],
         ),
       ),

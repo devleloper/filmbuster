@@ -8,9 +8,9 @@ void main() {
         expect(
           ServerAddressValidator.validate(input),
           isA<ServerAddressInvalid>().having(
-            (r) => r.message,
-            'message',
-            ServerAddressValidator.emptyMessage,
+            (r) => r.problem,
+            'problem',
+            ServerAddressProblem.empty,
           ),
         );
       }
@@ -40,9 +40,9 @@ void main() {
         expect(
           ServerAddressValidator.validate(input),
           isA<ServerAddressInvalid>().having(
-            (r) => r.message,
-            'message',
-            ServerAddressValidator.malformedMessage,
+            (r) => r.problem,
+            'problem',
+            ServerAddressProblem.malformed,
           ),
           reason: input,
         );
@@ -57,9 +57,9 @@ void main() {
         expect(
           ServerAddressValidator.validate(input),
           isA<ServerAddressInvalid>().having(
-            (r) => r.message,
-            'message',
-            ServerAddressValidator.queryOrFragmentMessage,
+            (r) => r.problem,
+            'problem',
+            ServerAddressProblem.queryOrFragment,
           ),
         );
       }
@@ -96,9 +96,9 @@ void main() {
         expect(
           ServerAddressValidator.validate(blocked),
           isA<ServerAddressInvalid>().having(
-            (r) => r.message,
-            'message',
-            ServerAddressValidator.publicHttpMessage,
+            (r) => r.problem,
+            'problem',
+            ServerAddressProblem.publicHttp,
           ),
           reason: '$blocked should require https',
         );

@@ -54,7 +54,7 @@ class BundledCatalog implements OpenMovieRepository, MovieSourcesRepository {
   @override
   Future<List<OpenMovie>> getAll() async {
     final catalog = await load();
-    return [for (final id in catalog.order) catalog.openMovies[id]!];
+    return catalog.openMovies.values.toList();
   }
 
   @override

@@ -12,7 +12,11 @@ class TmdbMovie extends Equatable {
     this.voteAverage,
     this.releaseDate,
     this.overview,
+    this.tagline,
+    this.studio,
     this.genreIds = const [],
+    this.genres = const [],
+    this.runtime,
   });
 
   final int id;
@@ -22,7 +26,20 @@ class TmdbMovie extends Equatable {
   final double? voteAverage;
   final String? releaseDate;
   final String? overview;
+
+  /// One or two sentences that make a viewer curious; shorter than
+  /// [overview].
+  final String? tagline;
+
+  /// Who made the movie, when the catalogue names it.
+  final String? studio;
   final List<int> genreIds;
+
+  /// Genre names, for catalogues that give names instead of [genreIds].
+  final List<String> genres;
+
+  /// Length in minutes; TMDB lists do not include it.
+  final int? runtime;
 
   factory TmdbMovie.fromJson(Map<String, dynamic> json) {
     return TmdbMovie(
@@ -58,6 +75,10 @@ class TmdbMovie extends Equatable {
     voteAverage,
     releaseDate,
     overview,
+    tagline,
+    studio,
     genreIds,
+    genres,
+    runtime,
   ];
 }

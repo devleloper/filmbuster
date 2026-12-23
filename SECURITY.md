@@ -7,7 +7,7 @@ into the latest release only.
 
 | Version | Supported |
 | --- | --- |
-| Latest release (1.0.x) | Yes |
+| Latest release (1.1.x) | Yes |
 | `main` | Yes |
 | Older releases | No: update to the latest release |
 

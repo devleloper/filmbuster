@@ -22,21 +22,21 @@ class VrModeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = isSelected ? AppColors.primaryYellow : AppColors.white;
+    final accent = isSelected ? AppColors.accent : AppColors.textPrimary;
 
     return AppFocusable(
       onPressed: onTap,
       checked: isSelected,
       semanticLabel: title,
-      borderRadius: AppRadius.mdAll,
+      borderRadius: AppRadius.controlAll,
       child: AnimatedContainer(
         duration: AppMotion.of(context, AppDurations.fast),
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.selection : AppColors.glassSurface,
-          borderRadius: AppRadius.mdAll,
+          color: isSelected ? AppColors.selection : AppColors.surface,
+          borderRadius: AppRadius.controlAll,
           border: Border.all(
-            color: isSelected ? AppColors.accentBorder : AppColors.border,
+            color: isSelected ? AppColors.borderStrong : AppColors.border,
             width: isSelected ? 1.5 : 1,
           ),
         ),

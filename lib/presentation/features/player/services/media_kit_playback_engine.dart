@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -9,9 +11,14 @@ import '../models/player_tracks.dart';
 import 'native_property_native.dart'
     if (dart.library.js_interop) 'native_property_web.dart';
 import 'playback_engine.dart';
+import 'player_orientations.dart';
 
 /// [PlaybackEngine] on media_kit's player, the only code that talks to it.
 class MediaKitPlaybackEngine implements PlaybackEngine {
+  MediaKitPlaybackEngine({
+    @visibleForTesting mk.Player Function() createPlayer = _newPlayer,
+  }) : _createPlayer = createPlayer;
+
   static const _log = AppLogger('PlaybackEngine');
 
   static const _automaticTrackId = 'auto';
@@ -26,6 +33,7 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
     'force-seekable': 'yes',
   };
 
+  final mk.Player Function() _createPlayer;
   final _statusController = StreamController<PlaybackStatus>.broadcast();
   final _tracksController = StreamController<PlayerTracks>.broadcast();
   final _errorController = StreamController<String>.broadcast();
@@ -37,6 +45,17 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
   bool _created = false;
   bool _hardened = false;
   double _volume = 100;
+
+  /// On the web the video element leaves the page while a new source has no
+  /// size yet, and the browser pauses it as it goes and as it returns. Set
+  /// until the new source plays.
+  bool _playsOnceShown = false;
+  Duration _openedAt = Duration.zero;
+
+  /// Grows with every stream asked for, so that an earlier one still waiting
+  /// to be opened gives way.
+  int _openings = 0;
+
   PlaybackStatus _status = PlaybackStatus.empty;
 
   @override
@@ -67,12 +86,16 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
   void create() {
     if (_created) return;
     _created = true;
-    _attach(_newPlayer());
+    _attach(_createPlayer());
   }
 
   @override
-  Future<void> open(String url, {Duration start = Duration.zero}) =>
-      _player.open(mk.Media(url, start: start));
+  Future<void> open(String url, {Duration start = Duration.zero}) {
+    _openings++;
+    _playsOnceShown = kIsWeb;
+    _openedAt = start;
+    return _player.open(mk.Media(url, start: start));
+  }
 
   @override
   Future<void> seek(Duration target) => _player.seek(target);
@@ -81,12 +104,31 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
   Future<void> play() => _player.play();
 
   @override
-  Future<void> pause() => _player.pause();
+  Future<void> pause() {
+    _playsOnceShown = false;
+    return _player.pause();
+  }
 
   @override
   Future<void> setVolume(double volume) {
     _volume = volume.clamp(0.0, 100.0);
     return _player.setVolume(_volume);
+  }
+
+  @override
+  Future<void> setFullscreen(bool fullscreen) {
+    final isPhone =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
+    if (isPhone) {
+      return SystemChrome.setPreferredOrientations(
+        playerOrientations(fullscreen: fullscreen),
+      );
+    }
+    return fullscreen
+        ? defaultEnterNativeFullscreen()
+        : defaultExitNativeFullscreen();
   }
 
   @override
@@ -125,6 +167,7 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
 
   @override
   Future<void> recreateAt(String url, Duration position) async {
+    final opening = ++_openings;
     final stale = _player;
     _detach();
     // A wedged player may never finish disposing.
@@ -134,9 +177,10 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
     _hardened = false;
     _setStatus(PlaybackStatus.empty);
     _tracksController.add(PlayerTracks.empty);
-    _attach(_newPlayer());
+    _attach(_createPlayer());
 
     await hardenForStreaming();
+    if (opening != _openings) return;
     await open(url, start: position);
   }
 
@@ -149,7 +193,7 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
     if (_created) await _disposeQuietly(_player);
   }
 
-  mk.Player _newPlayer() => mk.Player(
+  static mk.Player _newPlayer() => mk.Player(
     configuration: const mk.PlayerConfiguration(bufferSize: _bufferSize),
   );
 
@@ -175,6 +219,13 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
         stream.height,
       ])
         changes.listen(publishStatus),
+      if (kIsWeb)
+        for (final changes in <Stream<Object?>>[
+          stream.width,
+          stream.playing,
+          stream.position,
+        ])
+          changes.listen((_) => _keepPlayingWhileShown(player.state)),
       stream.tracks.listen(publishTracks),
       stream.track.listen(publishTracks),
       stream.error.listen((message) {
@@ -182,6 +233,15 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
         if (!_errorController.isClosed) _errorController.add(message);
       }),
     ]);
+  }
+
+  void _keepPlayingWhileShown(mk.PlayerState state) {
+    if (!_playsOnceShown || (state.width ?? 0) == 0) return;
+    if (state.playing && state.position > _openedAt) {
+      _playsOnceShown = false;
+    } else if (!state.playing) {
+      unawaited(_player.play());
+    }
   }
 
   void _detach() {

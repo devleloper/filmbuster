@@ -37,7 +37,7 @@ class GlassSliderIndicator extends StatelessWidget {
             widthFactor: 1,
             child: const DecoratedBox(
               decoration: BoxDecoration(
-                color: AppColors.white,
+                color: AppColors.textPrimary,
                 borderRadius: BorderRadius.vertical(bottom: _fillRadius),
               ),
             ),

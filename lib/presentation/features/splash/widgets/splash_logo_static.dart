@@ -10,12 +10,12 @@ class SplashLogoStatic extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ColoredBox(
+    return ColoredBox(
       color: AppColors.background,
       child: Center(
         child: AppLogo(
-          width: HeaderLogoLayout.splashWidth,
-          height: HeaderLogoLayout.splashHeight,
+          width: HeaderLogoLayout.splashSize.width,
+          height: HeaderLogoLayout.splashSize.height,
         ),
       ),
     );

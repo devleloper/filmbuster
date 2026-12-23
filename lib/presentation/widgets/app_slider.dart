@@ -23,7 +23,10 @@ class AppSlider extends StatefulWidget {
     this.keyboardStep = 0.05,
     this.trackHeight = 4,
     this.thumbRadius = 8,
-    this.thumbColor = AppColors.white,
+    this.thumbColor = AppColors.textPrimary,
+    this.trackColor = AppColors.borderStrong,
+    this.thumbGlow,
+    this.trackFillsWidth = false,
     this.semanticLabel,
   });
 
@@ -40,6 +43,14 @@ class AppSlider extends StatefulWidget {
   final double trackHeight;
   final double thumbRadius;
   final Color thumbColor;
+  final Color trackColor;
+
+  /// Light around the thumb; none when null.
+  final Color? thumbGlow;
+
+  /// Draws the track to both edges of the slider instead of between the
+  /// outermost centres of the thumb.
+  final bool trackFillsWidth;
   final String? semanticLabel;
 
   @override
@@ -156,6 +167,9 @@ class _AppSliderState extends State<AppSlider> {
                     trackHeight: widget.trackHeight,
                     thumbRadius: widget.thumbRadius,
                     thumbColor: widget.thumbColor,
+                    trackColor: widget.trackColor,
+                    thumbGlow: widget.thumbGlow,
+                    trackFillsWidth: widget.trackFillsWidth,
                     showFocusRing: _showFocusRing,
                   ),
                 ),
@@ -175,6 +189,9 @@ class _SliderPainter extends CustomPainter {
     required this.trackHeight,
     required this.thumbRadius,
     required this.thumbColor,
+    required this.trackColor,
+    required this.thumbGlow,
+    required this.trackFillsWidth,
     required this.showFocusRing,
   });
 
@@ -183,7 +200,13 @@ class _SliderPainter extends CustomPainter {
   final double trackHeight;
   final double thumbRadius;
   final Color thumbColor;
+  final Color trackColor;
+  final Color? thumbGlow;
+  final bool trackFillsWidth;
   final bool showFocusRing;
+
+  static const double _glowBlur = 6;
+  static const Offset _glowOffset = Offset(0, 2);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -206,14 +229,24 @@ class _SliderPainter extends CustomPainter {
       );
     }
 
-    track(left, left + usable, AppColors.borderStrong);
+    final start = trackFillsWidth ? 0.0 : left;
+    track(start, size.width - start, trackColor);
     final secondary = secondaryValue;
     if (secondary != null) {
-      track(left, left + usable * secondary.clamp(0.0, 1.0), AppColors.border);
+      track(start, left + usable * secondary.clamp(0.0, 1.0), AppColors.border);
     }
     final thumb = Offset(left + usable * value, centerY);
-    track(left, thumb.dx, AppColors.primaryYellow);
+    track(start, thumb.dx, AppColors.accent);
 
+    if (thumbGlow case final glow?) {
+      canvas.drawCircle(
+        thumb + _glowOffset,
+        thumbRadius,
+        Paint()
+          ..color = glow
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, _glowBlur),
+      );
+    }
     canvas.drawCircle(thumb, thumbRadius, Paint()..color = thumbColor);
     if (showFocusRing) {
       paintFocusRing(
@@ -233,5 +266,8 @@ class _SliderPainter extends CustomPainter {
       oldDelegate.trackHeight != trackHeight ||
       oldDelegate.thumbRadius != thumbRadius ||
       oldDelegate.thumbColor != thumbColor ||
+      oldDelegate.trackColor != trackColor ||
+      oldDelegate.thumbGlow != thumbGlow ||
+      oldDelegate.trackFillsWidth != trackFillsWidth ||
       oldDelegate.showFocusRing != showFocusRing;
 }

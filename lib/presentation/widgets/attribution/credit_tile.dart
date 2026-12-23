@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 
 import '../../theme/app_theme.dart';
-import '../app_card.dart';
+import 'attribution_section.dart';
 
-/// One credit: a title, an optional subtitle, detail lines and links.
+/// One credit under a rule: a picture, a title, detail lines and links.
 ///
 /// Screen readers read the text as one node; each link is its own focus
 /// stop.
@@ -11,13 +11,15 @@ class CreditTile extends StatelessWidget {
   const CreditTile({
     super.key,
     required this.title,
-    this.subtitle,
+    this.picture,
     this.details = const [],
     this.links = const [],
   });
 
   final String title;
-  final String? subtitle;
+
+  /// Decoration above the title.
+  final Widget? picture;
 
   /// Lines shown in full, never ellipsized: a CC BY attribution has to be
   /// complete.
@@ -27,31 +29,32 @@ class CreditTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
+    return Container(
+      padding: const EdgeInsets.only(top: AttributionSection.gap),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: AppColors.divider)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
-        spacing: AppSpacing.xs,
         children: [
+          if (picture case final picture?) ...[picture, AppSpacing.vGapSm],
           MergeSemantics(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
-              spacing: AppSpacing.xxs,
+              spacing: AppSpacing.sm,
               children: [
-                Text(title, style: AppTextStyles.titleMedium),
-                if (subtitle case final subtitle?)
-                  Text(subtitle, style: AppTextStyles.bodyMedium),
+                Text(title, style: AppTextStyles.action),
                 for (final line in details)
-                  Text(line, style: AppTextStyles.bodyMedium),
+                  Text(line, style: AppTextStyles.note),
               ],
             ),
           ),
           if (links.isNotEmpty)
-            Wrap(
-              spacing: AppSpacing.xs,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: links,
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xxs),
+              child: Wrap(spacing: AppSpacing.xxxl, children: links),
             ),
         ],
       ),

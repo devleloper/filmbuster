@@ -1,19 +1,18 @@
 import 'dart:async';
 
-import 'package:filmbuster/core/utils/server_address_validator.dart';
 import 'package:filmbuster/domain/models/server_capabilities.dart';
 import 'package:filmbuster/domain/repositories/cinema_repository.dart';
 import 'package:filmbuster/presentation/widgets/cinema/connect_server_view.dart';
-import 'package:filmbuster/presentation/theme/app_theme.dart';
 import 'package:filmbuster/presentation/widgets/app_buttons.dart';
 import 'package:filmbuster/presentation/widgets/app_text_field.dart';
-import 'package:filmbuster/presentation/widgets/cinema/self_host_explainer_modal.dart';
+import 'package:filmbuster/presentation/widgets/glass_surface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app.dart';
 import '../../support/focus.dart';
-import '../../support/poppins.dart';
+import '../../support/inter.dart';
+import '../../support/test_view.dart';
 
 class _StubProber implements ServerProber {
   _StubProber(this._handler);
@@ -40,7 +39,7 @@ const _capabilities = ServerCapabilities(
 );
 
 void main() {
-  setUpAll(loadPoppins);
+  setUpAll(loadInter);
 
   testWidgets('validates empty, malformed, query, and public http addresses '
       'before probing', (tester) async {
@@ -62,13 +61,16 @@ void main() {
 
     await tester.tap(find.text('Connect'));
     await tester.pump();
-    expect(find.text(ServerAddressValidator.emptyMessage), findsOneWidget);
+    expect(find.text("Enter your server's address."), findsOneWidget);
     expect(probes, 0);
 
     await tester.enterText(find.byType(TextField), 'http://public.example.com');
     await tester.tap(find.text('Connect'));
     await tester.pump();
-    expect(find.text(ServerAddressValidator.publicHttpMessage), findsOneWidget);
+    expect(
+      find.text('Use https for servers outside your home network.'),
+      findsOneWidget,
+    );
     expect(probes, 0);
 
     await tester.enterText(
@@ -76,10 +78,7 @@ void main() {
       'https://media.home.arpa?x=1',
     );
     await tester.pump();
-    expect(
-      find.text(ServerAddressValidator.queryOrFragmentMessage),
-      findsOneWidget,
-    );
+    expect(find.text('Remove everything after ? or #.'), findsOneWidget);
   });
 
   testWidgets('connects to a valid private http server and calls onConnected', (
@@ -242,31 +241,53 @@ void main() {
     expect(connected, origin);
   });
 
-  testWidgets('showSelfHostExplainerModal explains web Cinema and closes on '
-      'Got it', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: buildAppTheme(),
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => Center(
-              child: PrimaryButton(
-                onPressed: () => showSelfHostExplainerModal(context),
-                child: const Text('Explain'),
+  for (final inSheet in [false, true]) {
+    testWidgets('fits a narrow phone at double text size '
+        '${inSheet ? 'in a sheet' : 'as a page'}', (tester) async {
+      await expectFitsCompactPhoneAtDoubleText(
+        tester,
+        inApp(
+          ConnectServerView(
+            inSheet: inSheet,
+            initialError: const ServerProbeFailure(
+              kind: ServerProbeErrorKind.unreachable,
+            ),
+            prober: _StubProber(
+              (_, _, _) async => const ServerProbeFailure(
+                kind: ServerProbeErrorKind.unreachable,
               ),
             ),
+            onConnected: (_, _) {},
+            onBackToDemo: () {},
           ),
         ),
+      );
+    });
+  }
+
+  testWidgets('draws its panel only on a page, not inside a sheet', (
+    tester,
+  ) async {
+    Widget view({required bool inSheet}) => inApp(
+      ConnectServerView(
+        inSheet: inSheet,
+        prober: _StubProber(
+          (_, _, _) async =>
+              const ServerProbeFailure(kind: ServerProbeErrorKind.unreachable),
+        ),
+        onConnected: (_, _) {},
+        onBackToDemo: () {},
       ),
     );
 
-    await tester.tap(find.text('Explain'));
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(view(inSheet: false));
+    expect(find.byType(GlassSurface), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('Connect your server')),
+      isSemantics(label: 'Connect your server', isHeader: true),
+    );
 
-    expect(find.text('Cinema runs on your own server'), findsOneWidget);
-    expect(find.text('Read the self-hosting guide'), findsOneWidget);
-    await tester.tap(find.text('Got it'));
-    await tester.pumpAndSettle();
-    expect(find.text('Cinema runs on your own server'), findsNothing);
+    await tester.pumpWidget(view(inSheet: true));
+    expect(find.byType(GlassSurface), findsNothing);
   });
 }

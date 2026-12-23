@@ -9,6 +9,59 @@ number `N` grows with every store or web build.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-23
+
+A new look for every screen, on phones and on the desktop, and more dependable
+quality switching in the player.
+
+### Added
+
+- Home opens with a full-width film still that changes by itself. Arrows, dots,
+  a swipe or the arrow keys change the film, and a button pauses the change.
+- Pages take their light from the film they show.
+- The film page, search results and filmographies show a film's still, its
+  tagline and a longer description. The demo texts are translated to Russian.
+- Search suggests films before the first query. On phones, Cancel closes the
+  keyboard and returns to the last results.
+- The source picker shows the file size of every quality.
+- Larger stills of the demo films.
+- Refresh and About are on Home on every screen size.
+
+### Changed
+
+- The interface uses the Inter typeface instead of Poppins.
+- On the desktop the side rail appears from a window width of 1000 instead
+  of 900.
+- The player has new controls, with separate layouts for portrait, landscape
+  and the desktop. The quality and track menus open next to their button there.
+
+### Fixed
+
+- Changing the quality keeps the position and stays paused if the film was
+  paused. If the new quality fails to open, the previous one continues.
+- On the web, changing the quality no longer leaves the film paused.
+- If a film stops because of the network and cannot continue, the player keeps
+  the position and lets you try again or leave.
+- Errors and notices in the player, such as a quality that did not open, are
+  visible.
+- Changing the quality during a seek or a stalled stream no longer starts the
+  film from the beginning.
+- Full screen on a phone held sideways and on a tablet makes the picture fill
+  the screen, and `Z` does the same on a keyboard.
+- With a remote, the way down from the search field reaches suggestions and
+  the retry button, not only results.
+- With large text, the navigation bar no longer covers the buttons next to it.
+- On the web demo, "Got it" in the note about Cinema no longer empties the app,
+  and neither does the browser's Back button after the player.
+- Errors about the server address and the list of server features follow the
+  language of the interface.
+- The consent for Cinema can be read in low windows with large text.
+- On the web, changing the film or person in the address opens the new page.
+
+### Removed
+
+- The Lottie, animation and carousel packages. The loading indicator is drawn by the app.
+
 ## [1.0.0] - 2026-12-16
 
 First public release.
@@ -55,5 +108,6 @@ First public release.
 - URL-encoded dynamic path segments and HTTPS-only public transport policy via
   Android Network Security Config and iOS App Transport Security.
 
-[Unreleased]: https://github.com/devleloper/filmbuster/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/devleloper/filmbuster/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/devleloper/filmbuster/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/devleloper/filmbuster/releases/tag/v1.0.0

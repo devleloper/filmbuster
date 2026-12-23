@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart'
+    show WidgetsBinding, basicLocaleListResolution;
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -28,6 +30,7 @@ import '../../domain/repositories/movie_repository.dart';
 import '../../domain/repositories/movie_sources_repository.dart';
 import '../../domain/repositories/open_movie_repository.dart';
 import '../../domain/repositories/person_repository.dart';
+import '../../l10n/app_localizations.dart';
 import '../../presentation/features/player/services/media_kit_playback_engine.dart';
 import '../../presentation/features/player/services/playback_engine.dart';
 import '../config/app_config.dart';
@@ -180,6 +183,12 @@ Future<void> _replaceModeScope(
   );
 }
 
+/// The language that the interface itself gets from the viewer's preferences.
+String _languageCode() => basicLocaleListResolution(
+  WidgetsBinding.instance.platformDispatcher.locales,
+  AppLocalizations.supportedLocales,
+).languageCode;
+
 void _pushModeScope(
   AppMode mode, {
   required Uri? serverUrl,
@@ -194,10 +203,10 @@ void _pushModeScope(
           scope
             ..registerSingleton<DataSourceMode>(DataSourceMode.demo)
             ..registerLazySingleton<MovieRepository>(
-              () => DemoMovieRepository(catalog),
+              () => DemoMovieRepository(catalog, languageCode: _languageCode),
             )
             ..registerLazySingleton<PersonRepository>(
-              () => DemoPersonRepository(catalog),
+              () => DemoPersonRepository(catalog, languageCode: _languageCode),
             )
             ..registerSingleton<MovieSourcesRepository>(catalog);
         case AppMode.cinema when serverUrl != null:

@@ -26,6 +26,7 @@ class CallbackPlayerCommands implements PlayerCommands {
     this.onAudioTrack,
     this.onSubtitleTrack,
     this.onFillsScreen,
+    this.onToggleFullscreen,
     this.onMaxBitrate,
     this.onAdjustVolume,
     this.onToggleMute,
@@ -38,6 +39,7 @@ class CallbackPlayerCommands implements PlayerCommands {
   final ValueChanged<String>? onAudioTrack;
   final ValueChanged<String?>? onSubtitleTrack;
   final ValueChanged<bool>? onFillsScreen;
+  final VoidCallback? onToggleFullscreen;
   final ValueChanged<int?>? onMaxBitrate;
   final ValueChanged<double>? onAdjustVolume;
   final VoidCallback? onToggleMute;
@@ -72,6 +74,9 @@ class CallbackPlayerCommands implements PlayerCommands {
 
   @override
   void setFillsScreen(bool fillsScreen) => onFillsScreen?.call(fillsScreen);
+
+  @override
+  void toggleFullscreen() => onToggleFullscreen?.call();
 
   @override
   void adjustVolume(double delta) => onAdjustVolume?.call(delta);

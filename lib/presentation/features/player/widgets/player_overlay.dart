@@ -1,18 +1,22 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
 
 import '../../../../domain/models/player_source.dart';
-import '../../../theme/app_durations.dart';
+import '../../../../l10n/l10n.dart';
+import '../../../theme/app_theme.dart';
 import '../models/seek_steps.dart';
 import 'overlay/overlay_visibility_controller.dart';
-import 'overlay/player_bottom_controls.dart';
-import 'overlay/player_center_control.dart';
+import 'overlay/player_controls.dart';
 import 'overlay/player_keyboard_controls.dart';
 import 'overlay/player_overlay_data.dart';
+import 'overlay/player_stage.dart';
 import 'overlay/player_surface_gestures.dart';
 import 'overlay/player_top_controls.dart';
 import 'player_commands.dart';
+import 'player_menu.dart';
 import 'seek_indicator.dart';
-import 'track_selector_sheet.dart';
+import 'track_menu.dart';
 
 /// Controls over the video that fade out when idle, plus the surface
 /// gestures (double tap to skip, pinch to fill) and the player's keys.
@@ -32,36 +36,54 @@ class _PlayerOverlayState extends State<PlayerOverlay>
   late final AnimationController _fade;
   late final Animation<double> _opacity = CurvedAnimation(
     parent: _fade,
-    curve: Curves.easeInOut,
+    curve: AppCurves.enter,
+    reverseCurve: AppCurves.exit,
   );
   late final PlayerCommands _controlCommands = _ControlCommands(
     () => widget.commands,
     onPlayPause: _togglePlayPause,
     onSeekBy: _seekBy,
+    onToggleFullscreen: _toggleFullscreen,
   );
   final FocusNode _focusNode = FocusNode();
-  final FocusNode _centerPlayPauseFocusNode = FocusNode();
-  final GlobalKey _bottomControlsKey = GlobalKey();
+  final FocusNode _playPauseFocusNode = FocusNode();
+  final GlobalKey _panelKey = GlobalKey();
+  final GlobalKey _subtitlesKey = GlobalKey();
 
   int? _indicatedSeconds;
+  bool _isMenuOpen = false;
 
   @override
   void initState() {
     super.initState();
-    _fade = AnimationController(vsync: this, duration: AppDurations.medium)
+    _fade = AnimationController(vsync: this, duration: AppDurations.playerPanel)
       ..addStatusListener(_onFadeStatusChanged)
       ..forward();
     _visibility = OverlayVisibilityController()
       ..addListener(_onVisibilityChanged);
+    _holdWhilePaused();
     FocusManager.instance.addEarlyKeyEventHandler(_onKeyEvent);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Controls that fade out leave a screen reader with nothing to focus.
-    _visibility.pinned = MediaQuery.accessibleNavigationOf(context);
+    _visibility.setHeld(
+      OverlayHold.screenReader,
+      held: MediaQuery.accessibleNavigationOf(context),
+    );
   }
+
+  @override
+  void didUpdateWidget(PlayerOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _holdWhilePaused();
+  }
+
+  void _holdWhilePaused() => _visibility.setHeld(
+    OverlayHold.paused,
+    held: !widget.data.status.playing,
+  );
 
   @override
   void dispose() {
@@ -70,7 +92,7 @@ class _PlayerOverlayState extends State<PlayerOverlay>
       ..removeListener(_onVisibilityChanged)
       ..dispose();
     _focusNode.dispose();
-    _centerPlayPauseFocusNode.dispose();
+    _playPauseFocusNode.dispose();
     _fade.dispose();
     super.dispose();
   }
@@ -113,16 +135,28 @@ class _PlayerOverlayState extends State<PlayerOverlay>
     if (revealControls) _visibility.show();
   }
 
-  void _onSeekDragChanged(bool dragging) {
-    if (dragging) {
-      _visibility.hold();
+  void _toggleFullscreen() {
+    if (widget.data.fullscreenControlZooms) {
+      _toggleZoom();
     } else {
-      _visibility.release();
+      widget.commands.toggleFullscreen();
     }
   }
 
+  void _toggleZoom() =>
+      widget.commands.setFillsScreen(!widget.data.fillsScreen);
+
+  void _onSeekDragChanged(bool dragging) =>
+      _visibility.setHeld(OverlayHold.seeking, held: dragging);
+
+  void _onMenuOpenChanged(bool open) {
+    if (!mounted) return;
+    _visibility.setHeld(OverlayHold.menu, held: open);
+    setState(() => _isMenuOpen = open);
+  }
+
   void _onSurfaceTap(Offset position) {
-    if (!_visibility.visible || _isOnBottomControls(position)) {
+    if (!_visibility.visible || _isOnPanel(position)) {
       _visibility.show();
     } else {
       _visibility.hide();
@@ -136,8 +170,8 @@ class _PlayerOverlayState extends State<PlayerOverlay>
 
   // The panel's height depends on breakpoint, orientation, text scale and
   // safe area, so the tap zone is the laid-out panel itself.
-  bool _isOnBottomControls(Offset globalPosition) {
-    final box = _bottomControlsKey.currentContext?.findRenderObject();
+  bool _isOnPanel(Offset globalPosition) {
+    final box = _panelKey.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return false;
     return box.size.contains(box.globalToLocal(globalPosition));
   }
@@ -145,33 +179,38 @@ class _PlayerOverlayState extends State<PlayerOverlay>
   void _showControlsAndFocusPlayPause() {
     _visibility.show();
     // Controls that have faded out take the focus once they are built again.
-    _centerPlayPauseFocusNode.requestFocus();
+    _playPauseFocusNode.requestFocus();
   }
 
-  void _openSubtitlesSheet() {
+  Future<void> _openSubtitles() async {
+    final tracks = widget.data.tracks;
+    if (tracks.subtitles.isEmpty) return;
+    _onMenuOpenChanged(true);
     _visibility.show();
-    final data = widget.data;
-    showTrackSelector(
-      context,
-      TrackSelectorSheet(
-        title: 'Subtitles',
-        tracks: data.tracks.subtitles,
-        selectedId: data.tracks.subtitleId,
-        onSelected: _controlCommands.selectSubtitleTrack,
-        onOffSelected: () => _controlCommands.selectSubtitleTrack(null),
-        offSelected: data.tracks.subtitlesOff,
-      ),
+    // The menu opens next to its button, which may have faded out.
+    await WidgetsBinding.instance.endOfFrame;
+    final button = _subtitlesKey.currentContext;
+    if (button == null || !button.mounted) return _onMenuOpenChanged(false);
+    await showPlayerMenu(
+      button,
+      title: button.l10n.playerSubtitlesTitle,
+      child: TrackMenu.subtitles(tracks, _controlCommands),
     );
+    _onMenuOpenChanged(false);
   }
 
   @override
   Widget build(BuildContext context) {
+    final stage = PlayerStage.of(context);
     final indicator = switch (_indicatedSeconds) {
-      final seconds? => SeekIndicator(
-        seconds: seconds,
-        onAnimationComplete: () {
-          if (mounted) setState(() => _indicatedSeconds = null);
-        },
+      final seconds? => Positioned.fromRect(
+        rect: stage.videoFrame,
+        child: SeekIndicator(
+          seconds: seconds,
+          onAnimationComplete: () {
+            if (mounted) setState(() => _indicatedSeconds = null);
+          },
+        ),
       ),
       null => null,
     };
@@ -184,71 +223,73 @@ class _PlayerOverlayState extends State<PlayerOverlay>
       onBack: _controlCommands.back,
       onSeekStep: (seconds) => _seekBy(seconds, revealControls: false),
       onShowControls: _showControlsAndFocusPlayPause,
-      onToggleFullscreen: () =>
-          _controlCommands.setFillsScreen(!widget.data.fillsScreen),
+      onToggleFullscreen: _controlCommands.toggleFullscreen,
+      onToggleZoom: _toggleZoom,
       onToggleMute: _controlCommands.toggleMute,
-      onOpenSubtitles: _openSubtitlesSheet,
+      onOpenSubtitles: _openSubtitles,
       onAdjustVolume: _controlCommands.adjustVolume,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          PlayerSurfaceGestures(
-            onTap: _onSurfaceTap,
-            onDoubleTap: _onSurfaceDoubleTap,
-            onPinch: _controlCommands.setFillsScreen,
-            child: controlsGone
-                ? Stack(fit: StackFit.expand, children: [?indicator])
-                : FadeTransition(
-                    opacity: _opacity,
-                    child: _controls(indicator),
-                  ),
-          ),
-          // Hidden or fading controls have no semantics left. This node has
-          // no hit area, so pointer taps still reach the surface.
-          if (!_visibility.visible)
-            Semantics(
-              container: true,
-              button: true,
-              label: 'Show player controls',
-              onTap: _visibility.show,
-              child: const SizedBox.expand(),
+      child: MouseRegion(
+        cursor: _visibility.visible
+            ? MouseCursor.defer
+            : SystemMouseCursors.none,
+        onHover: (_) => _visibility.show(),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            PlayerSurfaceGestures(
+              onTap: _onSurfaceTap,
+              onDoubleTap: _onSurfaceDoubleTap,
+              onPinch: _controlCommands.setFillsScreen,
+              child: controlsGone
+                  ? Stack(fit: StackFit.expand, children: [?indicator])
+                  : FadeTransition(
+                      opacity: _opacity,
+                      child: _controls(stage, indicator),
+                    ),
             ),
-        ],
+            // Hidden or fading controls have no semantics left. This node has
+            // no hit area, so pointer taps still reach the surface.
+            if (!_visibility.visible)
+              Semantics(
+                container: true,
+                button: true,
+                label: context.l10n.playerShowControls,
+                onTap: _visibility.show,
+                child: const SizedBox.expand(),
+              ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _controls(Widget? indicator) {
+  Widget _controls(PlayerStage stage, Widget? indicator) {
     final data = widget.data;
+    final overVideo = !stage.isPortrait || data.fillsScreen;
     return FocusTraversalGroup(
       policy: OrderedTraversalPolicy(),
       child: Stack(
+        fit: StackFit.expand,
         children: [
+          if (overVideo) const _EdgeShadows(),
           ?indicator,
-          PlayerCenterControl(
-            isPlaying: data.status.playing,
-            onPlayPause: _controlCommands.togglePlayPause,
-            focusNode: _centerPlayPauseFocusNode,
+          PlayerControls(
+            data: data,
+            commands: _controlCommands,
+            onSeekDragChanged: _onSeekDragChanged,
+            onMenuOpenChanged: _onMenuOpenChanged,
+            isMenuOpen: _isMenuOpen,
+            panelKey: _panelKey,
+            subtitlesKey: _subtitlesKey,
+            playPauseFocusNode: _playPauseFocusNode,
           ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
+          Align(
+            alignment: Alignment.topCenter,
             child: PlayerTopControls(
               title: data.movieTitle,
-              fillsScreen: data.fillsScreen,
-              commands: _controlCommands,
-            ),
-          ),
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            child: PlayerBottomControls(
-              key: _bottomControlsKey,
-              data: data,
-              commands: _controlCommands,
-              onSeekDragChanged: _onSeekDragChanged,
+              movie: data.movie,
+              onBack: _controlCommands.back,
+              onEnterVr: data.supportsVr ? _controlCommands.enterVr : null,
             ),
           ),
         ],
@@ -257,19 +298,68 @@ class _PlayerOverlayState extends State<PlayerOverlay>
   }
 }
 
+/// Darkens the top and bottom of the video so the controls stay readable.
+class _EdgeShadows extends StatelessWidget {
+  const _EdgeShadows();
+
+  static const double _topFraction = 0.26;
+  static const double _bottomFraction = 0.37;
+
+  static final _top = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [AppColors.black.withValues(alpha: 0.9), AppColors.transparent],
+  );
+  static final _bottom = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    stops: const [0, 0.84, 1],
+    colors: [
+      AppColors.transparent,
+      AppColors.black.withValues(alpha: 0.93),
+      AppColors.black,
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          FractionallySizedBox(
+            alignment: Alignment.topCenter,
+            heightFactor: _topFraction,
+            child: DecoratedBox(decoration: BoxDecoration(gradient: _top)),
+          ),
+          FractionallySizedBox(
+            alignment: Alignment.bottomCenter,
+            heightFactor: _bottomFraction,
+            child: DecoratedBox(decoration: BoxDecoration(gradient: _bottom)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The player's commands as the controls send them: play/pause also keeps
-/// the controls on screen, and a skip also shows how far it went.
+/// the controls on screen, a skip also shows how far it went, and fullscreen
+/// zooms the video where the window has no more room to take.
 class _ControlCommands implements PlayerCommands {
   _ControlCommands(
     this._player, {
     required VoidCallback onPlayPause,
     required ValueChanged<int> onSeekBy,
+    required VoidCallback onToggleFullscreen,
   }) : _onPlayPause = onPlayPause,
-       _onSeekBy = onSeekBy;
+       _onSeekBy = onSeekBy,
+       _onToggleFullscreen = onToggleFullscreen;
 
   final PlayerCommands Function() _player;
   final VoidCallback _onPlayPause;
   final ValueChanged<int> _onSeekBy;
+  final VoidCallback _onToggleFullscreen;
 
   @override
   void togglePlayPause() => _onPlayPause();
@@ -302,6 +392,9 @@ class _ControlCommands implements PlayerCommands {
   @override
   void setFillsScreen(bool fillsScreen) =>
       _player().setFillsScreen(fillsScreen);
+
+  @override
+  void toggleFullscreen() => _onToggleFullscreen();
 
   @override
   void adjustVolume(double delta) => _player().adjustVolume(delta);

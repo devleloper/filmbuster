@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'native_license_texts.dart';
 
-const String _poppinsLicenseAsset = 'assets/fonts/OFL.txt';
+const String _interLicenseAsset = 'assets/fonts/OFL.txt';
 
 const String _sourceNote =
     'Built by media_kit_libs_* (Android: libmpv-android-video-build v1.1.7; '
@@ -12,7 +12,7 @@ const String _sourceNote =
     'source repository: https://github.com/devleloper/filmbuster';
 
 /// Licenses of bundled material that Flutter's generated NOTICES does not
-/// cover: the Poppins font and the native media libraries that media_kit adds
+/// cover: the Inter font and the native media libraries that media_kit adds
 /// on Android, iOS and macOS. Shown by the framework's license page.
 void registerThirdPartyLicenses({bool includeNativeMedia = !kIsWeb}) =>
     LicenseRegistry.addLicense(
@@ -27,8 +27,8 @@ Stream<LicenseEntry> thirdPartyLicenses(
   required bool includeNativeMedia,
 }) async* {
   yield LicenseEntryWithLineBreaks(const [
-    'Poppins',
-  ], await bundle.loadString(_poppinsLicenseAsset));
+    'Inter',
+  ], await bundle.loadString(_interLicenseAsset));
   if (!includeNativeMedia) return;
   yield* Stream.fromIterable(_nativeMediaLicenses);
 }

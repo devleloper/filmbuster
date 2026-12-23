@@ -1,9 +1,11 @@
 /// Image widths the TMDB image server serves, named as in its URLs.
 enum TmdbImageSize {
   w185(185),
+  w300(300),
   w342(342),
   w500(500),
-  w780(780);
+  w780(780),
+  w1280(1280);
 
   const TmdbImageSize(this.width);
 
@@ -19,6 +21,12 @@ abstract final class TmdbImageUrl {
     TmdbImageSize.w185,
     TmdbImageSize.w342,
     TmdbImageSize.w500,
+  ];
+
+  static const List<TmdbImageSize> _backdropSizes = [
+    TmdbImageSize.w300,
+    TmdbImageSize.w780,
+    TmdbImageSize.w1280,
   ];
 
   /// Marks a bundled image: `asset:assets/demo/images/sintel-poster.webp`.
@@ -40,11 +48,18 @@ abstract final class TmdbImageUrl {
 
   /// The smallest poster size at least [pixelWidth] wide, or the largest
   /// one the app requests.
-  static TmdbImageSize posterSizeFor(int pixelWidth) => _posterSizes.firstWhere(
-    (size) => size.width >= pixelWidth,
-    orElse: () => _posterSizes.last,
-  );
+  static TmdbImageSize posterSizeFor(int pixelWidth) =>
+      _smallestCovering(pixelWidth, _posterSizes);
 
-  static String? backdrop(String? path) =>
-      build(path, size: TmdbImageSize.w780);
+  /// The same for a backdrop.
+  static TmdbImageSize backdropSizeFor(int pixelWidth) =>
+      _smallestCovering(pixelWidth, _backdropSizes);
+
+  static TmdbImageSize _smallestCovering(
+    int pixelWidth,
+    List<TmdbImageSize> sizes,
+  ) => sizes.firstWhere(
+    (size) => size.width >= pixelWidth,
+    orElse: () => sizes.last,
+  );
 }

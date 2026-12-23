@@ -98,11 +98,21 @@ void main() {
       );
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-    testWidgets('a desktop window switches to leanback from 900 dp', (
+    testWidgets('a desktop window switches to leanback from 1000 dp', (
       tester,
     ) async {
-      expect(await isLeanbackAt(tester, size: const Size(899, 600)), isFalse);
-      expect(await isLeanbackAt(tester, size: const Size(900, 600)), isTrue);
+      for (final (width, leanback) in [
+        (899.0, false),
+        (900.0, false),
+        (999.0, false),
+        (1000.0, true),
+      ]) {
+        expect(
+          await isLeanbackAt(tester, size: Size(width, 600)),
+          leanback,
+          reason: '$width dp',
+        );
+      }
     }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
   });
 

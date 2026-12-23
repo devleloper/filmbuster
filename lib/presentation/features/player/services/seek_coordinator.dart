@@ -12,7 +12,7 @@ enum SeekOutcome {
   /// Every recovery step was tried and the target was never reached.
   failed,
 
-  /// A newer request replaced this one before it finished.
+  /// A newer request or [SeekCoordinator.cancel] ended this one.
   superseded,
 }
 
@@ -62,6 +62,9 @@ class SeekCoordinator {
   ({Duration target, bool skipPlainSeek})? _queued;
   bool _running = false;
 
+  /// Changes with every [cancel], which the requests before it notice.
+  int _generation = 0;
+
   /// Starts at the reopen step when [skipPlainSeek] is set, for a stream
   /// that stalled where it is.
   Future<SeekOutcome> request(
@@ -72,26 +75,39 @@ class SeekCoordinator {
     if (_running) return SeekOutcome.superseded;
 
     _running = true;
-    try {
-      var outcome = SeekOutcome.failed;
-      for (var next = _queued; next != null; next = _queued) {
-        _queued = null;
-        outcome = await _commit(next.target, skipPlainSeek: next.skipPlainSeek);
-      }
-      return outcome;
-    } finally {
-      _running = false;
+    final generation = _generation;
+    var outcome = SeekOutcome.failed;
+    for (var next = _queued; next != null; next = _queued) {
+      _queued = null;
+      outcome = await _commit(
+        next.target,
+        skipPlainSeek: next.skipPlainSeek,
+        isCancelled: () => generation != _generation,
+      );
+      if (generation != _generation) return SeekOutcome.superseded;
     }
+    _running = false;
+    return outcome;
+  }
+
+  /// Gives up the running request, so that none of its later steps moves a
+  /// stream that something else has opened since.
+  void cancel() {
+    _generation++;
+    _queued = null;
+    _running = false;
   }
 
   Future<SeekOutcome> _commit(
     Duration target, {
     required bool skipPlainSeek,
+    required bool Function() isCancelled,
   }) async {
     if (!skipPlainSeek) {
       if (await _attempt(_seek, target, _seekBudget, _awaitSettled)) {
         return SeekOutcome.settled;
       }
+      if (isCancelled()) return SeekOutcome.superseded;
       _log.warn('seek to $target did not land, reopening the stream');
     }
 
@@ -101,11 +117,13 @@ class SeekCoordinator {
     if (await _attempt(_reopen, target, _reopenBudget, landed)) {
       return SeekOutcome.recovered;
     }
+    if (isCancelled()) return SeekOutcome.superseded;
     _log.warn('reopen at $target did not land, rebuilding the engine');
 
     if (await _attempt(_recreate, target, _recreateBudget, landed)) {
       return SeekOutcome.recovered;
     }
+    if (isCancelled()) return SeekOutcome.superseded;
 
     _log.error('could not reach $target: engine is unresponsive');
     return SeekOutcome.failed;

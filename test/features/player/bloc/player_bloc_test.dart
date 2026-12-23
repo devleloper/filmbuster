@@ -5,6 +5,7 @@ import 'package:filmbuster/presentation/features/player/bloc/player_bloc.dart';
 import 'package:filmbuster/presentation/features/player/bloc/player_event.dart';
 import 'package:filmbuster/presentation/features/player/bloc/player_state.dart';
 import 'package:filmbuster/presentation/features/player/models/playback_status.dart';
+import 'package:filmbuster/presentation/features/player/models/player_notice.dart';
 import 'package:filmbuster/presentation/features/player/models/player_timings.dart';
 import 'package:filmbuster/presentation/features/player/models/player_tracks.dart';
 import 'package:filmbuster/presentation/features/player/models/seek_steps.dart';
@@ -46,19 +47,21 @@ const _playing = PlaybackStatus(
 );
 
 class _Session {
-  _Session(this.tester) {
+  _Session(this.tester, {this.resumeAt}) {
     bloc.stream.listen(states.add);
     addTearDown(bloc.close);
   }
 
   final WidgetTester tester;
+  final Duration? resumeAt;
   final FakePlaybackEngine engine = FakePlaybackEngine();
   final List<PlayerState> states = [];
 
   late final PlayerBloc bloc = PlayerBloc(
-    args: const PlayerRouteArgs(
+    args: PlayerRouteArgs(
       source: _source,
-      sources: [_source, _otherSource],
+      sources: const [_source, _otherSource],
+      initialPosition: resumeAt,
     ),
     engine: engine,
     timings: _timings,
@@ -80,18 +83,39 @@ class _Session {
     bloc.add(event);
     await elapse();
   }
+
+  /// The engine plays on from [position], which proves that a stream flows.
+  Future<void> playOnFrom(Duration position) async {
+    engine.report(
+      _playing.copyWith(position: position + const Duration(seconds: 2)),
+    );
+    await elapse();
+    await elapse();
+  }
+
+  /// The engine forgets the position and the length of the stream it had, as
+  /// it does while it opens another one.
+  Future<void> reportOpening() async {
+    engine.report(const PlaybackStatus(playing: true, buffering: true));
+    await elapse();
+  }
 }
 
 /// Runs [body] on the test clock against a fresh [_Session], then runs out
-/// the timeouts left behind, which a widget test would report as pending.
+/// the timeouts left behind: a widget test would report them as pending, and
+/// a bloc still waiting for one never closes.
 void _sessionTest(
   String description,
-  Future<void> Function(_Session session) body,
-) {
+  Future<void> Function(_Session session) body, {
+  Duration? resumeAt,
+}) {
   testWidgets(description, (tester) async {
-    final session = _Session(tester);
-    await body(session);
-    await session.elapse(_allTimeoutsRunOut);
+    final session = _Session(tester, resumeAt: resumeAt);
+    try {
+      await body(session);
+    } finally {
+      await session.elapse(_allTimeoutsRunOut);
+    }
   });
 }
 
@@ -110,6 +134,22 @@ void main() {
       expect(session.state.currentSource, _source);
     });
 
+    const leftAt = Duration(minutes: 20);
+    _sessionTest('a stall before the first frame keeps the place to resume '
+        'from', (session) async {
+      await session.send(const PlayerStarted());
+      await session.reportOpening();
+      expect(session.state.playback?.position, leftAt);
+
+      await session.send(const PlayerStallRecoveryRequested());
+
+      expect(session.engine.callsOf('open'), [
+        'open ${_source.url} $leftAt',
+        'open ${_source.url} $leftAt',
+      ]);
+      await session.playOnFrom(leftAt);
+    }, resumeAt: leftAt);
+
     _sessionTest('rebuilds a silent engine, then reports the source as dead', (
       session,
     ) async {
@@ -120,7 +160,10 @@ void main() {
 
       expect(engine.callsOf('recreateAt'), hasLength(_timings.maxSilentStarts));
       expect(session.state.loading, isFalse);
-      expect(session.state.failure, isA<ServerFailure>());
+      expect(
+        session.state.failure,
+        const PlaybackFailure(PlaybackProblem.neverStarted),
+      );
     });
 
     _sessionTest(
@@ -140,7 +183,10 @@ void main() {
           engine.callsOf('recreateAt'),
           hasLength(_timings.maxSilentStarts),
         );
-        expect(session.state.failure, isA<ServerFailure>());
+        expect(
+          session.state.failure,
+          const PlaybackFailure(PlaybackProblem.neverStarted),
+        );
       },
     );
 
@@ -174,7 +220,10 @@ void main() {
         engine.callsOf('recreateAt').length - recreatesBefore,
         _timings.maxSilentStarts,
       );
-      expect(session.state.failure, isA<ServerFailure>());
+      expect(
+        session.state.failure,
+        const PlaybackFailure(PlaybackProblem.neverStarted),
+      );
     });
   });
 
@@ -236,7 +285,7 @@ void main() {
 
       expect(
         session.states.map((state) => state.notice),
-        contains('The player stopped responding. Reconnecting.'),
+        contains(PlayerNotice.playerStuck),
       );
       expect(engine.callsOf('open').last, startsWith('open ${_source.url}'));
 
@@ -354,6 +403,87 @@ void main() {
       expect(session.engine.callsOf('pause'), isEmpty);
     });
 
+    group('that fails', () {
+      final reached = _playing.position;
+
+      /// Playback stalls, and neither the reopened stream nor the rebuilt
+      /// engine gets any further than opening it.
+      Future<void> failRecovery(_Session session, {bool playing = true}) async {
+        session.engine.report(
+          _playing.copyWith(playing: playing, buffering: true),
+        );
+        await session.elapse(_timings.stall);
+        await session.reportOpening();
+        await session.elapse(_timings.reopenBudget);
+        await session.reportOpening();
+        await session.elapse(_timings.recreateBudget);
+        await session.elapse();
+        expect(session.state.notice, PlayerNotice.sourceStopped);
+      }
+
+      _sessionTest('is tried again from the same position until playback '
+          'resumes', (session) async {
+        final engine = session.engine;
+        await session.startPlaying();
+        await failRecovery(session);
+        await session.reportOpening();
+        expect(session.state.playback?.position, reached);
+        final opens = engine.callsOf('open').length;
+
+        await session.elapse(_timings.stall);
+        await session.elapse();
+        expect(engine.callsOf('open'), hasLength(opens + 1));
+        expect(engine.callsOf('open').last, 'open ${_source.url} $reached');
+
+        await session.playOnFrom(reached);
+        expect(session.state.isBuffering, isFalse);
+        expect(
+          session.state.playback?.position,
+          reached + const Duration(seconds: 2),
+        );
+      });
+
+      _sessionTest('keeps the position for another quality', (session) async {
+        await session.startPlaying();
+        await failRecovery(session);
+
+        await session.send(const PlayerQualitySwitchRequested(_otherSource));
+
+        expect(
+          session.engine.callsOf('open').last,
+          'open ${_otherSource.url} $reached',
+        );
+      });
+
+      _sessionTest('leaves the next skip to start from where playback was, '
+          'not from a seek that never landed', (session) async {
+        await session.startPlaying();
+        await session.send(const PlayerSeekRequested(Duration(minutes: 5)));
+        await session.elapse(_timings.seekBudget);
+        await session.elapse(_timings.reopenBudget);
+        await session.reportOpening();
+        await session.elapse(_timings.recreateBudget);
+        await session.elapse();
+        expect(session.state.notice, PlayerNotice.sourceStopped);
+
+        await session.send(const PlayerRelativeSeekRequested(10));
+
+        expect(
+          session.state.pendingSeekTarget,
+          reached + const Duration(seconds: 10),
+        );
+      });
+
+      _sessionTest('leaves a paused film paused', (session) async {
+        await session.startPlaying();
+        await session.send(const PlayerPlayPauseToggled());
+
+        await failRecovery(session, playing: false);
+
+        expect(session.engine.calls.last, 'pause');
+      });
+    });
+
     _sessionTest('a seek made during a recovery that fails is dropped', (
       session,
     ) async {
@@ -363,7 +493,7 @@ void main() {
       await session.send(const PlayerSeekRequested(Duration(minutes: 5)));
       await session.elapse(_allTimeoutsRunOut);
 
-      expect(session.state.notice, startsWith('This source stopped'));
+      expect(session.state.notice, PlayerNotice.sourceStopped);
       expect(session.state.pendingSeekTarget, isNull);
     });
 
@@ -375,10 +505,11 @@ void main() {
 
         await session.send(const PlayerQualitySwitchRequested(_otherSource));
         await session.elapse(_timings.qualitySwitch);
+        await session.playOnFrom(_playing.position);
 
         expect(session.state.isSwitchingQuality, isFalse);
         expect(session.state.currentSource, _source);
-        expect(session.state.notice, startsWith('Failed to switch quality'));
+        expect(session.state.notice, PlayerNotice.previousQualityKept);
       },
     );
 
@@ -404,6 +535,373 @@ void main() {
       expect(session.state.currentSource, _otherSource);
       expect(session.state.notice, isNull);
     });
+
+    group('a quality switch made on pause', () {
+      Future<void> pauseAndSwitch(_Session session) async {
+        await session.startPlaying();
+        await session.send(const PlayerPlayPauseToggled());
+        session.engine.report(_playing.copyWith(playing: false));
+        await session.elapse();
+        await session.send(const PlayerQualitySwitchRequested(_otherSource));
+      }
+
+      /// The engine plays the source it has just opened.
+      Future<void> playOn(_Session session) async {
+        session.engine.report(
+          _playing.copyWith(
+            position: _playing.position + const Duration(seconds: 2),
+          ),
+        );
+        await session.elapse();
+      }
+
+      void expectPausedWhereItWas(_Session session) {
+        expect(session.engine.calls.sublist(session.engine.calls.length - 2), [
+          'pause',
+          'seek ${_playing.position}',
+        ]);
+        expect(session.state.playback?.playing, isFalse);
+        expect(session.state.isSwitchingQuality, isFalse);
+      }
+
+      _sessionTest('stays paused where it was', (session) async {
+        await pauseAndSwitch(session);
+
+        await playOn(session);
+
+        expect(
+          session.engine.callsOf('open').last,
+          'open ${_otherSource.url} ${_playing.position}',
+        );
+        expect(session.state.currentSource, _otherSource);
+        expectPausedWhereItWas(session);
+      });
+
+      _sessionTest('goes back to the old source, still paused, when the other '
+          'one does not start', (session) async {
+        await pauseAndSwitch(session);
+
+        await session.elapse(_timings.qualitySwitch);
+        await playOn(session);
+
+        expect(
+          session.engine.callsOf('open').last,
+          'open ${_source.url} ${_playing.position}',
+        );
+        expect(session.state.currentSource, _source);
+        expect(session.state.notice, PlayerNotice.previousQualityKept);
+        expectPausedWhereItWas(session);
+      });
+
+      _sessionTest('plays once the viewer presses play while it settles', (
+        session,
+      ) async {
+        await pauseAndSwitch(session);
+        session.engine.hangNext('pause');
+        await playOn(session);
+
+        await session.send(const PlayerPlayPauseToggled());
+        await session.elapse(_timings.engineCommand);
+
+        expect(session.engine.calls.last, 'play');
+        expect(session.state.playback?.playing, isTrue);
+      });
+
+      _sessionTest('shows a paused film while the other source starts', (
+        session,
+      ) async {
+        await pauseAndSwitch(session);
+
+        session.engine.report(_playing);
+        await session.elapse();
+
+        expect(session.state.isSwitchingQuality, isTrue);
+        expect(session.state.playback?.playing, isFalse);
+        expect(session.state.pendingSeekTarget, _playing.position);
+      });
+    });
+  });
+
+  group('a quality switch', () {
+    const target = Duration(minutes: 5);
+    String opened(PlayerSource source, Duration at) => 'open ${source.url} $at';
+
+    _sessionTest('after which the stream stalls is followed by a recovery', (
+      session,
+    ) async {
+      final engine = session.engine;
+      await session.startPlaying();
+      await session.send(const PlayerQualitySwitchRequested(_otherSource));
+      await session.playOnFrom(_playing.position);
+      final position = engine.status.position;
+
+      engine.report(engine.status.copyWith(buffering: true));
+      await session.elapse(_timings.stall);
+      await session.elapse();
+
+      expect(engine.callsOf('open').last, opened(_otherSource, position));
+      expect(session.state.waiting, PlayerWait.network);
+    });
+
+    _sessionTest('during which the stream stalls for good is followed by a '
+        'recovery', (session) async {
+      final engine = session.engine;
+      await session.startPlaying();
+      await session.send(const PlayerQualitySwitchRequested(_otherSource));
+
+      engine.report(
+        _playing.copyWith(
+          position: _playing.position + const Duration(seconds: 2),
+          buffering: true,
+        ),
+      );
+      await session.elapse();
+      expect(session.state.currentSource, _otherSource);
+      await session.elapse(_timings.stall);
+      await session.elapse();
+
+      expect(session.state.isSeekBuffering, isTrue);
+      expect(engine.callsOf('open'), hasLength(3));
+    });
+
+    _sessionTest('that leaves neither source playing recovers the old one '
+        'without claiming that it plays', (session) async {
+      final engine = session.engine;
+      await session.startPlaying();
+      await session.send(const PlayerQualitySwitchRequested(_otherSource));
+      engine.report(_playing.copyWith(buffering: true));
+
+      await session.elapse(_timings.qualitySwitch);
+      await session.elapse(_timings.qualitySwitch);
+
+      expect(session.state.isSwitchingQuality, isFalse);
+      expect(session.state.isSeekBuffering, isTrue);
+      expect(session.state.notice, isNull);
+      expect(engine.callsOf('open').skip(1), [
+        opened(_otherSource, _playing.position),
+        opened(_source, _playing.position),
+        opened(_source, _playing.position),
+      ]);
+
+      await session.elapse(_allTimeoutsRunOut);
+      expect(session.state.notice, PlayerNotice.sourceStopped);
+      expect(session.state.isBuffering, isFalse);
+    });
+
+    _sessionTest('on pause that needs a recovery leaves the film paused', (
+      session,
+    ) async {
+      await session.startPlaying();
+      await session.send(const PlayerPlayPauseToggled());
+      session.engine.report(_playing.copyWith(playing: false));
+      await session.send(const PlayerQualitySwitchRequested(_otherSource));
+      await session.elapse(_timings.qualitySwitch);
+      await session.elapse(_timings.qualitySwitch);
+      expect(session.state.isSeekBuffering, isTrue);
+
+      await session.reportOpening();
+      await session.playOnFrom(_playing.position);
+
+      expect(session.state.isSeekBuffering, isFalse);
+      expect(session.engine.calls.last, 'pause');
+    });
+
+    _sessionTest('during a stall recovery keeps the position and takes over', (
+      session,
+    ) async {
+      final engine = session.engine;
+      await session.startPlaying();
+      await session.send(const PlayerStallRecoveryRequested());
+      await session.reportOpening();
+
+      await session.send(const PlayerQualitySwitchRequested(_otherSource));
+
+      expect(
+        engine.callsOf('open').last,
+        opened(_otherSource, _playing.position),
+      );
+      expect(session.state.pendingSeekTarget, _playing.position);
+      expect(session.state.waiting, isNull);
+
+      await session.playOnFrom(_playing.position);
+      final calls = [...engine.calls];
+      await session.elapse(_allTimeoutsRunOut);
+      expect(engine.calls, calls);
+      expect(session.state.currentSource, _otherSource);
+      expect(session.state.notice, isNull);
+    });
+
+    _sessionTest('during a seek that reopened the stream starts at its target '
+        'and takes over', (session) async {
+      final engine = session.engine;
+      await session.startPlaying();
+      await session.send(const PlayerSeekRequested(target));
+      await session.elapse(_timings.seekBudget);
+      await session.reportOpening();
+
+      await session.send(const PlayerQualitySwitchRequested(_otherSource));
+
+      expect(engine.callsOf('open').last, opened(_otherSource, target));
+      expect(session.state.pendingSeekTarget, target);
+
+      await session.playOnFrom(target);
+      final calls = [...engine.calls];
+      await session.elapse(_allTimeoutsRunOut);
+      expect(engine.calls, calls);
+      expect(session.state.pendingSeekTarget, isNull);
+    });
+
+    _sessionTest('right after a skip starts where the skip leads', (
+      session,
+    ) async {
+      final engine = session.engine;
+      await session.startPlaying();
+      await session.send(const PlayerRelativeSeekRequested(30));
+
+      await session.send(const PlayerQualitySwitchRequested(_otherSource));
+      await session.elapse(_timings.seekCommitDelay);
+
+      expect(
+        engine.callsOf('open').last,
+        opened(_otherSource, const Duration(minutes: 1)),
+      );
+      expect(engine.callsOf('seek'), isEmpty);
+    });
+
+    _sessionTest('is not over while the previous stream still reports', (
+      session,
+    ) async {
+      await session.startPlaying();
+      await session.send(const PlayerSeekRequested(Duration(seconds: 10)));
+      await session.send(const PlayerQualitySwitchRequested(_otherSource));
+
+      session.engine.report(_playing);
+      await session.elapse();
+
+      expect(session.state.isSwitchingQuality, isTrue);
+    });
+
+    group('with a seek made meanwhile', () {
+      Future<void> switchAndSeek(_Session session) async {
+        await session.startPlaying();
+        await session.send(const PlayerQualitySwitchRequested(_otherSource));
+        await session.reportOpening();
+        await session.send(const PlayerSeekRequested(target));
+      }
+
+      _sessionTest('goes there once the new source plays', (session) async {
+        await switchAndSeek(session);
+        expect(session.state.pendingSeekTarget, target);
+        expect(session.engine.callsOf('seek'), isEmpty);
+
+        await session.playOnFrom(_playing.position);
+        expect(session.engine.callsOf('seek'), ['seek $target']);
+        await session.playOnFrom(target);
+
+        expect(session.state.currentSource, _otherSource);
+        expect(session.state.isBuffering, isFalse);
+        expect(session.state.pendingSeekTarget, isNull);
+      });
+
+      _sessionTest('returns to the old source there', (session) async {
+        await switchAndSeek(session);
+
+        await session.elapse(_timings.qualitySwitch);
+        await session.playOnFrom(target);
+
+        expect(session.engine.callsOf('open').last, opened(_source, target));
+        expect(session.engine.callsOf('seek'), isEmpty);
+        expect(session.state.notice, PlayerNotice.previousQualityKept);
+      });
+
+      _sessionTest('adds up skips and keeps them within the film', (
+        session,
+      ) async {
+        await session.startPlaying();
+        await session.send(const PlayerQualitySwitchRequested(_otherSource));
+        await session.reportOpening();
+
+        await session.send(const PlayerRelativeSeekRequested(10));
+        await session.send(const PlayerRelativeSeekRequested(10));
+        expect(session.state.pendingSeekTarget, const Duration(seconds: 50));
+
+        await session.send(const PlayerSeekRequested(Duration(hours: 1)));
+        expect(session.state.pendingSeekTarget, _playing.duration);
+      });
+    });
+  });
+
+  _sessionTest('the film keeps its length while its stream is opened anew', (
+    session,
+  ) async {
+    await session.startPlaying();
+    await session.send(const PlayerStallRecoveryRequested());
+
+    await session.reportOpening();
+
+    expect(session.state.playback?.duration, _playing.duration);
+    expect(session.state.pendingSeekTarget, _playing.position);
+  });
+
+  group('fullscreen', () {
+    _sessionTest('is entered and left on request', (session) async {
+      await session.startPlaying();
+
+      await session.send(const PlayerFullscreenToggled());
+      expect(session.state.isFullscreen, isTrue);
+
+      await session.send(const PlayerFullscreenToggled());
+      expect(session.state.isFullscreen, isFalse);
+      expect(session.engine.callsOf('setFullscreen'), [
+        'setFullscreen true',
+        'setFullscreen false',
+      ]);
+    });
+
+    _sessionTest(
+      'left without the player is entered again at the first press',
+      (session) async {
+        await session.startPlaying();
+        await session.send(const PlayerFullscreenToggled());
+
+        await session.send(const PlayerFullscreenChanged(false));
+        expect(session.state.isFullscreen, isFalse);
+        await session.send(const PlayerFullscreenToggled());
+
+        expect(
+          session.engine.callsOf('setFullscreen').last,
+          'setFullscreen true',
+        );
+      },
+    );
+
+    for (final (description, events, calls) in const [
+      (
+        'closing gives back the fullscreen that the player took',
+        [PlayerFullscreenToggled(), PlayerFullscreenChanged(true)],
+        ['setFullscreen true', 'setFullscreen false'],
+      ),
+      (
+        'closing leaves a window that was fullscreen before as it was',
+        [PlayerFullscreenChanged(true)],
+        <String>[],
+      ),
+    ]) {
+      test(description, () async {
+        final engine = FakePlaybackEngine();
+        final bloc = PlayerBloc(
+          args: const PlayerRouteArgs(source: _source),
+          engine: engine,
+          timings: _timings,
+        )..add(const PlayerStarted());
+        events.forEach(bloc.add);
+        await pumpEventQueue();
+
+        await bloc.close();
+
+        expect(engine.callsOf('setFullscreen'), calls);
+      });
+    }
   });
 
   group('progress', () {

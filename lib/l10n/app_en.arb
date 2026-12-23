@@ -52,13 +52,21 @@
   "selfHostStep2": "2. Open the Filmbuster page that your server serves.",
   "selfHostStep3": "3. Choose Cinema there.",
   "selfHostGuideLink": "Read the self-hosting guide",
-  "selfHostAppsLink": "Get the Android and macOS apps",
+  "selfHostAppsLink": "Build the Android and macOS apps",
   "connectTitle": "Connect your server",
   "connectSameOriginBody": "Connecting to the Filmbuster server hosting this page.",
   "connectEnterAddressBody": "Enter the address of your Filmbuster server. It must be reachable from this device.",
   "connectServerAddressLabel": "Server address",
   "connectServerAddressHint": "https://media.home.arpa",
   "connectServerAddressHelper": "Use https. Plain http works only for addresses on your home network.",
+  "serverAddressEmpty": "Enter your server's address.",
+  "serverAddressMalformed": "This doesn't look like a web address. Example: https://media.home.arpa",
+  "serverAddressPublicHttp": "Use https for servers outside your home network.",
+  "serverAddressQuery": "Remove everything after ? or #.",
+  "serverFeatureOpenMovies": "Open movies",
+  "serverFeaturePublicDomain": "Public domain",
+  "serverFeatureLibrary": "Library",
+  "serverFeatureCatalogue": "TMDB catalogue",
   "connectAction": "Connect",
   "connectBackToDemo": "Back to Demo",
   "connectGuideLink": "How to set up a server",
@@ -187,5 +195,308 @@
   "playerWaitingFileReady": "Getting the file ready…",
   "playerWaitingNetwork": "Waiting for the network…",
   "playerReconnecting": "Reconnecting…",
-  "playerErrorTitle": "Playback error"
+  "playerErrorTitle": "Playback error",
+  "modeGroupLabel": "App mode",
+  "commonLoading": "Loading",
+  "commonNoPoster": "No poster",
+  "commonGoBack": "Go back",
+  "metaMinutes": "{minutes} min",
+  "@metaMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "carouselPosition": "Featured film",
+  "carouselSlide": "{index} of {count}",
+  "@carouselSlide": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "carouselPause": "Pause featured films",
+  "carouselResume": "Play featured films",
+  "carouselPrevious": "Previous film",
+  "carouselNext": "Next film",
+  "carouselOpenFilm": "Open {title}",
+  "@carouselOpenFilm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "carouselShowFilm": "Show {title}",
+  "@carouselShowFilm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "homeFilmDetails": "Details",
+  "homeNext": "Next",
+  "fileSizeMegabytes": "{count} MB",
+  "@fileSizeMegabytes": {
+    "placeholders": {
+      "count": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+  "fileSizeGigabytes": "{count} GB",
+  "@fileSizeGigabytes": {
+    "placeholders": {
+      "count": {
+        "type": "double",
+        "format": "decimalPatternDigits",
+        "optionalParameters": {"decimalDigits": 1}
+      }
+    }
+  },
+  "homeRefresh": "Refresh catalogue",
+  "homeOpenMovies": "Open movies",
+  "homePopular": "Popular",
+  "homeTopRated": "Top rated",
+  "homeTrending": "Trending today",
+  "homeEmptyTitle": "Nothing to show yet",
+  "homeEmptyBody": "The catalogue came back empty. Try again in a moment.",
+  "searchTitle": "Search",
+  "searchHint": "Film title",
+  "searchSubmit": "Find",
+  "searchClear": "Clear",
+  "searchReset": "Clear search",
+  "searchUnavailable": "Search is unavailable",
+  "searchEmptyBody": "Enter a film title",
+  "searchNoResultsTitle": "Nothing found",
+  "searchNoResultsBody": "Check the title or enter another one.",
+  "searchResultCount": "{count, plural, one{{count} film found} other{{count} films found}}",
+  "@searchResultCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "searchNeedsServerTitle": "Connect your server to search",
+  "searchNeedsServerBody": "Go to Home to enter the address of your Filmbuster server.",
+  "detailNoOverview": "No description.",
+  "detailCrewTitle": "Film crew",
+  "detailCastAndCrewTitle": "Cast and crew",
+  "detailSimilarTitle": "You might like",
+  "detailSourcesUnavailable": "Sources are unavailable.",
+  "detailNoSources": "There is nothing to play for this film yet.",
+  "detailRetrySources": "Retry loading sources",
+  "detailLicenseLink": "License: {name}",
+  "@detailLicenseLink": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "detailSourceLink": "Source: {name}",
+  "@detailSourceLink": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "attributionModified": "Poster and still cropped and resized.",
+  "personFilmography": "Filmography",
+  "personNoFilms": "No films listed.",
+  "playerPlay": "Play",
+  "playerPause": "Pause",
+  "playerSeek": "Seek",
+  "playerSkipBack": "Back {seconds} seconds",
+  "@playerSkipBack": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "playerSkipForward": "Forward {seconds} seconds",
+  "@playerSkipForward": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "playerElapsed": "{position} of {duration}",
+  "@playerElapsed": {
+    "placeholders": {
+      "position": {
+        "type": "String"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "playerShowControls": "Show player controls",
+  "playerQualityButton": "Quality: {quality}",
+  "@playerQualityButton": {
+    "placeholders": {
+      "quality": {
+        "type": "String"
+      }
+    }
+  },
+  "playerTrackNumber": "Track {number}",
+  "@playerTrackNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "playerTrackLanguage": "Language: {language}",
+  "@playerTrackLanguage": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "playerLoading": "Loading the film",
+  "playerBuffering": "Buffering…",
+  "playerErrorNoSource": "No playable source was provided for this film.",
+  "playerErrorNoUrl": "The server returned no playable address for this source.",
+  "playerErrorNeverStarted": "This source never started playing. Try another one.",
+  "playerErrorSourceStalled": "This source stopped responding. Try another one.",
+  "playerErrorStalled": "The player stopped responding. Reconnecting.",
+  "playerErrorQualitySwitch": "Couldn’t switch. Playing {quality}",
+  "@playerErrorQualitySwitch": {
+    "placeholders": {
+      "quality": {
+        "type": "String"
+      }
+    }
+  },
+  "playerErrorLoad": "Couldn’t load the film",
+  "vrChooseEnvironment": "Choose your environment",
+  "vrBlackScreen": "Black screen",
+  "vrSpatial": "Spatial",
+  "vrEnter": "Enter VR",
+  "vrDimming": "Background dimming",
+  "vrBright": "Bright",
+  "vrDark": "Dark",
+  "vrRecenter": "Recenter",
+  "vrDimmingLevel": "Dimming: {percent}%",
+  "@vrDimmingLevel": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "vrHoldToExit": "Hold to exit…",
+  "vrCameraPermission": "Camera permission required. Tap to open settings.",
+  "aboutDataSourceTitle": "Data source",
+  "aboutTmdbLink": "The Movie Database website",
+  "aboutOpenMoviesTitle": "Open movies",
+  "aboutOpenMoviesBody": "Blender Foundation films play from their public releases. Posters and stills are cropped and resized.",
+  "aboutDirectedBy": "Directed by {name}",
+  "@aboutDirectedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutSourceLink": "Source",
+  "aboutLicenseLink": "License {name}",
+  "@aboutLicenseLink": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutLicensesTitle": "Licenses",
+  "aboutOpenSourceLicenses": "Open-source licenses",
+  "aboutVersion": "Version {version} ({build})",
+  "@aboutVersion": {
+    "description": "The running app's version and build number.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "1.1.0"
+      },
+      "build": {
+        "type": "String",
+        "example": "2"
+      }
+    }
+  },
+  "aboutDiagnosticsTitle": "Diagnostics",
+  "aboutDiagnosticsBody": "The app keeps its recent log on this device only. Copy it to attach to a bug report.",
+  "aboutCopyLog": "Copy app log",
+  "aboutLogCopied": "App log copied",
+  "aboutLogEmpty": "The app log is empty",
+  "aboutLogCopyFailed": "Couldn't copy the app log",
+  "failureNetwork": "Cannot connect to the server. Check your connection.",
+  "failureTimeout": "The server took too long to answer. Try again.",
+  "failureServer": "Server error. Try again later.",
+  "failureForbidden": "The server denied access.",
+  "failureNotFound": "Nothing was found here.",
+  "failureMovieNotFound": "Film not found.",
+  "failurePersonNotFound": "Person not found.",
+  "failureValidation": "Invalid request. Check what you entered.",
+  "failureParsing": "Unexpected answer from the server.",
+  "failureUnknown": "Something went wrong. Try again.",
+  "genreAction": "Action",
+  "genreAdventure": "Adventure",
+  "genreAnimation": "Animation",
+  "genreComedy": "Comedy",
+  "genreCrime": "Crime",
+  "genreDocumentary": "Documentary",
+  "genreDrama": "Drama",
+  "genreFamily": "Family",
+  "genreFantasy": "Fantasy",
+  "genreHistory": "History",
+  "genreHorror": "Horror",
+  "genreMusic": "Music",
+  "genreMystery": "Mystery",
+  "genreRomance": "Romance",
+  "genreScienceFiction": "Science Fiction",
+  "genreTvMovie": "TV Movie",
+  "genreThriller": "Thriller",
+  "genreWar": "War",
+  "genreWestern": "Western",
+  "genreShort": "Short",
+  "jobDirector": "Director",
+  "jobScreenplay": "Screenplay",
+  "jobWriter": "Writer",
+  "jobProducer": "Producer",
+  "jobExecutiveProducer": "Executive Producer",
+  "jobOriginalMusicComposer": "Original Music Composer",
+  "jobDirectorofPhotography": "Director of Photography",
+  "jobEditor": "Editor",
+  "jobNovel": "Novel",
+  "jobStory": "Story",
+  "jobCharacters": "Characters",
+  "departmentActing": "Actor",
+  "departmentDirecting": "Director",
+  "departmentWriting": "Writer",
+  "departmentProduction": "Producer",
+  "departmentSound": "Sound",
+  "departmentCamera": "Camera",
+  "departmentEditing": "Editor",
+  "playerSeconds": "{seconds} s",
+  "@playerSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "vrTitle": "VR cinema"
 }

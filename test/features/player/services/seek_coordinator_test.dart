@@ -157,6 +157,33 @@ void main() {
       },
     );
 
+    test('a cancelled request takes no further step', () async {
+      final steps = _RecoverySteps(seekLands: false);
+      final coordinator = steps.coordinator();
+
+      final seek = coordinator.request(const Duration(minutes: 5));
+      coordinator.cancel();
+
+      expect(await seek, SeekOutcome.superseded);
+      expect(steps.calls, ['seek']);
+    });
+
+    test('a request after a cancelled one does not wait for it', () async {
+      final steps = _RecoverySteps();
+      final coordinator = steps.coordinator();
+
+      final first = coordinator.request(const Duration(seconds: 10));
+      coordinator.cancel();
+      final second = coordinator.request(const Duration(seconds: 20));
+
+      expect(await first, SeekOutcome.superseded);
+      expect(await second, SeekOutcome.settled);
+      expect(steps.targets, [
+        const Duration(seconds: 10),
+        const Duration(seconds: 20),
+      ]);
+    });
+
     test(
       'requests made during a seek collapse into the latest target',
       () async {

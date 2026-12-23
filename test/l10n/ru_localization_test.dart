@@ -1,13 +1,12 @@
 import 'package:filmbuster/domain/models/app_mode.dart';
-import 'package:filmbuster/domain/models/player_source.dart';
 import 'package:filmbuster/domain/models/watch_providers.dart';
 import 'package:filmbuster/domain/repositories/cinema_repository.dart';
 import 'package:filmbuster/l10n/l10n.dart';
 import 'package:filmbuster/presentation/features/detail/bloc/detail_cubit.dart';
 import 'package:filmbuster/presentation/features/detail/widgets/where_to_watch_section.dart';
 import 'package:filmbuster/presentation/features/player/models/player_tracks.dart';
-import 'package:filmbuster/presentation/features/player/widgets/quality_selector_sheet.dart';
-import 'package:filmbuster/presentation/features/player/widgets/track_selector_sheet.dart';
+import 'package:filmbuster/presentation/features/player/widgets/quality_menu.dart';
+import 'package:filmbuster/presentation/features/player/widgets/track_menu.dart';
 import 'package:filmbuster/presentation/theme/app_theme.dart';
 import 'package:filmbuster/presentation/widgets/app_mode_switch.dart';
 import 'package:filmbuster/presentation/widgets/cinema/cinema_consent_modal.dart';
@@ -35,15 +34,23 @@ Widget _inRussianApp(Widget child) => MaterialApp(
 );
 
 void main() {
-  testWidgets('CinemaConsentModal renders full Russian copy without overflow', (
+  testWidgets('the Cinema consent renders full Russian copy without overflow', (
     tester,
   ) async {
     useViewSize(tester, const Size(375, 667));
     useTextScale(tester, 2.0);
 
     await tester.pumpWidget(
-      _inRussianApp(CinemaConsentModal(onStayInDemo: () {}, onContinue: () {})),
+      _inRussianApp(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showCinemaConsentModal(context),
+            child: const Text('Cinema'),
+          ),
+        ),
+      ),
     );
+    await tester.tap(find.text('Cinema'));
     await tester.pumpAndSettle();
 
     expect(find.text('Перед входом в Cinema'), findsOneWidget);
@@ -110,76 +117,72 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Player sheets & WhereToWatchSection render Russian copy without overflow',
-    (tester) async {
-      usePhoneView(tester);
+  testWidgets('the player menus render Russian copy without overflow', (
+    tester,
+  ) async {
+    usePhoneView(tester);
 
-      await tester.pumpWidget(
-        _inRussianApp(
-          Column(
-            children: [
-              Expanded(
-                child: QualitySelectorSheet(
-                  sources: const [
-                    PlayerSource(url: 'https://a.test/1', label: '1'),
-                  ],
-                  onSourceSelected: (_) {},
-                  showBitrateCaps: true,
-                  onMaxBitrateSelected: (_) {},
-                ),
+    await tester.pumpWidget(
+      _inRussianApp(
+        Column(
+          children: [
+            Expanded(child: BitrateMenu(selected: null, onSelected: (_) {})),
+            Expanded(
+              child: TrackMenu(
+                tracks: const [
+                  MediaTrack(id: '1', title: 'Русский'),
+                  MediaTrack(id: '2'),
+                ],
+                selectedId: '1',
+                onSelected: (_) {},
+                onOffSelected: () {},
               ),
-              Expanded(
-                child: TrackSelectorSheet(
-                  title: 'Субтитры',
-                  tracks: const [MediaTrack(id: '1', title: 'Русский')],
-                  selectedId: '1',
-                  onSelected: (_) {},
-                  onOffSelected: () {},
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Качество'), findsOneWidget);
-      expect(find.text('Авто'), findsOneWidget);
-      expect(find.text('1080p (8 Мбит/с)'), findsOneWidget);
-      expect(find.text('Выкл.'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-
-      await tester.pumpWidget(
-        _inRussianApp(
-          SingleChildScrollView(
-            child: WhereToWatchSection(
-              status: WatchProvidersLoaded(
-                WatchProviderResult(
-                  tmdbId: 550,
-                  region: 'RU',
-                  availableRegions: const ['RU', 'US'],
-                  link: Uri.parse('https://www.themoviedb.org/movie/550/watch'),
-                  attribution: 'Данные о доступности предоставлены JustWatch',
-                  stream: const [
-                    WatchProviderEntry(providerId: 1, name: 'Kino'),
-                  ],
-                ),
-              ),
-              region: 'RU',
-              onRegionChanged: (_) {},
-              onRetry: () {},
             ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Авто'), findsOneWidget);
+    expect(find.text('1080p (8 Мбит/с)'), findsOneWidget);
+    expect(find.text('Выкл.'), findsOneWidget);
+    expect(find.text('Дорожка 2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('WhereToWatchSection renders Russian copy without overflow', (
+    tester,
+  ) async {
+    usePhoneView(tester);
+
+    await tester.pumpWidget(
+      _inRussianApp(
+        SingleChildScrollView(
+          child: WhereToWatchSection(
+            status: WatchProvidersLoaded(
+              WatchProviderResult(
+                tmdbId: 550,
+                region: 'RU',
+                availableRegions: const ['RU', 'US'],
+                link: Uri.parse('https://www.themoviedb.org/movie/550/watch'),
+                attribution: 'Данные о доступности предоставлены JustWatch',
+                stream: const [WatchProviderEntry(providerId: 1, name: 'Kino')],
+              ),
+            ),
+            region: 'RU',
+            onRegionChanged: (_) {},
+            onRetry: () {},
           ),
         ),
-      );
-      await tester.pumpAndSettle();
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      expect(find.text('Где посмотреть'), findsOneWidget);
-      expect(find.text('Регион: RU'), findsOneWidget);
-      expect(find.text('Подписка'), findsOneWidget);
-      expect(find.text('Все варианты на TMDB'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    expect(find.text('Где посмотреть'), findsOneWidget);
+    expect(find.text('Регион: RU'), findsOneWidget);
+    expect(find.text('Подписка'), findsOneWidget);
+    expect(find.text('Все варианты на TMDB'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

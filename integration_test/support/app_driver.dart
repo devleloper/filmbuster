@@ -68,6 +68,5 @@ Future<void> pumpUntilFound(
 );
 
 /// The tappable poster card of a catalogue title in one of the Home rails.
-Finder posterCard(String title) => find
-    .ancestor(of: find.text(title), matching: find.byType(MoviePosterCard))
-    .first;
+Finder posterCard(String title) =>
+    find.ancestor(of: find.text(title), matching: find.byType(MoviePosterCard));

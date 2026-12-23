@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/widgets.dart';
 
@@ -22,9 +24,11 @@ class MediaImage extends StatelessWidget {
     this.fallback,
   }) : color = null,
        colorBlendMode = null,
+       alignment = Alignment.center,
        _isBackdrop = false;
 
-  /// A backdrop, requested in the TMDB backdrop size.
+  /// A backdrop, requested in the smallest TMDB backdrop size that covers the
+  /// box in physical pixels.
   const MediaImage.backdrop({
     super.key,
     required this.path,
@@ -32,6 +36,7 @@ class MediaImage extends StatelessWidget {
     this.height,
     this.color,
     this.colorBlendMode,
+    this.alignment = Alignment.center,
     this.placeholder,
     this.fallback,
   }) : _isBackdrop = true;
@@ -45,15 +50,27 @@ class MediaImage extends StatelessWidget {
   final Color? color;
   final BlendMode? colorBlendMode;
 
+  /// The part of the picture that stays when the box crops it.
+  final Alignment alignment;
+
   final Widget? placeholder;
   final Widget? fallback;
 
   final bool _isBackdrop;
 
+  static const double _backdropAspectRatio = 16 / 9;
+
+  /// How wide the whole picture is once it covers the box. A box taller than
+  /// a backdrop crops its sides.
+  double get _pictureWidth => _isBackdrop
+      ? math.max(width, (height ?? 0) * _backdropAspectRatio)
+      : width;
+
   @override
   Widget build(BuildContext context) {
     // Width only, so the decoded image keeps its aspect ratio.
-    final decodeWidth = (width * MediaQuery.devicePixelRatioOf(context)).ceil();
+    final decodeWidth = (_pictureWidth * MediaQuery.devicePixelRatioOf(context))
+        .ceil();
     final asset = TmdbImageUrl.bundledAsset(path);
     final url = _networkUrl(decodeWidth);
     final fallbackWidget = _fillBox(fallback);
@@ -65,6 +82,7 @@ class MediaImage extends StatelessWidget {
         width: width,
         height: height,
         fit: BoxFit.cover,
+        alignment: alignment,
         color: color,
         colorBlendMode: colorBlendMode,
         cacheWidth: decodeWidth,
@@ -77,6 +95,7 @@ class MediaImage extends StatelessWidget {
         width: width,
         height: height,
         fit: BoxFit.cover,
+        alignment: alignment,
         color: color,
         colorBlendMode: colorBlendMode,
         memCacheWidth: decodeWidth,
@@ -90,13 +109,16 @@ class MediaImage extends StatelessWidget {
     return ExcludeSemantics(child: image);
   }
 
-  String? _networkUrl(int decodeWidth) => _isBackdrop
-      ? TmdbImageUrl.backdrop(path)
-      : TmdbImageUrl.build(path, size: TmdbImageUrl.posterSizeFor(decodeWidth));
+  String? _networkUrl(int decodeWidth) => TmdbImageUrl.build(
+    path,
+    size: _isBackdrop
+        ? TmdbImageUrl.backdropSizeFor(decodeWidth)
+        : TmdbImageUrl.posterSizeFor(decodeWidth),
+  );
 
   Widget _fillBox(Widget? child) => SizedBox(
     width: width,
     height: height,
-    child: child ?? const ColoredBox(color: AppColors.glassSurfaceStrong),
+    child: child ?? const ColoredBox(color: AppColors.surfaceRaised),
   );
 }
