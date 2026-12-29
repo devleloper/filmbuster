@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../config/app_config.dart';
 import '../logging/app_logger.dart';
 import 'failure_mapper.dart';
 
@@ -32,6 +35,7 @@ abstract final class DioFactory {
     if (httpClientAdapter != null) {
       dio.httpClientAdapter = httpClientAdapter;
     }
+    dio.interceptors.add(RequestCorrelationInterceptor());
     if (maxRetries > 0) {
       dio.interceptors.add(
         IdempotentGetRetryInterceptor(
@@ -42,7 +46,9 @@ abstract final class DioFactory {
         ),
       );
     }
-    if (kDebugMode) dio.interceptors.add(_DebugLogInterceptor());
+    if (AppConfig.debugLoggingEnabled) {
+      dio.interceptors.add(_DebugLogInterceptor());
+    }
     return dio;
   }
 }
@@ -122,6 +128,31 @@ class IdempotentGetRetryInterceptor extends Interceptor {
       DioExceptionType.transformTimeout ||
       DioExceptionType.unknown => false,
     };
+  }
+}
+
+/// Adds a random `X-Request-Id` header to outgoing requests for log correlation.
+class RequestCorrelationInterceptor extends Interceptor {
+  static final Random _random = Random.secure();
+
+  static const String headerName = 'X-Request-Id';
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    final existing = options.headers[headerName];
+    if (existing == null || existing.toString().trim().isEmpty) {
+      options.headers[headerName] = generateRequestId();
+    }
+    handler.next(options);
+  }
+
+  @visibleForTesting
+  static String generateRequestId() {
+    final buffer = StringBuffer('fb-');
+    for (var i = 0; i < 8; i++) {
+      buffer.write(_random.nextInt(256).toRadixString(16).padLeft(2, '0'));
+    }
+    return buffer.toString();
   }
 }
 

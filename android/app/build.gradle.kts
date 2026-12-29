@@ -7,9 +7,9 @@ plugins {
 }
 
 // Release signing comes from android/key.properties (git-ignored, see
-// key.properties.example). Without it, release builds fall back to the debug
-// key so a local `flutter run --release` works; such builds are not for
-// distribution.
+// key.properties.example). Without it, release artifacts stay unsigned instead
+// of falling back to the debug key. Pass -PrequireReleaseSigning=true to fail
+// the build when signing is missing.
 val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties =
     Properties().apply {
@@ -18,6 +18,9 @@ val keystoreProperties =
         }
     }
 val hasReleaseKeystore = keystorePropertiesFile.exists()
+val requireReleaseSigning =
+    (project.findProperty("requireReleaseSigning")?.toString()?.toBoolean() == true) ||
+        System.getenv("REQUIRE_RELEASE_SIGNING") == "true"
 
 fun keystoreProperty(name: String): String =
     keystoreProperties.getProperty(name)?.takeIf { it.isNotBlank() }
@@ -59,7 +62,7 @@ android {
                 if (hasReleaseKeystore) {
                     signingConfigs.getByName("release")
                 } else {
-                    signingConfigs.getByName("debug")
+                    null
                 }
         }
     }
@@ -78,8 +81,14 @@ flutter {
 if (!hasReleaseKeystore &&
     gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
 ) {
+    if (requireReleaseSigning) {
+        throw GradleException(
+            "android/key.properties is required for signed production release builds " +
+                "(see android/key.properties.example).",
+        )
+    }
     logger.warn(
-        "android/key.properties not found: release build is signed with the " +
-            "debug key and must not be distributed.",
+        "android/key.properties not found: producing unsigned release artifact " +
+            "(debug signing fallback is disabled).",
     )
 }

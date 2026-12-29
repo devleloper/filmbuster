@@ -49,3 +49,21 @@ abstract interface class SearchHistoryPreferences {
 
   Future<void> clearSearchHistory();
 }
+
+/// Tracks whether the stored mode came from an explicit user choice or a
+/// default, so one-time mode migrations do not overwrite user preferences.
+abstract interface class ModePreferenceMetadata {
+  /// Raw stored mode, or `null` when unset or invalid.
+  Future<AppMode?> rawStoredMode();
+
+  /// Whether the stored mode was picked explicitly by the user.
+  Future<bool> isModeExplicit();
+
+  /// Saves [mode] together with whether the user picked it explicitly.
+  Future<void> setModeChoice(AppMode mode, {required bool explicit});
+
+  /// Schema version for default-mode migrations.
+  Future<int> modeMigrationVersion();
+
+  Future<void> setModeMigrationVersion(int version);
+}

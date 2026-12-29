@@ -9,6 +9,7 @@ import '../../domain/repositories/app_preferences.dart';
 class AppPreferencesImpl
     implements
         AppPreferences,
+        ModePreferenceMetadata,
         BatchPlaybackPreferences,
         SearchHistoryPreferences {
   AppPreferencesImpl(this._store);
@@ -16,6 +17,8 @@ class AppPreferencesImpl
   final SharedPreferencesAsync _store;
 
   static const _modeKey = 'app.mode';
+  static const _modeExplicitKey = 'app.mode_explicit';
+  static const _modeMigrationVersionKey = 'app.mode_migration_version';
   static const _consentVersionKey = 'cinema.consent_version';
   static const _serverAddressKey = 'cinema.server_address';
   static const _searchHistoryKey = 'search.history';
@@ -31,7 +34,31 @@ class AppPreferencesImpl
   }
 
   @override
-  Future<void> setMode(AppMode mode) => _store.setString(_modeKey, mode.name);
+  Future<AppMode?> rawStoredMode() async {
+    final name = await _read<String>(_modeKey);
+    return AppMode.values.asNameMap()[name];
+  }
+
+  @override
+  Future<bool> isModeExplicit() async =>
+      (await _read<bool>(_modeExplicitKey)) ?? false;
+
+  @override
+  Future<void> setModeChoice(AppMode mode, {required bool explicit}) async {
+    await _store.setString(_modeKey, mode.name);
+    await _store.setBool(_modeExplicitKey, explicit);
+  }
+
+  @override
+  Future<int> modeMigrationVersion() async =>
+      (await _read<int>(_modeMigrationVersionKey)) ?? 0;
+
+  @override
+  Future<void> setModeMigrationVersion(int version) =>
+      _store.setInt(_modeMigrationVersionKey, version);
+
+  @override
+  Future<void> setMode(AppMode mode) => setModeChoice(mode, explicit: true);
 
   @override
   Future<String?> acceptedConsentVersion() => _read<String>(_consentVersionKey);

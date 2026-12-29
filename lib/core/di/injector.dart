@@ -58,6 +58,7 @@ void configureDependencies({
   ServerProber? prober,
   bool? isWeb,
   CinemaWebMode? cinemaWebMode,
+  bool? defaultToCinema,
   Uri? sameOriginUri,
   ModeDioFactory? dioFactory,
 }) {
@@ -117,6 +118,7 @@ void configureDependencies({
           cinemaWebMode: effectiveCinemaWebMode,
         ) &&
         AppConfig.autoStartSameOriginCinema,
+    defaultToCinema: defaultToCinema ?? AppConfig.defaultToCinema,
     sameOriginUri: effectiveSameOrigin,
   );
 
@@ -332,13 +334,49 @@ class _UnconnectedMovieSourcesRepository implements MovieSourcesRepository {
 /// Defers platform [SharedPreferencesAsync] construction until a preference is
 /// actually read or written, so unit and demo widget tests that never touch
 /// persistence need not install a platform fake.
-class _LazyAppPreferences implements AppPreferences {
+class _LazyAppPreferences implements AppPreferences, ModePreferenceMetadata {
   _LazyAppPreferences(this._resolve);
 
   final AppPreferences Function() _resolve;
 
   @override
   Future<AppMode> mode() => _resolve().mode();
+
+  @override
+  Future<AppMode?> rawStoredMode() => switch (_resolve()) {
+    final ModePreferenceMetadata target => target.rawStoredMode(),
+    final target => target.mode(),
+  };
+
+  @override
+  Future<bool> isModeExplicit() => switch (_resolve()) {
+    final ModePreferenceMetadata target => target.isModeExplicit(),
+    _ => Future.value(false),
+  };
+
+  @override
+  Future<void> setModeChoice(AppMode mode, {required bool explicit}) =>
+      switch (_resolve()) {
+        final ModePreferenceMetadata target => target.setModeChoice(
+          mode,
+          explicit: explicit,
+        ),
+        final target => target.setMode(mode),
+      };
+
+  @override
+  Future<int> modeMigrationVersion() => switch (_resolve()) {
+    final ModePreferenceMetadata target => target.modeMigrationVersion(),
+    _ => Future.value(0),
+  };
+
+  @override
+  Future<void> setModeMigrationVersion(int version) => switch (_resolve()) {
+    final ModePreferenceMetadata target => target.setModeMigrationVersion(
+      version,
+    ),
+    _ => Future.value(),
+  };
 
   @override
   Future<void> setMode(AppMode mode) => _resolve().setMode(mode);
