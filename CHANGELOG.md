@@ -29,6 +29,11 @@ number `N` grows with every store or web build.
 - The studio is no longer named above a film's title. Credits and licences stay
   on the film's page and in About.
 - Building for iOS and macOS needs Xcode 26 or later.
+- Android release builds no longer fall back to the debug keystore when
+  `android/key.properties` is missing; they stay unsigned unless signing is
+  configured.
+- Cinema mode retries connecting automatically when the app returns to the
+  foreground, and native `libmpv` verifies TLS certificates explicitly.
 
 ## [1.1.0] - 2026-12-23
 

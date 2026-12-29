@@ -23,5 +23,8 @@ class InMemorySharedPreferences extends Fake implements SharedPreferencesAsync {
   Future<void> setInt(String key, int value) async => _values[key] = value;
 
   @override
+  Future<void> setBool(String key, bool value) async => _values[key] = value;
+
+  @override
   Future<void> remove(String key) async => _values.remove(key);
 }

@@ -183,6 +183,15 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
         _log.warn('could not set ${option.key}: $error');
       }
     }
+
+    // Verify TLS certificates in libmpv.
+    if (!_disposed) {
+      try {
+        await setNativeProperty(platform, 'tls-verify', 'yes');
+      } catch (error) {
+        _log.warn('could not set native TLS options: $error');
+      }
+    }
   }
 
   @override

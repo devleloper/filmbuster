@@ -58,7 +58,8 @@ class FilmbusterApp extends StatefulWidget {
   State<FilmbusterApp> createState() => _FilmbusterAppState();
 }
 
-class _FilmbusterAppState extends State<FilmbusterApp> {
+class _FilmbusterAppState extends State<FilmbusterApp>
+    with WidgetsBindingObserver {
   // Browsers scroll the page with the arrow keys; the app moves focus with
   // them everywhere, so a keyboard or a remote drives it the same way.
   static const Map<ShortcutActivator, Intent> _arrowKeysMoveFocus = {
@@ -84,6 +85,7 @@ class _FilmbusterAppState extends State<FilmbusterApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _lastGeneration = widget.modeController?.scopeGeneration ?? 0;
     if (widget.router == null) {
       _ownedRouter = buildRouter();
@@ -108,7 +110,15 @@ class _FilmbusterAppState extends State<FilmbusterApp> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.modeController?.onAppResumed();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.modeController?.removeListener(_onModeChanged);
     _ownedRouter?.dispose();
     super.dispose();

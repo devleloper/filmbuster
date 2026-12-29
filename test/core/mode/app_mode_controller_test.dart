@@ -213,4 +213,159 @@ void main() {
     // Saved server address remains persisted for next switch back to Cinema.
     expect(await prefs.serverAddress(), serverUri);
   });
+
+  group('Cinema Mode production defaults and migration', () {
+    test(
+      'clean install opens directly in Cinema Mode and connects to configured server',
+      () async {
+        final prefs = AppPreferencesImpl(InMemorySharedPreferences());
+        final serverUri = Uri.parse('https://cinema.home.arpa');
+        final controller = AppModeController(
+          preferences: prefs,
+          prober: _FakeServerProber(
+            (uri) async => ServerProbeSuccess(
+              normalizedUri: uri,
+              serverVersion: '1.3.0',
+              capabilities: _capabilities,
+            ),
+          ),
+          applyScope: (_, _) async {},
+          defaultToCinema: true,
+        );
+
+        await controller.initialize(fallbackServerUrl: serverUri);
+
+        expect(controller.mode, AppMode.cinema);
+        expect(controller.isServerConnected, isTrue);
+        expect(controller.hasCurrentConsent, isTrue);
+        expect(controller.serverAddress, serverUri);
+      },
+    );
+
+    test(
+      'invalid or corrupted stored mode falls back to Cinema Mode',
+      () async {
+        final prefs = AppPreferencesImpl(
+          InMemorySharedPreferences({'app.mode': 'corrupted-mode'}),
+        );
+        final serverUri = Uri.parse('https://cinema.home.arpa');
+        final controller = AppModeController(
+          preferences: prefs,
+          prober: _FakeServerProber(
+            (uri) async => ServerProbeSuccess(
+              normalizedUri: uri,
+              serverVersion: '1.3.0',
+              capabilities: _capabilities,
+            ),
+          ),
+          applyScope: (_, _) async {},
+          defaultToCinema: true,
+        );
+
+        await controller.initialize(fallbackServerUrl: serverUri);
+
+        expect(controller.mode, AppMode.cinema);
+        expect(controller.isServerConnected, isTrue);
+      },
+    );
+
+    test(
+      'migrates legacy implicit Demo default once while preserving playback position',
+      () async {
+        final store = InMemorySharedPreferences({
+          'app.mode': 'demo',
+          'playback_position.demo.45745': 120000,
+        });
+        final prefs = AppPreferencesImpl(store);
+        final serverUri = Uri.parse('https://cinema.home.arpa');
+        final controller = AppModeController(
+          preferences: prefs,
+          prober: _FakeServerProber(
+            (uri) async => ServerProbeSuccess(
+              normalizedUri: uri,
+              serverVersion: '1.3.0',
+              capabilities: _capabilities,
+            ),
+          ),
+          applyScope: (_, _) async {},
+          defaultToCinema: true,
+        );
+
+        await controller.initialize(fallbackServerUrl: serverUri);
+
+        expect(controller.mode, AppMode.cinema);
+        expect(controller.isServerConnected, isTrue);
+        expect(
+          await prefs.playbackPosition(AppMode.demo, 45745),
+          const Duration(seconds: 120),
+        );
+      },
+    );
+
+    test(
+      'preserves explicit user choice of Demo across restarts without overwriting',
+      () async {
+        final store = InMemorySharedPreferences();
+        final prefs = AppPreferencesImpl(store);
+        final serverUri = Uri.parse('https://cinema.home.arpa');
+        final prober = _FakeServerProber(
+          (uri) async => ServerProbeSuccess(
+            normalizedUri: uri,
+            serverVersion: '1.3.0',
+            capabilities: _capabilities,
+          ),
+        );
+
+        final firstSession = AppModeController(
+          preferences: prefs,
+          prober: prober,
+          applyScope: (_, _) async {},
+          defaultToCinema: true,
+        );
+        await firstSession.initialize(fallbackServerUrl: serverUri);
+        expect(firstSession.mode, AppMode.cinema);
+
+        // User explicitly switches to Demo.
+        await firstSession.switchMode(AppMode.demo);
+        expect(firstSession.mode, AppMode.demo);
+
+        // Next app launch must keep the explicit Demo choice.
+        final secondSession = AppModeController(
+          preferences: prefs,
+          prober: prober,
+          applyScope: (_, _) async {},
+          defaultToCinema: true,
+        );
+        await secondSession.initialize(fallbackServerUrl: serverUri);
+        expect(secondSession.mode, AppMode.demo);
+      },
+    );
+
+    test(
+      'stays in Cinema Mode with error when backend is unreachable (never falls back to Demo)',
+      () async {
+        final prefs = AppPreferencesImpl(InMemorySharedPreferences());
+        final serverUri = Uri.parse('https://cinema.home.arpa');
+        final controller = AppModeController(
+          preferences: prefs,
+          prober: _FakeServerProber(
+            (_) async => const ServerProbeFailure(
+              kind: ServerProbeErrorKind.unreachable,
+            ),
+          ),
+          applyScope: (_, _) async {},
+          defaultToCinema: true,
+        );
+
+        await controller.initialize(fallbackServerUrl: serverUri);
+
+        expect(controller.mode, AppMode.cinema);
+        expect(controller.isServerConnected, isFalse);
+        expect(
+          controller.connectionError?.kind,
+          ServerProbeErrorKind.unreachable,
+        );
+      },
+    );
+  });
 }
