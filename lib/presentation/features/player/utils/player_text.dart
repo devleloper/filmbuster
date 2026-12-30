@@ -16,4 +16,26 @@ extension PlayerText on AppLocalizations {
     PlayerWait.network => playerWaitingNetwork,
     null => playerBuffering,
   };
+
+  /// Stage-aware message shown while the player opens a film.
+  /// Preserves [playerWait] when waiting on the server and [playerLoading]
+  /// for the initial state.
+  String playerLoadingLabel(PlayerLoadingStage stage, PlayerWait? wait) {
+    if (wait != null) return playerWait(wait);
+    return switch (stage) {
+      PlayerLoadingStage.initial => playerLoading,
+      PlayerLoadingStage.connecting => playerStageConnecting,
+      PlayerLoadingStage.preparing => playerStagePreparing,
+      PlayerLoadingStage.buffering => playerStageBuffering,
+      PlayerLoadingStage.ready => playerStageReady,
+    };
+  }
+
+  /// Localized attribution badge for a movie fact source.
+  String playerFactSourceLabel(String source) => switch (source) {
+    'kinopoisk' => playerFactSourceKinopoisk,
+    'imdb' => playerFactSourceImdb,
+    'wikipedia' => playerFactSourceWikipedia,
+    _ => playerFactSourceTmdb,
+  };
 }

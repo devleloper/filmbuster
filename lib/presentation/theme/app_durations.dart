@@ -55,4 +55,16 @@ abstract final class AppDurations {
   /// Base exponential backoff delay before automatically retrying a failed
   /// network poster or backdrop load.
   static const Duration imageRetryBase = Duration(milliseconds: 250);
+
+  /// One revolution of the Telegram-style movie loading ring.
+  static const Duration loaderRing = Duration(milliseconds: 1450);
+
+  /// Full dip-to-black curtain transition duration when playback begins.
+  static const Duration curtainFade = Duration(milliseconds: 1020);
+
+  /// Rotation interval between spoiler-free movie facts while loading.
+  static const Duration factInterval = Duration(seconds: 6);
+
+  /// Cross-fade duration when rotating between movie facts.
+  static const Duration factFade = Duration(milliseconds: 650);
 }

@@ -65,6 +65,9 @@ class _PlayerScreenState extends State<PlayerScreen>
         : null;
     final supportsTranscode =
         modeController?.capabilities?.features.transcode ?? false;
+    final settings = getIt.isRegistered<AppSettingsController>()
+        ? getIt<AppSettingsController>()
+        : null;
 
     return PlayerBloc(
       args: widget.args,
@@ -73,6 +76,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       playbackRegistry: playbackRegistry,
       preferences: preferences,
       mode: modeController?.mode ?? AppMode.demo,
+      languageCode: settings?.locale?.languageCode,
       supportsBitrateCap: supportsTranscode,
     );
   }

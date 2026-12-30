@@ -1085,4 +1085,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsServerTitle => 'Cinema server';
+
+  @override
+  String get playerStageConnecting => 'Connecting to server…';
+
+  @override
+  String get playerStagePreparing => 'Preparing video stream…';
+
+  @override
+  String get playerStageBuffering => 'Buffering first frames…';
+
+  @override
+  String get playerStageReady => 'Starting playback…';
+
+  @override
+  String get playerFactEyebrow => 'Did you know?';
+
+  @override
+  String get playerFactSourceKinopoisk => 'Kinopoisk';
+
+  @override
+  String get playerFactSourceImdb => 'IMDb';
+
+  @override
+  String get playerFactSourceWikipedia => 'Film facts';
+
+  @override
+  String get playerFactSourceTmdb => 'About the film';
 }
