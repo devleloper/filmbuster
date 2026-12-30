@@ -264,6 +264,7 @@ class _BeforePlayback extends StatelessWidget {
             child: ColoredBox(
               color: AppColors.black.withValues(alpha: 0.58),
               child: TelegramMovieLoader(
+                animationAsset: state.loadingAnimationAsset,
                 stage: state.loadingStage,
                 progress: state.loadingProgress,
                 waiting: waiting,

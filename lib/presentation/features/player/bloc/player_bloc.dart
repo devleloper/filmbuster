@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:bloc/bloc.dart';
@@ -100,6 +101,17 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
 
   static const _log = AppLogger('Player');
   static const int _maxAutoFallbacks = 3;
+  static const List<String> _stickerAssets = [
+    'assets/animations/cat.json',
+    'assets/animations/kiwikevin.json',
+    'assets/animations/pip.json',
+    'assets/animations/skull.json',
+    'assets/animations/wethreebears.json',
+  ];
+  static final math.Random _stickerRandom = math.Random();
+
+  static String _pickStickerAsset() =>
+      _stickerAssets[_stickerRandom.nextInt(_stickerAssets.length)];
 
   final PlayerRouteArgs _args;
   final PlaybackEngine _engine;
@@ -284,6 +296,7 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
             ? PlayerLoadingStage.connecting
             : PlayerLoadingStage.buffering,
         loadingProgress: _sessions.isEnabled ? 0.22 : 0.45,
+        loadingAnimationAsset: _pickStickerAsset(),
         clearFailure: true,
         clearWaiting: true,
       ),

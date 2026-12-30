@@ -25,44 +25,54 @@ class _MockPlayerBloc extends MockBloc<PlayerEvent, PlayerState>
 void main() {
   setUpAll(loadInter);
 
-  testWidgets(
-    'TelegramMovieLoader shows stage label, percent, and rotates facts',
-    (tester) async {
-      const facts = [
-        MovieFact(
-          text: 'First production fact about the open movie.',
-          source: 'kinopoisk',
-        ),
-        MovieFact(
-          text: 'Second production fact about the musical score.',
-          source: 'imdb',
-        ),
-      ];
+  const sampleFacts = [
+    MovieFact(
+      text: 'Crafted in Amsterdam by the Project Durian team.',
+      source: 'kinopoisk',
+    ),
+    MovieFact(
+      text: 'Directed by Colin Levy · score by Jan Morgenstern.',
+      source: 'imdb',
+    ),
+  ];
 
-      await tester.pumpWidget(
-        inApp(
-          const TelegramMovieLoader(
-            stage: PlayerLoadingStage.preparing,
-            progress: 0.52,
-            facts: facts,
+  for (final (name, size) in const [
+    ('iOS portrait', Size(390, 844)),
+    ('iOS landscape', Size(844, 390)),
+    ('desktop', Size(1440, 900)),
+  ]) {
+    testWidgets(
+      'TelegramMovieLoader fits $name without overflow and rotates facts',
+      (tester) async {
+        useViewSize(tester, size);
+        await tester.pumpWidget(
+          inApp(
+            const TelegramMovieLoader(
+              animationAsset: 'assets/animations/cat.json',
+              stage: PlayerLoadingStage.preparing,
+              progress: 0.52,
+              facts: sampleFacts,
+            ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      expect(find.byType(TelegramLoadingRing), findsOneWidget);
-      expect(find.text('Preparing video stream…'), findsOneWidget);
-      expect(find.text('52%'), findsOneWidget);
-      expect(find.text(facts[0].text), findsOneWidget);
-      expect(find.textContaining('Kinopoisk'), findsOneWidget);
+        expect(find.byType(TelegramStickerAnimation), findsOneWidget);
+        expect(find.text('Preparing video stream…'), findsOneWidget);
+        expect(find.text('52%'), findsOneWidget);
+        expect(find.text(sampleFacts[0].text), findsOneWidget);
+        expect(find.text('Kinopoisk'), findsOneWidget);
 
-      await tester.pump(const Duration(seconds: 6));
-      await tester.pump(const Duration(milliseconds: 700));
+        await tester.pump(const Duration(seconds: 6));
+        await tester.pump(const Duration(milliseconds: 700));
 
-      expect(find.text(facts[1].text), findsOneWidget);
-      expect(find.textContaining('IMDb'), findsOneWidget);
-    },
-  );
+        expect(find.text(sampleFacts[1].text), findsOneWidget);
+        expect(find.text('IMDb'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await unmountApp(tester);
+      },
+    );
+  }
 
   testWidgets('PlayerLayout runs dip-to-black curtain when loading completes', (
     tester,
@@ -74,9 +84,10 @@ void main() {
       loading: true,
       loadingStage: PlayerLoadingStage.buffering,
       loadingProgress: 0.78,
+      loadingAnimationAsset: 'assets/animations/wethreebears.json',
       movieFacts: [
         MovieFact(
-          text: 'Sintel was rendered in Amsterdam using Blender.',
+          text: 'Rendered in Amsterdam using Blender.',
           source: 'wikipedia',
         ),
       ],
@@ -117,7 +128,7 @@ void main() {
 
     controller.add(ready);
     await tester.pump();
-    // Advance mid-way into the black cinema beat (curtain active).
+    // Mid-way into the black cinema beat.
     await tester.pump(const Duration(milliseconds: 420));
     expect(find.byType(TelegramMovieLoader), findsNothing);
 

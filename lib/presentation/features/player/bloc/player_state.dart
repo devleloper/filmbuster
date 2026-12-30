@@ -12,6 +12,7 @@ class PlayerState extends Equatable {
     this.loading = true,
     this.loadingStage = PlayerLoadingStage.initial,
     this.loadingProgress = 0.12,
+    this.loadingAnimationAsset = 'assets/animations/cat.json',
     this.movieFacts = const [],
     this.failure,
     this.playback,
@@ -39,6 +40,9 @@ class PlayerState extends Equatable {
 
   /// Normalized `0.0..1.0` stage progress while [loading] is true.
   final double loadingProgress;
+
+  /// Bundled Telegram animated sticker asset shown while loading.
+  final String loadingAnimationAsset;
 
   /// Spoiler-free trivia and production facts displayed while loading.
   final List<MovieFact> movieFacts;
@@ -98,6 +102,7 @@ class PlayerState extends Equatable {
       loading == other.loading &&
       loadingStage == other.loadingStage &&
       loadingProgress == other.loadingProgress &&
+      loadingAnimationAsset == other.loadingAnimationAsset &&
       movieFacts == other.movieFacts &&
       failure == other.failure &&
       hasVideo == other.hasVideo &&
@@ -112,6 +117,7 @@ class PlayerState extends Equatable {
     loading,
     loadingStage,
     loadingProgress,
+    loadingAnimationAsset,
     movieFacts,
     failure,
     playback,
@@ -138,6 +144,7 @@ class PlayerState extends Equatable {
     bool? loading,
     PlayerLoadingStage? loadingStage,
     double? loadingProgress,
+    String? loadingAnimationAsset,
     List<MovieFact>? movieFacts,
     AppFailure? failure,
     bool clearFailure = false,
@@ -164,6 +171,8 @@ class PlayerState extends Equatable {
       loading: loading ?? this.loading,
       loadingStage: loadingStage ?? this.loadingStage,
       loadingProgress: loadingProgress ?? this.loadingProgress,
+      loadingAnimationAsset:
+          loadingAnimationAsset ?? this.loadingAnimationAsset,
       movieFacts: movieFacts ?? this.movieFacts,
       failure: clearFailure ? null : (failure ?? this.failure),
       playback: playback ?? this.playback,
