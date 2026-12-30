@@ -53,7 +53,7 @@ void main() {
   for (final width in [360.0, 402.0, 440.0]) {
     for (final scale in [1.0, 1.3, 2.0]) {
       testWidgets('${width.toInt()} dp, text scale $scale: mode switch on one '
-          'line, About on screen', (tester) async {
+          'line beside the logo', (tester) async {
         await _pump(tester, width: width, textScale: scale);
 
         expect(tester.takeException(), isNull);
@@ -73,15 +73,6 @@ void main() {
         final modeSwitch = tester.getRect(find.byType(AppModeSwitch));
         expect(logo.overlaps(modeSwitch), isFalse);
         expect(modeSwitch.right, lessThanOrEqualTo(width));
-
-        for (final label in ['Refresh catalogue', 'About']) {
-          final button = tester.getRect(find.bySemanticsLabel(label));
-          expect(button.right, lessThanOrEqualTo(width));
-          expect(button.width, greaterThanOrEqualTo(48));
-          expect(button.height, greaterThanOrEqualTo(48));
-          expect(button.overlaps(logo), isFalse);
-          expect(button.overlaps(modeSwitch), isFalse);
-        }
       });
     }
   }
@@ -95,7 +86,7 @@ void main() {
       final modeSwitch = tester.getRect(find.byType(AppModeSwitch));
       expect(modeSwitch.left, greaterThan(logo.right));
       expect(modeSwitch.center.dy, closeTo(logo.center.dy, 4));
-      expect(modeSwitch.right, closeTo(width - 18, 0.01));
+      expect(modeSwitch.right, closeTo(width - 24, 0.01));
     });
   }
 

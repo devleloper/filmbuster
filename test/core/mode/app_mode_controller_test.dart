@@ -214,11 +214,44 @@ void main() {
     expect(await prefs.serverAddress(), serverUri);
   });
 
-  group('Cinema Mode production defaults and migration', () {
+  group('Cinema Mode consent enforcement and defaults', () {
     test(
-      'clean install opens directly in Cinema Mode and connects to configured server',
+      'clean install stays in Demo Mode and never auto-accepts consent even when defaultToCinema is true',
       () async {
         final prefs = AppPreferencesImpl(InMemorySharedPreferences());
+        final serverUri = Uri.parse('https://cinema.home.arpa');
+        final prober = _FakeServerProber(
+          (uri) async => ServerProbeSuccess(
+            normalizedUri: uri,
+            serverVersion: '1.3.0',
+            capabilities: _capabilities,
+          ),
+        );
+        final controller = AppModeController(
+          preferences: prefs,
+          prober: prober,
+          applyScope: (_, _) async {},
+          defaultToCinema: true,
+        );
+
+        await controller.initialize(fallbackServerUrl: serverUri);
+
+        expect(controller.mode, AppMode.demo);
+        expect(controller.isServerConnected, isFalse);
+        expect(controller.hasCurrentConsent, isFalse);
+        expect(await prefs.acceptedConsentVersion(), isNull);
+        expect(prober.probed, isEmpty);
+      },
+    );
+
+    test(
+      'opens Cinema Mode when consent was already accepted and defaultToCinema is true',
+      () async {
+        final prefs = AppPreferencesImpl(
+          InMemorySharedPreferences({
+            'cinema.consent_version': kCinemaConsentVersion,
+          }),
+        );
         final serverUri = Uri.parse('https://cinema.home.arpa');
         final controller = AppModeController(
           preferences: prefs,
@@ -243,69 +276,11 @@ void main() {
     );
 
     test(
-      'invalid or corrupted stored mode falls back to Cinema Mode',
-      () async {
-        final prefs = AppPreferencesImpl(
-          InMemorySharedPreferences({'app.mode': 'corrupted-mode'}),
-        );
-        final serverUri = Uri.parse('https://cinema.home.arpa');
-        final controller = AppModeController(
-          preferences: prefs,
-          prober: _FakeServerProber(
-            (uri) async => ServerProbeSuccess(
-              normalizedUri: uri,
-              serverVersion: '1.3.0',
-              capabilities: _capabilities,
-            ),
-          ),
-          applyScope: (_, _) async {},
-          defaultToCinema: true,
-        );
-
-        await controller.initialize(fallbackServerUrl: serverUri);
-
-        expect(controller.mode, AppMode.cinema);
-        expect(controller.isServerConnected, isTrue);
-      },
-    );
-
-    test(
-      'migrates legacy implicit Demo default once while preserving playback position',
-      () async {
-        final store = InMemorySharedPreferences({
-          'app.mode': 'demo',
-          'playback_position.demo.45745': 120000,
-        });
-        final prefs = AppPreferencesImpl(store);
-        final serverUri = Uri.parse('https://cinema.home.arpa');
-        final controller = AppModeController(
-          preferences: prefs,
-          prober: _FakeServerProber(
-            (uri) async => ServerProbeSuccess(
-              normalizedUri: uri,
-              serverVersion: '1.3.0',
-              capabilities: _capabilities,
-            ),
-          ),
-          applyScope: (_, _) async {},
-          defaultToCinema: true,
-        );
-
-        await controller.initialize(fallbackServerUrl: serverUri);
-
-        expect(controller.mode, AppMode.cinema);
-        expect(controller.isServerConnected, isTrue);
-        expect(
-          await prefs.playbackPosition(AppMode.demo, 45745),
-          const Duration(seconds: 120),
-        );
-      },
-    );
-
-    test(
       'preserves explicit user choice of Demo across restarts without overwriting',
       () async {
-        final store = InMemorySharedPreferences();
+        final store = InMemorySharedPreferences({
+          'cinema.consent_version': kCinemaConsentVersion,
+        });
         final prefs = AppPreferencesImpl(store);
         final serverUri = Uri.parse('https://cinema.home.arpa');
         final prober = _FakeServerProber(
@@ -342,9 +317,13 @@ void main() {
     );
 
     test(
-      'stays in Cinema Mode with error when backend is unreachable (never falls back to Demo)',
+      'stays in Cinema Mode with error when consented backend is unreachable (never falls back to Demo)',
       () async {
-        final prefs = AppPreferencesImpl(InMemorySharedPreferences());
+        final prefs = AppPreferencesImpl(
+          InMemorySharedPreferences({
+            'cinema.consent_version': kCinemaConsentVersion,
+          }),
+        );
         final serverUri = Uri.parse('https://cinema.home.arpa');
         final controller = AppModeController(
           preferences: prefs,
@@ -364,6 +343,117 @@ void main() {
         expect(
           controller.connectionError?.kind,
           ServerProbeErrorKind.unreachable,
+        );
+      },
+    );
+
+    test(
+      'official build prompts onboarding consent once and auto-connects without manual URL entry',
+      () async {
+        final prefs = AppPreferencesImpl(InMemorySharedPreferences());
+        final serverUri = Uri.parse('https://cinema.example.org');
+        final prober = _FakeServerProber(
+          (uri) async => ServerProbeSuccess(
+            normalizedUri: uri,
+            serverVersion: '1.3.0',
+            capabilities: _capabilities,
+          ),
+        );
+        final controller = AppModeController(
+          preferences: prefs,
+          prober: prober,
+          applyScope: (_, _) async {},
+          defaultToCinema: true,
+          isOfficialBuild: true,
+        );
+
+        await controller.initialize(fallbackServerUrl: serverUri);
+
+        // Clean launch starts in Demo with zero network calls, ready to prompt consent once.
+        expect(controller.mode, AppMode.demo);
+        expect(controller.hasOfficialAutoServer, isTrue);
+        expect(controller.needsOfficialOnboardingConsent, isTrue);
+        expect(prober.probed, isEmpty);
+
+        // User accepts consent -> auto-connects to build-time endpoint with zero manual URL entry.
+        await controller.acceptConsent();
+        await controller.switchMode(AppMode.cinema);
+
+        expect(controller.mode, AppMode.cinema);
+        expect(controller.isServerConnected, isTrue);
+        expect(controller.serverAddress, serverUri);
+        expect(controller.needsOfficialOnboardingConsent, isFalse);
+        expect(prober.probed, [serverUri]);
+      },
+    );
+
+    test(
+      'declining official onboarding consent persists explicit Demo and does not re-prompt',
+      () async {
+        final prefs = AppPreferencesImpl(InMemorySharedPreferences());
+        final serverUri = Uri.parse('https://cinema.example.org');
+        final controller = AppModeController(
+          preferences: prefs,
+          prober: _FakeServerProber((_) async => throw UnimplementedError()),
+          applyScope: (_, _) async {},
+          defaultToCinema: true,
+          isOfficialBuild: true,
+        );
+
+        await controller.initialize(fallbackServerUrl: serverUri);
+        expect(controller.needsOfficialOnboardingConsent, isTrue);
+
+        await controller.declineOfficialOnboardingConsent();
+        expect(controller.needsOfficialOnboardingConsent, isFalse);
+
+        final relaunch = AppModeController(
+          preferences: prefs,
+          prober: _FakeServerProber((_) async => throw UnimplementedError()),
+          applyScope: (_, _) async {},
+          defaultToCinema: true,
+          isOfficialBuild: true,
+        );
+        await relaunch.initialize(fallbackServerUrl: serverUri);
+        expect(relaunch.mode, AppMode.demo);
+        expect(relaunch.needsOfficialOnboardingConsent, isFalse);
+      },
+    );
+
+    test(
+      'migrates saved legacy host to official HTTPS endpoint while preserving user data',
+      () async {
+        final store = InMemorySharedPreferences({
+          'cinema.consent_version': kCinemaConsentVersion,
+          'cinema.server_address': 'https://old-vpn.example.test:8443',
+          'playback_position.cinema.45745': 240000,
+        });
+        final prefs = AppPreferencesImpl(store);
+        final newUri = Uri.parse('https://cinema.example.org');
+        final prober = _FakeServerProber(
+          (uri) async => ServerProbeSuccess(
+            normalizedUri: uri,
+            serverVersion: '1.3.0',
+            capabilities: _capabilities,
+          ),
+        );
+        final controller = AppModeController(
+          preferences: prefs,
+          prober: prober,
+          applyScope: (_, _) async {},
+          defaultToCinema: true,
+          isOfficialBuild: true,
+          legacyMigrationHosts: const {'old-vpn.example.test'},
+        );
+
+        await controller.initialize(fallbackServerUrl: newUri);
+
+        expect(controller.mode, AppMode.cinema);
+        expect(controller.isServerConnected, isTrue);
+        expect(controller.serverAddress, newUri);
+        expect(await prefs.serverAddress(), newUri);
+        expect(
+          await prefs.playbackPosition(AppMode.cinema, 45745),
+          const Duration(seconds: 240),
         );
       },
     );

@@ -5,13 +5,27 @@ import '../../domain/models/playback_session.dart';
 import '../../domain/models/server_capabilities.dart';
 import '../../domain/models/watch_providers.dart';
 import 'api_guard.dart';
+import 'generated/api_contract.g.dart';
 
 /// Client for Filmbuster API 1.3.0 Cinema endpoints (capabilities, watch
 /// providers, and playback sessions).
 class CinemaApiService {
   CinemaApiService(this._dio);
 
+  static const int _maxTrackedTokens = 64;
+
   final Dio _dio;
+  final Map<String, String> _sessionTokens = <String, String>{};
+
+  void _rememberSessionToken(String sessionId, String? rawToken) {
+    final token = rawToken?.trim() ?? '';
+    if (sessionId.isEmpty || token.isEmpty) return;
+    if (_sessionTokens.length >= _maxTrackedTokens &&
+        !_sessionTokens.containsKey(sessionId)) {
+      _sessionTokens.remove(_sessionTokens.keys.first);
+    }
+    _sessionTokens[sessionId] = token;
+  }
 
   Future<ServerCapabilities> getCapabilities() {
     return guardApiCall(() async {
@@ -52,24 +66,61 @@ class CinemaApiService {
         if (audioTrackId != null) 'audioTrackId': audioTrackId,
         if (burnInSubtitleId != null) 'burnInSubtitleId': burnInSubtitleId,
       };
-      final response = await _dio.post<dynamic>('/api/v1/playback', data: body);
-      return PlaybackSession.fromJson(parseJsonObject(response.data));
+      final replaceToken = replaceSessionId == null
+          ? null
+          : _sessionTokens[replaceSessionId];
+      final response = await _dio.post<dynamic>(
+        '/api/v1/playback',
+        data: body,
+        // Allow enough time for initial source resolve + ffprobe + first HLS
+        // segment without aborting healthy sessions at Dio's 15s default.
+        options: Options(
+          receiveTimeout: const Duration(seconds: 25),
+          headers: replaceToken == null
+              ? null
+              : <String, Object?>{
+                  GeneratedApiContract.playbackTokenHeader: replaceToken,
+                },
+        ),
+      );
+      final session = PlaybackSession.fromJson(parseJsonObject(response.data));
+      if (replaceSessionId != null) {
+        _sessionTokens.remove(replaceSessionId);
+      }
+      _rememberSessionToken(
+        session.id,
+        response.headers.value(GeneratedApiContract.playbackTokenHeader),
+      );
+      return session;
     }, fallbackMessage: 'Could not start playback session.');
   }
 
   Future<void> deletePlaybackSession(String sessionId) {
     final encoded = Uri.encodeComponent(sessionId);
+    final token = _sessionTokens.remove(sessionId);
     return guardApiCall(() async {
-      await _dio.delete<dynamic>('/api/v1/playback/$encoded');
+      await _dio.delete<dynamic>(
+        '/api/v1/playback/$encoded',
+        options: token == null
+            ? null
+            : Options(
+                headers: <String, Object?>{
+                  GeneratedApiContract.playbackTokenHeader: token,
+                },
+              ),
+      );
     }, fallbackMessage: 'Could not close playback session.');
   }
 
   /// Warms up a candidate stream source (best-effort pre-buffering hint).
-  Future<void> preparePlayback(String sourceId) {
+  Future<void> preparePlayback(String sourceId, {PlaybackProfile? profile}) {
     return guardApiCall(() async {
       await _dio.post<dynamic>(
         '/api/v1/playback/prepare',
-        data: {'sourceId': sourceId},
+        data: <String, Object?>{
+          'sourceId': sourceId,
+          if (profile != null) 'profile': profile.wireValue,
+        },
       );
     }, fallbackMessage: 'Could not prepare playback source.');
   }

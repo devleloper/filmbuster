@@ -17,10 +17,10 @@ class ShowcaseMetrics {
     final window = layout.size.height;
     switch (layout.breakpoint) {
       case ResponsiveBreakpoint.compact:
-        final still = math.max(_minHeight, window * 0.6126).roundToDouble();
+        final still = math.max(_minHeight, window * 0.72).roundToDouble();
         return ShowcaseMetrics._(
           stillHeight: still,
-          height: still + 38,
+          height: still + 36,
           titleTop: 0,
           titleSize: 54,
           isLow: false,

@@ -110,10 +110,6 @@ void main() {
         );
       }
       expect(tester.getRect(find.byType(AppLogo)).left, greaterThan(_rail));
-      expect(
-        tester.getRect(find.bySemanticsLabel('About')).right,
-        lessThanOrEqualTo(size.width),
-      );
       await unmountApp(tester);
     });
 

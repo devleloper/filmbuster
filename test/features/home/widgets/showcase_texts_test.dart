@@ -110,13 +110,12 @@ void main() {
     },
   );
 
-  testWidgets('texts are centred on a phone and start at the left on a '
-      'desktop', (tester) async {
+  testWidgets('texts start at the left on both a phone and a desktop', (
+    tester,
+  ) async {
     await pumpTexts(tester);
-    expect(
-      tester.getCenter(find.text('Sintel')).dx,
-      moreOrLessEquals(_phone.width / 2, epsilon: 1),
-    );
+    expect(tester.getTopLeft(find.text('Sintel')).dx, 0);
+    expect(tester.getTopLeft(find.text(_sintel.tagline!)).dx, 0);
 
     await pumpTexts(tester, window: _desktop);
     expect(tester.getTopLeft(find.text('Sintel')).dx, 0);

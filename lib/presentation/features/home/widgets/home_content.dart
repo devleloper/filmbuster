@@ -19,6 +19,7 @@ class HomeContent extends StatelessWidget {
     required this.isDemo,
     required this.header,
     required this.pullToRefresh,
+    this.autoplayShowcase = true,
   });
 
   final HomeSuccess state;
@@ -27,6 +28,7 @@ class HomeContent extends StatelessWidget {
   final bool isDemo;
   final Widget header;
   final bool pullToRefresh;
+  final bool autoplayShowcase;
 
   static const double _shelfGap = 28;
 
@@ -61,8 +63,9 @@ class HomeContent extends StatelessWidget {
               movies: state.trending,
               header: header,
               onMovieTap: open,
+              autoplay: autoplayShowcase,
             ),
-          SizedBox(height: layout.isCompact ? 27 : 15),
+          SizedBox(height: layout.isCompact ? 30 : 15),
           if (state.continueWatching.isNotEmpty) ...[
             MoviePosterReel(
               title: l10n.homeContinueWatching,
@@ -71,7 +74,7 @@ class HomeContent extends StatelessWidget {
               progressOf: (movie) => state.watchProgress[movie.id],
               onMovieTap: open,
             ),
-            const SizedBox(height: _shelfGap),
+            SizedBox(height: layout.isCompact ? 34 : _shelfGap),
           ],
           for (final (title, movies) in shelves) ...[
             MoviePosterReel(
@@ -80,7 +83,7 @@ class HomeContent extends StatelessWidget {
               leadingMargin: layout.stillMargin,
               onMovieTap: open,
             ),
-            const SizedBox(height: _shelfGap),
+            SizedBox(height: layout.isCompact ? 34 : _shelfGap),
           ],
         ],
       ),

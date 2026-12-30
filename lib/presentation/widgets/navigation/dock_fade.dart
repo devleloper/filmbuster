@@ -7,7 +7,7 @@ import '../../theme/app_theme.dart';
 class DockFade extends StatelessWidget {
   const DockFade({super.key});
 
-  static const double _reach = 42;
+  static const double _reach = 68;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(

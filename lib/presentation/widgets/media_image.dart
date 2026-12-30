@@ -43,6 +43,20 @@ class MediaImage extends StatelessWidget {
     this.fallback,
   }) : _isBackdrop = true;
 
+  /// Global recovery signal triggered after exiting video playback (when mobile
+  /// Safari may reset WebGL textures or drop in-flight image fetches).
+  static final ValueNotifier<int> _recoveryEpoch = ValueNotifier<int>(0);
+
+  /// Shared single [WidgetsBindingObserver] broadcasting app resumes to all
+  /// mounted [MediaImage] instances (avoids one observer per poster card).
+  static final _AppResumeNotifier _appResume = _AppResumeNotifier();
+
+  /// Asks any currently failed [MediaImage] widgets to evict poisoned cache
+  /// entries and reload cleanly.
+  static void retryFailed() {
+    _recoveryEpoch.value++;
+  }
+
   final String? path;
   final double width;
   final double? height;
@@ -70,12 +84,18 @@ class MediaImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Width only, so the decoded image keeps its aspect ratio.
-    final decodeWidth = (_pictureWidth * MediaQuery.devicePixelRatioOf(context))
-        .ceil();
+    // Width only, so the decoded image keeps its aspect ratio. On Web, cap DPR
+    // at 2x so 3x mobile screens fetch crisp w342/w780 artwork (~3x lighter)
+    // instead of oversized w500/w1280 files.
+    final rawDpr = MediaQuery.devicePixelRatioOf(context);
+    final effectiveDpr = kIsWeb ? math.min(rawDpr, 2.0) : rawDpr;
+    final decodeWidth = (_pictureWidth * effectiveDpr).ceil();
     final asset = TmdbImageUrl.bundledAsset(path);
-    final url = _networkUrl(decodeWidth);
+    final size = _imageSize(decodeWidth);
+    final url = TmdbImageUrl.build(path, size: size);
+    final proxyFallbackUrl = TmdbImageUrl.buildProxy(path, size: size);
     final fallbackWidget = _fillBox(fallback);
+    final placeholderWidget = _fillBox(placeholder);
 
     final Widget image;
     if (asset != null) {
@@ -94,13 +114,14 @@ class MediaImage extends StatelessWidget {
     } else if (url != null) {
       image = _RetryableCachedImage(
         url: url,
+        proxyFallbackUrl: proxyFallbackUrl == url ? null : proxyFallbackUrl,
         width: width,
         height: height,
         alignment: alignment,
         color: color,
         colorBlendMode: colorBlendMode,
         decodeWidth: decodeWidth,
-        placeholder: _fillBox(placeholder),
+        placeholder: placeholderWidget,
         fallback: fallbackWidget,
       );
     } else {
@@ -110,12 +131,9 @@ class MediaImage extends StatelessWidget {
     return ExcludeSemantics(child: image);
   }
 
-  String? _networkUrl(int decodeWidth) => TmdbImageUrl.build(
-    path,
-    size: _isBackdrop
-        ? TmdbImageUrl.backdropSizeFor(decodeWidth)
-        : TmdbImageUrl.posterSizeFor(decodeWidth),
-  );
+  TmdbImageSize _imageSize(int decodeWidth) => _isBackdrop
+      ? TmdbImageUrl.backdropSizeFor(decodeWidth)
+      : TmdbImageUrl.posterSizeFor(decodeWidth);
 
   Widget _fillBox(Widget? child) => SizedBox(
     width: width,
@@ -124,12 +142,40 @@ class MediaImage extends StatelessWidget {
   );
 }
 
-/// Automatically retries transient network image failures with short
-/// exponential backoff so Wi-Fi hiccups or browser connection-pool pressure
-/// never leave a poster stuck permanently on the broken-image placeholder.
+/// Single shared lifecycle observer so poster grids register at most one
+/// [WidgetsBindingObserver] instead of one per visible card.
+final class _AppResumeNotifier extends ChangeNotifier
+    with WidgetsBindingObserver {
+  bool _registered = false;
+
+  void retain() {
+    if (_registered) return;
+    WidgetsBinding.instance.addObserver(this);
+    _registered = true;
+  }
+
+  void releaseIfEmpty() {
+    if (_registered && !hasListeners) {
+      WidgetsBinding.instance.removeObserver(this);
+      _registered = false;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      notifyListeners();
+    }
+  }
+}
+
+/// Retries transient network image failures with short backoff, falls back to
+/// the backend image proxy URL if `image.tmdb.org` is unreachable, and recovers
+/// automatically on app resume or after leaving the video player.
 class _RetryableCachedImage extends StatefulWidget {
   const _RetryableCachedImage({
     required this.url,
+    required this.proxyFallbackUrl,
     required this.width,
     required this.height,
     required this.alignment,
@@ -141,6 +187,7 @@ class _RetryableCachedImage extends StatefulWidget {
   });
 
   final String url;
+  final String? proxyFallbackUrl;
   final double width;
   final double? height;
   final Alignment alignment;
@@ -155,55 +202,159 @@ class _RetryableCachedImage extends StatefulWidget {
 }
 
 class _RetryableCachedImageState extends State<_RetryableCachedImage> {
-  static const int _maxRetries = 3;
+  static const int _maxPrimaryRetries = 2;
+  static const int _maxProxyRetries = 2;
 
   int _attempt = 0;
+  bool _useProxyFallback = false;
+  bool _exhausted = false;
   Timer? _retryTimer;
+
+  String get _activeBaseUrl =>
+      (_useProxyFallback ? widget.proxyFallbackUrl : null) ?? widget.url;
+
+  String get _activeUrl {
+    final base = _activeBaseUrl;
+    // On Web, append a retry query parameter so Safari does not replay a
+    // failed in-memory network entry on subsequent attempts.
+    if (!kIsWeb || _attempt == 0) return base;
+    final sep = base.contains('?') ? '&' : '?';
+    return '$base${sep}_r=$_attempt';
+  }
+
+  int get _maxRetriesForPhase =>
+      _useProxyFallback ? _maxProxyRetries : _maxPrimaryRetries;
+
+  @override
+  void initState() {
+    super.initState();
+    MediaImage._appResume.retain();
+    MediaImage._appResume.addListener(_onAppResumed);
+    MediaImage._recoveryEpoch.addListener(_onRecoverySignal);
+  }
 
   @override
   void didUpdateWidget(covariant _RetryableCachedImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.url != widget.url) {
-      _retryTimer?.cancel();
-      _retryTimer = null;
+    if (oldWidget.url != widget.url ||
+        oldWidget.proxyFallbackUrl != widget.proxyFallbackUrl) {
+      _resetAndReload(notify: false);
+    }
+  }
+
+  void _onAppResumed() {
+    if (mounted && _exhausted) {
+      _resetAndReload(notify: true);
+    }
+  }
+
+  void _onRecoverySignal() {
+    if (!mounted) return;
+    if (_exhausted || _retryTimer != null) {
+      _resetAndReload(notify: true);
+    }
+  }
+
+  void _resetAndReload({required bool notify}) {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    if (notify) {
+      _evictFailedEntry(_activeUrl, widget.decodeWidth);
+      setState(() {
+        _attempt = 0;
+        _useProxyFallback = false;
+        _exhausted = false;
+      });
+    } else {
       _attempt = 0;
+      _useProxyFallback = false;
+      _exhausted = false;
     }
   }
 
   @override
   void dispose() {
+    MediaImage._recoveryEpoch.removeListener(_onRecoverySignal);
+    MediaImage._appResume.removeListener(_onAppResumed);
+    MediaImage._appResume.releaseIfEmpty();
     _retryTimer?.cancel();
     super.dispose();
   }
 
   void _scheduleRetry() {
-    if (_retryTimer != null || _attempt >= _maxRetries) return;
+    if (_retryTimer != null || _exhausted) return;
+    final canRetryPhase = _attempt < _maxRetriesForPhase;
+    final canFallbackProxy =
+        !_useProxyFallback && widget.proxyFallbackUrl != null;
+
+    if (!canRetryPhase && !canFallbackProxy) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_exhausted) {
+          setState(() => _exhausted = true);
+        }
+      });
+      return;
+    }
+
     final delay = AppDurations.imageRetryBase * (1 << _attempt);
-    final failedUrl = widget.url;
+    final failedUrl = _activeUrl;
     final failedDecodeWidth = widget.decodeWidth;
     _retryTimer = Timer(delay, () {
       _retryTimer = null;
-      if (!mounted || widget.url != failedUrl) return;
+      if (!mounted) return;
       _evictFailedEntry(failedUrl, failedDecodeWidth);
-      setState(() => _attempt++);
+      setState(() {
+        if (canRetryPhase) {
+          _attempt++;
+        } else {
+          _useProxyFallback = true;
+          _attempt = 0;
+        }
+      });
     });
   }
 
   static void _evictFailedEntry(String url, int decodeWidth) {
     final cache = PaintingBinding.instance.imageCache;
+    if (kIsWeb) {
+      cache.evict(NetworkImage(url));
+      return;
+    }
     final baseProvider = CachedNetworkImageProvider(url);
     cache.evict(baseProvider);
     cache.evict(ResizeImage(baseProvider, width: decodeWidth));
-    if (!kIsWeb) {
-      unawaited(CachedNetworkImage.evictFromCache(url));
-    }
+    unawaited(CachedNetworkImage.evictFromCache(url));
   }
 
   @override
   Widget build(BuildContext context) {
+    final url = _activeUrl;
+    if (kIsWeb) {
+      // On Flutter Web (especially iOS Safari CanvasKit), avoid ResizeImage
+      // texture wrappers and rely on browser HTTP caching + gaplessPlayback.
+      return Image.network(
+        url,
+        key: ValueKey('$url#$_useProxyFallback#$_attempt'),
+        width: widget.width,
+        height: widget.height,
+        fit: BoxFit.cover,
+        alignment: widget.alignment,
+        color: widget.color,
+        colorBlendMode: widget.colorBlendMode,
+        gaplessPlayback: true,
+        excludeFromSemantics: true,
+        loadingBuilder: (_, child, progress) =>
+            progress == null ? child : widget.placeholder,
+        errorBuilder: (_, _, _) {
+          _scheduleRetry();
+          return widget.fallback;
+        },
+      );
+    }
+
     return CachedNetworkImage(
-      key: ValueKey('${widget.url}#$_attempt'),
-      imageUrl: widget.url,
+      key: ValueKey('$url#$_useProxyFallback#$_attempt'),
+      imageUrl: url,
       width: widget.width,
       height: widget.height,
       fit: BoxFit.cover,
@@ -213,9 +364,7 @@ class _RetryableCachedImageState extends State<_RetryableCachedImage> {
       memCacheWidth: widget.decodeWidth,
       placeholder: (_, _) => widget.placeholder,
       errorWidget: (_, _, _) {
-        if (_attempt < _maxRetries) {
-          _scheduleRetry();
-        }
+        _scheduleRetry();
         return widget.fallback;
       },
     );

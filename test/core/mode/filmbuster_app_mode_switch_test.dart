@@ -44,8 +44,12 @@ void main() {
     );
     await pumpASecond(tester);
 
-    // Navigate away from Home into About, then switch mode to Cinema.
-    await tester.tap(find.bySemanticsLabel('About'));
+    // Navigate away from Home into Settings → About, then switch mode to Cinema.
+    await tester.tap(find.bySemanticsLabel('Settings'));
+    await pumpASecond(tester);
+    final aboutRow = find.text('About');
+    await tester.ensureVisible(aboutRow);
+    await tester.tap(aboutRow);
     await pumpASecond(tester);
     expect(find.byType(AboutScreen), findsOneWidget);
 

@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:filmbuster/core/config/app_config.dart';
 import 'package:filmbuster/core/config/data_source_mode.dart';
 import 'package:filmbuster/core/di/injector.dart';
 import 'package:filmbuster/core/mode/app_mode_controller.dart';
@@ -31,10 +32,13 @@ void main() {
 
   tearDown(resetDependencies);
 
-  test('without a mode or URL the app composes demo mode', () {
-    configureDependencies();
-    expect(getIt<DataSourceMode>(), DataSourceMode.demo);
-  });
+  test(
+    'without a mode or URL the app composes the configured default mode',
+    () {
+      configureDependencies();
+      expect(getIt<DataSourceMode>(), AppConfig.dataSource);
+    },
+  );
 
   test('demo wires the bundled catalogue and registers no Dio', () {
     configureDependencies(mode: DataSourceMode.demo);
@@ -92,9 +96,9 @@ void main() {
     }
   });
 
-  test('live without a base URL is a configuration error', () {
+  test('live with an empty base URL is a configuration error', () {
     expect(
-      () => configureDependencies(mode: DataSourceMode.live),
+      () => configureDependencies(mode: DataSourceMode.live, baseUrl: ''),
       throwsStateError,
     );
   });

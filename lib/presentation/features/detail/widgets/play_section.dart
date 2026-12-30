@@ -120,7 +120,7 @@ class _Actions extends StatelessWidget {
     if (ResponsiveLayout.of(context).isCompact) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpacing.sm,
+        spacing: AppSpacing.md,
         children: children,
       );
     }

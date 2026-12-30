@@ -7,6 +7,7 @@ import '../../../../core/router/app_routes.dart';
 import '../../../../core/router/back_navigation.dart';
 import '../../../../core/router/route_args.dart';
 import '../../../../domain/models/movie_source.dart';
+import '../../../../domain/models/tmdb_movie.dart';
 import '../../../../domain/models/tmdb_movie_details.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../widgets/app_header.dart';
@@ -17,7 +18,14 @@ import '../widgets/detail_shimmer.dart';
 import '../widgets/sources_sheet.dart';
 
 class DetailLayout extends StatelessWidget {
-  const DetailLayout({super.key});
+  const DetailLayout({
+    super.key,
+    this.isFavorite = false,
+    this.onToggleFavorite,
+  });
+
+  final bool isFavorite;
+  final ValueChanged<TmdbMovie>? onToggleFavorite;
 
   static Future<void> _launchPlayer(
     BuildContext context, {
@@ -113,6 +121,10 @@ class DetailLayout extends StatelessWidget {
                     detail: detail,
                     sources: sources,
                     savedPosition: savedPosition,
+                    isFavorite: isFavorite,
+                    onToggleFavorite: onToggleFavorite == null
+                        ? null
+                        : () => onToggleFavorite!(detail.toSummary()),
                     onBack: context.popOrGoHome,
                     onPlay: () => _play(context, detail, sources),
                     onResume: savedPosition == null

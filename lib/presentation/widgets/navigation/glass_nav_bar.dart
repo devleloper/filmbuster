@@ -45,6 +45,7 @@ class GlassNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compactInactive = tabs.length > 2;
     final items = [
       for (final tab in tabs)
         _rail
@@ -55,9 +56,11 @@ class GlassNavBar extends StatelessWidget {
                 focusNode: focusNodes[tab],
               )
             : Flexible(
+                flex: compactInactive && tab != currentTab ? 0 : 1,
                 child: _BarItem(
                   tab: tab,
                   isActive: tab == currentTab,
+                  showLabel: !compactInactive || tab == currentTab,
                   onTap: () => onTap(tab),
                 ),
               ),
@@ -82,14 +85,18 @@ class _BarItem extends StatelessWidget {
   const _BarItem({
     required this.tab,
     required this.isActive,
+    required this.showLabel,
     required this.onTap,
   });
 
   final AppTab tab;
   final bool isActive;
+  final bool showLabel;
   final VoidCallback onTap;
 
-  static const double _minWidth = 108;
+  static const double _minLabeledWidth = 96;
+  static const double _iconOnlyWidth = 48;
+  static const double _narrowIconOnlyWidth = 44;
   static const double _height = 48;
   static const double _iconSize = 21;
 
@@ -97,18 +104,25 @@ class _BarItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = isActive ? AppColors.accent : AppColors.textSecondary;
     final label = tab.localizedLabel(context);
+    final isNarrow = MediaQuery.sizeOf(context).width < 360;
+    final minWidth = showLabel
+        ? (isNarrow ? 76.0 : _minLabeledWidth)
+        : (isNarrow ? _narrowIconOnlyWidth : _iconOnlyWidth);
+
     return AppFocusable(
       onPressed: onTap,
       semanticLabel: label,
       selected: isActive,
       borderRadius: AppRadius.sheetAll,
       builder: (context, state, child) => Container(
-        constraints: const BoxConstraints(
-          minWidth: _minWidth,
+        constraints: BoxConstraints(
+          minWidth: minWidth,
           minHeight: _height,
           maxHeight: _height,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        padding: showLabel
+            ? const EdgeInsets.symmetric(horizontal: AppSpacing.md)
+            : EdgeInsets.zero,
         decoration: BoxDecoration(
           color: isActive || state.hovered
               ? AppColors.selectedFill
@@ -120,23 +134,28 @@ class _BarItem extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
-        spacing: AppSpacing.xs,
+        spacing: showLabel ? AppSpacing.xs : 0,
         children: [
-          Icon(tab.icon, size: _iconSize, color: color),
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                style: AppTextStyles.meta.copyWith(color: color),
-                // The bar has a fixed height; the label still grows with the
-                // user's text size up to what fits.
-                textScaler: MediaQuery.textScalerOf(
-                  context,
-                ).clamp(maxScaleFactor: 1.3),
+          Icon(
+            isActive ? tab.activeIcon : tab.icon,
+            size: _iconSize,
+            color: color,
+          ),
+          if (showLabel)
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: AppTextStyles.meta.copyWith(color: color),
+                  // The bar has a fixed height; the label still grows with the
+                  // user's text size up to what fits.
+                  textScaler: MediaQuery.textScalerOf(
+                    context,
+                  ).clamp(maxScaleFactor: 1.3),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -182,7 +201,7 @@ class _RailItem extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           Icon(
-            tab.icon,
+            isActive ? tab.activeIcon : tab.icon,
             size: AppSizes.iconMd,
             color: isActive ? AppColors.accent : AppColors.textSecondary,
           ),

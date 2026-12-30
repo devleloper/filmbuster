@@ -1,4 +1,6 @@
 import '../models/app_mode.dart';
+import '../models/favorite_entry.dart';
+import '../models/watch_history_entry.dart';
 
 /// Choices the viewer makes at runtime and that survive a restart.
 abstract interface class AppPreferences {
@@ -32,6 +34,24 @@ abstract interface class AppPreferences {
   Future<void> clearPlaybackPosition(AppMode mode, int movieId);
 }
 
+/// Optional mode preference metadata used to migrate legacy implicit defaults
+/// to Cinema mode once while strictly preserving explicit user choices.
+abstract interface class ModePreferenceMetadata {
+  /// Raw stored mode, or `null` when absent or corrupted.
+  Future<AppMode?> rawStoredMode();
+
+  /// Whether the stored mode was explicitly chosen by the user.
+  Future<bool> isModeExplicit();
+
+  /// Persists the mode and records whether it was an explicit user choice.
+  Future<void> setModeChoice(AppMode mode, {required bool explicit});
+
+  /// Schema version of completed default-mode migrations (`0` if none).
+  Future<int> modeMigrationVersion();
+
+  Future<void> setModeMigrationVersion(int version);
+}
+
 /// Optional batch lookup for playback positions (Interface Segregation).
 /// Avoids N+1 platform-channel calls when populating the Home screen.
 abstract interface class BatchPlaybackPreferences {
@@ -50,20 +70,31 @@ abstract interface class SearchHistoryPreferences {
   Future<void> clearSearchHistory();
 }
 
-/// Tracks whether the stored mode came from an explicit user choice or a
-/// default, so one-time mode migrations do not overwrite user preferences.
-abstract interface class ModePreferenceMetadata {
-  /// Raw stored mode, or `null` when unset or invalid.
-  Future<AppMode?> rawStoredMode();
+/// Optional favorites persistence, isolated per [AppMode].
+abstract interface class FavoritesPreferences {
+  Future<List<FavoriteEntry>> favorites(AppMode mode);
 
-  /// Whether the stored mode was picked explicitly by the user.
-  Future<bool> isModeExplicit();
+  Future<void> saveFavorites(AppMode mode, List<FavoriteEntry> entries);
+}
 
-  /// Saves [mode] together with whether the user picked it explicitly.
-  Future<void> setModeChoice(AppMode mode, {required bool explicit});
+/// Optional watch history persistence, isolated per [AppMode].
+abstract interface class WatchHistoryPreferences {
+  Future<List<WatchHistoryEntry>> watchHistory(AppMode mode);
 
-  /// Schema version for default-mode migrations.
-  Future<int> modeMigrationVersion();
+  Future<void> saveWatchHistory(AppMode mode, List<WatchHistoryEntry> entries);
+}
 
-  Future<void> setModeMigrationVersion(int version);
+/// Optional user settings persistence (language, showcase autoplay, motion).
+abstract interface class UserSettingsPreferences {
+  Future<String?> localeCode();
+
+  Future<void> setLocaleCode(String? code);
+
+  Future<bool> autoplayShowcase();
+
+  Future<void> setAutoplayShowcase(bool enabled);
+
+  Future<bool> reduceMotion();
+
+  Future<void> setReduceMotion(bool enabled);
 }

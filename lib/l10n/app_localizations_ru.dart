@@ -1018,4 +1018,75 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get voiceSearchPrivacyNote =>
       'Аудио обрабатывается системным сервисом распознавания речи и не сохраняется.';
+
+  @override
+  String get tabFavorites => 'Избранное';
+
+  @override
+  String get tabHistory => 'История';
+
+  @override
+  String get tabSettings => 'Настройки';
+
+  @override
+  String get favoritesTitle => 'Избранное';
+
+  @override
+  String get favoritesAdd => 'В избранное';
+
+  @override
+  String get favoritesRemove => 'Убрать из избранного';
+
+  @override
+  String get favoritesEmptyTitle => 'Пока пусто';
+
+  @override
+  String get favoritesEmptyBody =>
+      'Нажмите на сердце на странице фильма, чтобы сохранить его здесь.';
+
+  @override
+  String get historyTitle => 'История просмотра';
+
+  @override
+  String get historyClear => 'Очистить историю';
+
+  @override
+  String get historyEmptyTitle => 'История пуста';
+
+  @override
+  String get historyEmptyBody =>
+      'Просмотренные фильмы появятся здесь, чтобы их можно было продолжить с нужного момента.';
+
+  @override
+  String get historyRemove => 'Удалить из истории';
+
+  @override
+  String get settingsTitle => 'Настройки';
+
+  @override
+  String get settingsLanguageTitle => 'Язык';
+
+  @override
+  String get settingsLanguageDescription => 'Выберите язык интерфейса.';
+
+  @override
+  String get settingsLanguageSystem => 'Как в системе';
+
+  @override
+  String get settingsLanguageEn => 'English';
+
+  @override
+  String get settingsLanguageRu => 'Русский';
+
+  @override
+  String get settingsPlaybackTitle => 'Воспроизведение';
+
+  @override
+  String get settingsAutoplayShowcase => 'Автосмена фильмов на витрине';
+
+  @override
+  String get settingsReducedMotion => 'Уменьшить анимации';
+
+  @override
+  String get settingsServerTitle => 'Сервер Кинотеатра';
 }

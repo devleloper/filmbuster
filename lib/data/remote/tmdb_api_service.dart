@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../core/error/app_failure.dart';
 import '../../domain/models/json_parsing.dart';
+import '../../domain/models/title_artwork.dart';
 import '../../domain/models/tmdb_movie.dart';
 import '../../domain/models/tmdb_movie_details.dart';
 import '../../domain/models/tmdb_person_details.dart';
@@ -9,9 +10,20 @@ import 'api_guard.dart';
 
 /// TMDB metadata, read through the backend proxy.
 class TmdbApiService {
-  TmdbApiService(this._dio);
+  TmdbApiService(this._dio, {String Function()? languageCode})
+    : _languageCode = languageCode;
 
   final Dio _dio;
+  final String Function()? _languageCode;
+
+  /// Current active language tag used to scope upstream responses and caches.
+  String get currentLanguageCode => _languageCode?.call() ?? '';
+
+  Map<String, dynamic>? _withLanguage([Map<String, dynamic>? extra]) {
+    final code = _languageCode?.call();
+    if (code == null || code.isEmpty) return extra;
+    return {...?extra, 'lang': code};
+  }
 
   Future<List<TmdbMovie>> searchMovies(
     String query, {
@@ -30,6 +42,25 @@ class TmdbApiService {
     notFoundMessage: NotFoundFailure.movieMessage,
     fallbackMessage: 'Could not load movie details.',
   );
+
+  /// Fetches localized transparent Title Artwork (Clear Logo) for [tmdbId].
+  /// Returns `null` cleanly when absent or unsupported by an older server.
+  Future<TitleArtwork?> getMovieArtwork(int tmdbId) async {
+    try {
+      final response = await _dio.get<dynamic>(
+        '/api/v1/movies/$tmdbId/artwork',
+        queryParameters: _withLanguage(),
+      );
+      final obj = parseJsonObject(response.data);
+      final raw = obj['titleLogo'];
+      if (raw is Map<String, dynamic>) {
+        return TitleArtwork.fromJson(raw);
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<TmdbPersonDetails> getPersonDetails(int personId) => _get(
     '/api/v1/tmdb/person/$personId',
@@ -69,7 +100,7 @@ class TmdbApiService {
       () async {
         final response = await _dio.get<dynamic>(
           path,
-          queryParameters: queryParameters,
+          queryParameters: _withLanguage(queryParameters),
           cancelToken: cancelToken,
         );
         return decode(response.data);

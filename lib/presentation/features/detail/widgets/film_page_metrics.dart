@@ -10,8 +10,11 @@ class FilmPageMetrics {
   factory FilmPageMetrics.of(ResponsiveLayout layout) {
     final window = layout.size.height;
     if (layout.isCompact) {
-      final still = math.max(_minStillHeight, window * 0.539).roundToDouble();
-      return FilmPageMetrics._(stillHeight: still, factsTop: still - 200);
+      final still = math.max(_minStillHeight, window * 0.58).roundToDouble();
+      return FilmPageMetrics._(
+        stillHeight: still,
+        factsTop: math.max(layout.glassButtonTop + 56, still - 196),
+      );
     }
     return FilmPageMetrics._(
       stillHeight: math.max(_minStillHeight, window * 0.85).roundToDouble(),

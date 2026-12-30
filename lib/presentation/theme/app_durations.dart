@@ -50,9 +50,9 @@ abstract final class AppDurations {
   static const Duration searchDebounce = Duration(milliseconds: 350);
 
   /// Dwell time on a film page before warming up its top stream source.
-  static const Duration prebufferDwell = Duration(milliseconds: 550);
+  static const Duration prebufferDwell = Duration(milliseconds: 150);
 
   /// Base exponential backoff delay before automatically retrying a failed
   /// network poster or backdrop load.
-  static const Duration imageRetryBase = Duration(milliseconds: 500);
+  static const Duration imageRetryBase = Duration(milliseconds: 250);
 }

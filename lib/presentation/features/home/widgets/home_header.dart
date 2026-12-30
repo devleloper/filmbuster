@@ -5,19 +5,19 @@ import '../../../../core/utils/responsive.dart';
 import '../../../theme/app_theme.dart';
 import '../../../theme/header_logo_layout.dart';
 import '../../../widgets/app_logo.dart';
-import 'home_actions.dart';
 
-/// Logo, mode switch and, on wide windows, the page actions. The switch goes
-/// under the logo where large text leaves no room beside it.
+/// Logo and mode switch. The switch goes under the logo where large text
+/// leaves no room beside it.
 class HomeHeader extends StatelessWidget {
   const HomeHeader({super.key, required this.modeSwitch, this.onRefresh});
 
   final Widget modeSwitch;
 
-  /// Null hides the refresh button.
+  /// Retained for backward compatibility with callers; Refresh is handled via
+  /// pull-to-refresh and Settings.
   final VoidCallback? onRefresh;
 
-  static const double _phoneTrailingMargin = 18;
+  static const double _phoneTrailingMargin = 24;
 
   /// The tap area of the switch is this much taller than its track.
   static const double _switchInset = 2;
@@ -32,31 +32,20 @@ class HomeHeader extends StatelessWidget {
         top: layout.headerTop - _switchInset,
         right: compact ? _phoneTrailingMargin : AppSpacing.giant,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Wrap(
-              alignment: compact
-                  ? WrapAlignment.spaceBetween
-                  : WrapAlignment.start,
-              spacing: compact ? AppSpacing.sm : 36,
-              runSpacing: AppSpacing.sm,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: _switchInset),
-                  child: _HeaderLogo(),
-                ),
-                modeSwitch,
-              ],
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: compact ? WrapAlignment.spaceBetween : WrapAlignment.start,
+          spacing: compact ? AppSpacing.sm : 36,
+          runSpacing: AppSpacing.sm,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(top: _switchInset),
+              child: _HeaderLogo(),
             ),
-          ),
-          if (!compact)
-            Padding(
-              padding: const EdgeInsets.only(top: _switchInset),
-              child: HomeActions.header(onRefresh: onRefresh),
-            ),
-        ],
+            modeSwitch,
+          ],
+        ),
       ),
     );
   }

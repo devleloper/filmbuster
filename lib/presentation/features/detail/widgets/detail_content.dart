@@ -36,6 +36,8 @@ class DetailContent extends StatelessWidget {
     this.savedPosition,
     this.onResume,
     this.onOtherSources,
+    this.isFavorite = false,
+    this.onToggleFavorite,
     this.watchProviders = const WatchProvidersHidden(),
     this.watchRegion = 'US',
     this.onWatchRegionChanged,
@@ -50,6 +52,8 @@ class DetailContent extends StatelessWidget {
   final Duration? savedPosition;
   final VoidCallback? onResume;
   final VoidCallback? onOtherSources;
+  final bool isFavorite;
+  final VoidCallback? onToggleFavorite;
   final WatchProvidersStatus watchProviders;
   final String watchRegion;
   final ValueChanged<String>? onWatchRegionChanged;
@@ -112,6 +116,21 @@ class DetailContent extends StatelessWidget {
             semanticLabel: context.l10n.actionBack,
           ),
         ),
+        if (onToggleFavorite != null)
+          Positioned(
+            right: layout.isCompact
+                ? layout.trailingMargin - AppSpacing.xxs
+                : 58 + 157.56 + AppSpacing.xl,
+            top: layout.glassButtonTop,
+            child: AppIconButton.glass(
+              icon: isFavorite ? Icons.favorite : Icons.favorite_border,
+              iconColor: isFavorite ? AppColors.accent : null,
+              onPressed: onToggleFavorite,
+              semanticLabel: isFavorite
+                  ? context.l10n.favoritesRemove
+                  : context.l10n.favoritesAdd,
+            ),
+          ),
       ],
     );
   }
@@ -136,7 +155,7 @@ class DetailContent extends StatelessWidget {
         _Column(
           children: [
             FilmFacts(detail: detail),
-            SizedBox(height: compact ? AppSpacing.xl : 30),
+            SizedBox(height: compact ? AppSpacing.xxl : 30),
             PlaySection(
               title: detail.title,
               sources: sources,

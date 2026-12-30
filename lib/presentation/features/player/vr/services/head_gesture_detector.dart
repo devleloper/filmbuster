@@ -22,7 +22,11 @@ class HeadGestureDetector {
   HeadGestureDetector({Stream<GyroscopeEvent>? gyroscope}) {
     _subscription =
         (gyroscope ?? gyroscopeEventStream(samplingPeriod: _samplingPeriod))
-            .listen(_onGyroscope);
+            .listen(_onGyroscope, onError: _onGyroscopeError);
+  }
+
+  void _onGyroscopeError(Object _, StackTrace _) {
+    // Devices without a gyroscope emit sensor errors; degrade gracefully.
   }
 
   /// Angular speed, in rad/s, that counts as a deliberate movement.

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/injector.dart';
 import '../../../../core/mode/app_mode_controller.dart';
+import '../../../../core/settings/app_settings_controller.dart';
 import '../../../../core/utils/media_support.dart';
 import '../../../../domain/models/app_mode.dart';
 import '../../../../domain/models/movie_source.dart';
@@ -34,6 +35,9 @@ class DetailScreen extends StatelessWidget {
     final preferences = getIt.isRegistered<AppPreferences>()
         ? getIt<AppPreferences>()
         : null;
+    final settingsController = getIt.isRegistered<AppSettingsController>()
+        ? getIt<AppSettingsController>()
+        : null;
 
     return BlocProvider(
       create: (_) => DetailCubit(
@@ -45,7 +49,15 @@ class DetailScreen extends StatelessWidget {
         preferences: preferences,
         mode: modeController?.mode ?? AppMode.demo,
       )..load(),
-      child: const DetailLayout(),
+      child: settingsController == null
+          ? const DetailLayout()
+          : ListenableBuilder(
+              listenable: settingsController,
+              builder: (context, _) => DetailLayout(
+                isFavorite: settingsController.isFavorite(id),
+                onToggleFavorite: settingsController.toggleFavorite,
+              ),
+            ),
     );
   }
 }

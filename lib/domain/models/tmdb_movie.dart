@@ -47,9 +47,26 @@ class TmdbMovie extends Equatable {
       voteAverage: (json['voteAverage'] as num?)?.toDouble(),
       releaseDate: json['releaseDate'] as String?,
       overview: json['overview'] as String?,
+      tagline: json['tagline'] as String?,
       genreIds: _genreIds(json['genreIds']),
+      genres: _genres(json['genres']),
+      runtime: (json['runtime'] as num?)?.toInt(),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    if (posterPath != null) 'posterPath': posterPath,
+    if (backdropPath != null) 'backdropPath': backdropPath,
+    if (voteAverage != null) 'voteAverage': voteAverage,
+    if (releaseDate != null) 'releaseDate': releaseDate,
+    if (overview != null) 'overview': overview,
+    if (tagline != null) 'tagline': tagline,
+    if (genreIds.isNotEmpty) 'genreIds': genreIds,
+    if (genres.isNotEmpty) 'genres': genres,
+    if (runtime != null) 'runtime': runtime,
+  };
 
   /// Genres only decorate a card, so malformed entries are dropped instead of
   /// failing the whole page.
@@ -57,6 +74,14 @@ class TmdbMovie extends Equatable {
     final List<dynamic> ids => [
       for (final id in ids)
         if (id is num) id.toInt(),
+    ],
+    _ => const [],
+  };
+
+  static List<String> _genres(Object? raw) => switch (raw) {
+    final List<dynamic> names => [
+      for (final name in names)
+        if (name is String && name.isNotEmpty) name,
     ],
     _ => const [],
   };

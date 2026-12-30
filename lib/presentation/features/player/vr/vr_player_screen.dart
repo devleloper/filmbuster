@@ -240,50 +240,56 @@ class _VrPlayerScreenState extends State<VrPlayerScreen>
       ),
     );
 
-    return StreamBuilder<Matrix4>(
-      stream: widget.headTracker.viewMatrix,
-      initialData: Matrix4.identity(),
-      builder: (context, snapshot) => Stack(
-        children: [
-          Positioned.fill(
-            child: ValueListenableBuilder(
-              valueListenable: widget.camera.controller,
-              builder: (context, cameraFeed, _) => StereoViewport(
-                headMatrix: snapshot.requireData,
-                glowChild: screen(BoxFit.cover),
-                backgroundBuilder: cameraFeed == null
-                    ? null
-                    : (_) => CameraBackground(
-                        dimming: _dimming,
-                        controller: cameraFeed,
-                      ),
-                child: screen(BoxFit.contain),
-              ),
-            ),
-          ),
-          PerEye(
-            bottom: AppSpacing.xxxl + AppSpacing.sm,
-            builder: (_) => SubtitleView(
-              controller: controller,
-              configuration: _subtitleStyle,
-            ),
-          ),
-          if (action != null)
-            PerEye(
-              builder: (isLeftEye) => Center(
-                child: VrActionIndicator(
-                  key: ValueKey((_actionCount, isLeftEye)),
-                  icon: action.icon,
-                  label: action.label,
-                  onComplete: () {
-                    if (isLeftEye && mounted) setState(() => _action = null);
-                  },
+    final mainScreen = screen(BoxFit.contain);
+    final glowScreen = screen(BoxFit.cover);
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: ValueListenableBuilder(
+            valueListenable: widget.camera.controller,
+            builder: (context, cameraFeed, _) {
+              final bgBuilder = cameraFeed == null
+                  ? null
+                  : (BuildContext _) => CameraBackground(
+                      dimming: _dimming,
+                      controller: cameraFeed,
+                    );
+              return StreamBuilder<Matrix4>(
+                stream: widget.headTracker.viewMatrix,
+                initialData: Matrix4.identity(),
+                builder: (context, snapshot) => StereoViewport(
+                  headMatrix: snapshot.requireData,
+                  glowChild: glowScreen,
+                  backgroundBuilder: bgBuilder,
+                  child: mainScreen,
                 ),
+              );
+            },
+          ),
+        ),
+        PerEye(
+          bottom: AppSpacing.xxxl + AppSpacing.sm,
+          builder: (_) => SubtitleView(
+            controller: controller,
+            configuration: _subtitleStyle,
+          ),
+        ),
+        if (action != null)
+          PerEye(
+            builder: (isLeftEye) => Center(
+              child: VrActionIndicator(
+                key: ValueKey((_actionCount, isLeftEye)),
+                icon: action.icon,
+                label: action.label,
+                onComplete: () {
+                  if (isLeftEye && mounted) setState(() => _action = null);
+                },
               ),
             ),
-          PerEye(builder: (_) => Center(child: VrExitProgress(_exitProgress))),
-        ],
-      ),
+          ),
+        PerEye(builder: (_) => Center(child: VrExitProgress(_exitProgress))),
+      ],
     );
   }
 

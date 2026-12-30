@@ -29,7 +29,7 @@ void main() {
   }
 
   for (final (window, disc, titleStart) in [
-    (const Size(390, 844), const Rect.fromLTWH(8, 42, 48, 48), 66.0),
+    (const Size(390, 844), const Rect.fromLTWH(12, 42, 48, 48), 70.0),
     (const Size(1440, 900), const Rect.fromLTWH(116, 30, 48, 48), 174.0),
   ]) {
     testWidgets('sets the title beside a frosted back button at '

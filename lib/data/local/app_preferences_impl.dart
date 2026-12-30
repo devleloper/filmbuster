@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/utils/server_address_validator.dart';
 import '../../domain/models/app_mode.dart';
+import '../../domain/models/favorite_entry.dart';
+import '../../domain/models/watch_history_entry.dart';
 import '../../domain/repositories/app_preferences.dart';
 
 /// [AppPreferences] in the platform's key-value store. A stored value of the
@@ -11,7 +15,10 @@ class AppPreferencesImpl
         AppPreferences,
         ModePreferenceMetadata,
         BatchPlaybackPreferences,
-        SearchHistoryPreferences {
+        SearchHistoryPreferences,
+        FavoritesPreferences,
+        WatchHistoryPreferences,
+        UserSettingsPreferences {
   AppPreferencesImpl(this._store);
 
   final SharedPreferencesAsync _store;
@@ -22,16 +29,19 @@ class AppPreferencesImpl
   static const _consentVersionKey = 'cinema.consent_version';
   static const _serverAddressKey = 'cinema.server_address';
   static const _searchHistoryKey = 'search.history';
+  static const _localeCodeKey = 'settings.locale_code';
+  static const _autoplayShowcaseKey = 'settings.autoplay_showcase';
+  static const _reduceMotionKey = 'settings.reduce_motion';
   static const int _maxSearchHistory = 8;
+
+  static String _favoritesKey(AppMode mode) => 'favorites.${mode.name}';
+  static String _watchHistoryKey(AppMode mode) => 'watch_history.${mode.name}';
 
   static String _positionKey(AppMode mode, int movieId) =>
       'playback_position.${mode.name}.$movieId';
 
   @override
-  Future<AppMode> mode() async {
-    final name = await _read<String>(_modeKey);
-    return AppMode.values.asNameMap()[name] ?? AppMode.demo;
-  }
+  Future<AppMode> mode() async => await rawStoredMode() ?? AppMode.demo;
 
   @override
   Future<AppMode?> rawStoredMode() async {
@@ -41,7 +51,10 @@ class AppPreferencesImpl
 
   @override
   Future<bool> isModeExplicit() async =>
-      (await _read<bool>(_modeExplicitKey)) ?? false;
+      await _read<bool>(_modeExplicitKey) ?? false;
+
+  @override
+  Future<void> setMode(AppMode mode) => setModeChoice(mode, explicit: true);
 
   @override
   Future<void> setModeChoice(AppMode mode, {required bool explicit}) async {
@@ -51,14 +64,11 @@ class AppPreferencesImpl
 
   @override
   Future<int> modeMigrationVersion() async =>
-      (await _read<int>(_modeMigrationVersionKey)) ?? 0;
+      await _read<int>(_modeMigrationVersionKey) ?? 0;
 
   @override
   Future<void> setModeMigrationVersion(int version) =>
       _store.setInt(_modeMigrationVersionKey, version);
-
-  @override
-  Future<void> setMode(AppMode mode) => setModeChoice(mode, explicit: true);
 
   @override
   Future<String?> acceptedConsentVersion() => _read<String>(_consentVersionKey);
@@ -150,6 +160,79 @@ class AppPreferencesImpl
 
   @override
   Future<void> clearSearchHistory() => _store.remove(_searchHistoryKey);
+
+  @override
+  Future<List<FavoriteEntry>> favorites(AppMode mode) async {
+    final raw = await _read<String>(_favoritesKey(mode));
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List<dynamic>) return const [];
+      return List<FavoriteEntry>.unmodifiable([
+        for (final item in decoded) ?FavoriteEntry.tryFromJson(item),
+      ]);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  Future<void> saveFavorites(AppMode mode, List<FavoriteEntry> entries) =>
+      _store.setString(
+        _favoritesKey(mode),
+        jsonEncode([for (final entry in entries) entry.toJson()]),
+      );
+
+  @override
+  Future<List<WatchHistoryEntry>> watchHistory(AppMode mode) async {
+    final raw = await _read<String>(_watchHistoryKey(mode));
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List<dynamic>) return const [];
+      return List<WatchHistoryEntry>.unmodifiable([
+        for (final item in decoded) ?WatchHistoryEntry.tryFromJson(item),
+      ]);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  Future<void> saveWatchHistory(
+    AppMode mode,
+    List<WatchHistoryEntry> entries,
+  ) => _store.setString(
+    _watchHistoryKey(mode),
+    jsonEncode([for (final entry in entries) entry.toJson()]),
+  );
+
+  @override
+  Future<String?> localeCode() async {
+    final code = await _read<String>(_localeCodeKey);
+    return code == 'en' || code == 'ru' ? code : null;
+  }
+
+  @override
+  Future<void> setLocaleCode(String? code) => code == null
+      ? _store.remove(_localeCodeKey)
+      : _store.setString(_localeCodeKey, code);
+
+  @override
+  Future<bool> autoplayShowcase() async =>
+      await _read<bool>(_autoplayShowcaseKey) ?? true;
+
+  @override
+  Future<void> setAutoplayShowcase(bool enabled) =>
+      _store.setBool(_autoplayShowcaseKey, enabled);
+
+  @override
+  Future<bool> reduceMotion() async =>
+      await _read<bool>(_reduceMotionKey) ?? false;
+
+  @override
+  Future<void> setReduceMotion(bool enabled) =>
+      _store.setBool(_reduceMotionKey, enabled);
 
   /// Reads through `getAll`, because the typed getters throw on a value of
   /// another type.

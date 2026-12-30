@@ -12,6 +12,7 @@ import 'core/error/uncaught_error_handlers.dart';
 import 'core/licenses/third_party_licenses.dart';
 import 'core/mode/app_mode_controller.dart';
 import 'core/router/app_router.dart';
+import 'core/settings/app_settings_controller.dart';
 import 'core/utils/device_detector.dart';
 import 'l10n/l10n.dart';
 import 'presentation/features/splash/view/app_splash_overlay.dart';
@@ -35,6 +36,7 @@ Future<void> _start() async {
     FilmbusterApp(
       appReadyNotifier: AppReadyNotifier(),
       modeController: modeController,
+      settingsController: resolveSettingsController(),
       directionalNavigation: directionalNavigation,
     ),
   );
@@ -46,12 +48,14 @@ class FilmbusterApp extends StatefulWidget {
     required this.appReadyNotifier,
     this.router,
     this.modeController,
+    this.settingsController,
     this.directionalNavigation = false,
   });
 
   final AppReadyNotifier appReadyNotifier;
   final GoRouter? router;
   final AppModeController? modeController;
+  final AppSettingsController? settingsController;
   final bool directionalNavigation;
 
   @override
@@ -79,6 +83,8 @@ class _FilmbusterAppState extends State<FilmbusterApp>
 
   GoRouter? _ownedRouter;
   int _lastGeneration = -1;
+  Locale? _lastLocale;
+  bool _lastReduceMotion = false;
 
   GoRouter get _activeRouter => widget.router ?? _ownedRouter!;
 
@@ -87,10 +93,13 @@ class _FilmbusterAppState extends State<FilmbusterApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _lastGeneration = widget.modeController?.scopeGeneration ?? 0;
+    _lastLocale = widget.settingsController?.locale;
+    _lastReduceMotion = widget.settingsController?.reduceMotion ?? false;
     if (widget.router == null) {
       _ownedRouter = buildRouter();
     }
     widget.modeController?.addListener(_onModeChanged);
+    widget.settingsController?.addListener(_onSettingsChanged);
   }
 
   @override
@@ -100,6 +109,12 @@ class _FilmbusterAppState extends State<FilmbusterApp>
       oldWidget.modeController?.removeListener(_onModeChanged);
       widget.modeController?.addListener(_onModeChanged);
       _lastGeneration = widget.modeController?.scopeGeneration ?? 0;
+    }
+    if (widget.settingsController != oldWidget.settingsController) {
+      oldWidget.settingsController?.removeListener(_onSettingsChanged);
+      widget.settingsController?.addListener(_onSettingsChanged);
+      _lastLocale = widget.settingsController?.locale;
+      _lastReduceMotion = widget.settingsController?.reduceMotion ?? false;
     }
     if (widget.router != null && _ownedRouter != null) {
       _ownedRouter!.dispose();
@@ -120,8 +135,23 @@ class _FilmbusterAppState extends State<FilmbusterApp>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.modeController?.removeListener(_onModeChanged);
+    widget.settingsController?.removeListener(_onSettingsChanged);
     _ownedRouter?.dispose();
     super.dispose();
+  }
+
+  void _onSettingsChanged() {
+    final settings = widget.settingsController;
+    if (settings == null) return;
+    // Only rebuild MaterialApp when app-wide locale or reduced-motion changes;
+    // favorites and watch-history updates should not rebuild the root router.
+    if (settings.locale == _lastLocale &&
+        settings.reduceMotion == _lastReduceMotion) {
+      return;
+    }
+    _lastLocale = settings.locale;
+    _lastReduceMotion = settings.reduceMotion;
+    setState(() {});
   }
 
   void _onModeChanged() {
@@ -141,17 +171,19 @@ class _FilmbusterAppState extends State<FilmbusterApp>
   @override
   Widget build(BuildContext context) {
     final controller = widget.modeController;
+    final settings = widget.settingsController;
     final subtreeKey = controller == null
         ? null
         : ValueKey('${controller.mode.name}-${controller.scopeGeneration}');
 
-    return AppReadyScope(
+    Widget buildApp() => AppReadyScope(
       notifier: widget.appReadyNotifier,
       child: KeyedSubtree(
         key: subtreeKey,
         child: MaterialApp.router(
           title: 'Filmbuster',
           debugShowCheckedModeBanner: false,
+          locale: settings?.locale,
           theme: buildAppTheme(onGlass: WindowFrame.isGlass),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -159,16 +191,23 @@ class _FilmbusterAppState extends State<FilmbusterApp>
           shortcuts: {...WidgetsApp.defaultShortcuts, ..._arrowKeysMoveFocus},
           builder: (context, child) {
             final app = WindowFrame(child: AppSplashOverlay(child: child));
-            if (!widget.directionalNavigation) return app;
+            final reduceMotion = settings?.reduceMotion ?? false;
+            if (!widget.directionalNavigation && !reduceMotion) return app;
+            final media = MediaQuery.of(context);
             return MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(navigationMode: NavigationMode.directional),
+              data: media.copyWith(
+                navigationMode: widget.directionalNavigation
+                    ? NavigationMode.directional
+                    : media.navigationMode,
+                disableAnimations: reduceMotion || media.disableAnimations,
+              ),
               child: app,
             );
           },
         ),
       ),
     );
+
+    return buildApp();
   }
 }

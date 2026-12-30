@@ -4,11 +4,11 @@ import '../../../../core/utils/responsive.dart';
 import '../../../../domain/models/tmdb_movie_details.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
-import '../../../widgets/film_title.dart';
 import '../../../widgets/media_image.dart';
 import '../../../widgets/meta_line.dart';
 import '../../../widgets/no_poster_placeholder.dart';
 import '../../../widgets/rating_label.dart';
+import '../../../widgets/title_artwork.dart';
 
 /// The poster with the title, year, length, rating and genres beside it.
 class FilmFacts extends StatelessWidget {
@@ -17,20 +17,23 @@ class FilmFacts extends StatelessWidget {
   final TmdbMovieDetails detail;
 
   static Size posterSizeFor(ResponsiveLayout layout) =>
-      layout.isCompact ? const Size(78, 117) : const Size(128, 192);
+      layout.isCompact ? const Size(94, 141) : const Size(128, 192);
 
   @override
   Widget build(BuildContext context) {
     final compact = ResponsiveLayout.of(context).isCompact;
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: compact ? 18 : AppSpacing.xxxl,
+      crossAxisAlignment: compact
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      spacing: compact ? 20 : AppSpacing.xxxl,
       children: [
         _Poster(detail: detail),
         Expanded(
           child: Padding(
             padding: EdgeInsets.only(
-              top: compact ? AppSpacing.xxxs : AppSpacing.sm,
+              top: compact ? 0 : AppSpacing.sm,
+              bottom: compact ? AppSpacing.xxxs : 0,
             ),
             child: _texts(context, compact: compact),
           ),
@@ -45,13 +48,12 @@ class FilmFacts extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(
-          header: true,
-          child: FilmTitle(
-            detail.title,
-            size: compact ? 42 : 76,
-            minSize: compact ? 26 : 48,
-          ),
+        TitleArtworkView(
+          title: detail.title,
+          artwork: detail.titleLogo,
+          compact: compact,
+          fallbackSize: compact ? 42 : 76,
+          fallbackMinSize: compact ? 26 : 48,
         ),
         SizedBox(height: compact ? 9 : 14),
         Wrap(

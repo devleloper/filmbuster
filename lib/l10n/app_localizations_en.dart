@@ -1014,4 +1014,75 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get voiceSearchPrivacyNote =>
       'Audio is processed by your device or browser speech service and is not stored.';
+
+  @override
+  String get tabFavorites => 'Favorites';
+
+  @override
+  String get tabHistory => 'History';
+
+  @override
+  String get tabSettings => 'Settings';
+
+  @override
+  String get favoritesTitle => 'Favorites';
+
+  @override
+  String get favoritesAdd => 'Add to favorites';
+
+  @override
+  String get favoritesRemove => 'Remove from favorites';
+
+  @override
+  String get favoritesEmptyTitle => 'No favorites yet';
+
+  @override
+  String get favoritesEmptyBody =>
+      'Tap the heart on any film page to keep it here.';
+
+  @override
+  String get historyTitle => 'Watch history';
+
+  @override
+  String get historyClear => 'Clear history';
+
+  @override
+  String get historyEmptyTitle => 'No watch history';
+
+  @override
+  String get historyEmptyBody =>
+      'Films you watch will appear here so you can pick up where you left off.';
+
+  @override
+  String get historyRemove => 'Remove from history';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get settingsLanguageTitle => 'Language';
+
+  @override
+  String get settingsLanguageDescription => 'Choose the interface language.';
+
+  @override
+  String get settingsLanguageSystem => 'System default';
+
+  @override
+  String get settingsLanguageEn => 'English';
+
+  @override
+  String get settingsLanguageRu => 'Русский';
+
+  @override
+  String get settingsPlaybackTitle => 'Playback';
+
+  @override
+  String get settingsAutoplayShowcase => 'Autoplay featured showcase';
+
+  @override
+  String get settingsReducedMotion => 'Reduce animations';
+
+  @override
+  String get settingsServerTitle => 'Cinema server';
 }

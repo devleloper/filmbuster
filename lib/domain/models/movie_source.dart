@@ -27,8 +27,6 @@ class MovieSource extends Equatable {
     this.subtitles = const [],
     this.score,
     this.matchScore,
-    this.indexer,
-    this.seeders,
     this.hdr,
     this.voiceover,
     this.audioTracks,
@@ -55,8 +53,6 @@ class MovieSource extends Equatable {
   /// Optional Smart Source Selection metadata populated by the server.
   final double? score;
   final double? matchScore;
-  final String? indexer;
-  final int? seeders;
   final String? hdr;
   final String? voiceover;
   final int? audioTracks;
@@ -106,8 +102,6 @@ class MovieSource extends Equatable {
       subtitles: subtitles,
       score: (json['score'] as num?)?.toDouble(),
       matchScore: (json['matchScore'] as num?)?.toDouble(),
-      indexer: json['indexer'] as String?,
-      seeders: (json['seeders'] as num?)?.toInt(),
       hdr: json['hdr'] as String?,
       voiceover: json['voiceover'] as String?,
       audioTracks: (json['audioTracks'] as num?)?.toInt(),
@@ -145,8 +139,6 @@ class MovieSource extends Equatable {
     subtitles,
     score,
     matchScore,
-    indexer,
-    seeders,
     hdr,
     voiceover,
     audioTracks,

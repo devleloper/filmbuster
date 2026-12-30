@@ -41,10 +41,19 @@ class DioServerProber implements ServerProber {
 
     try {
       onStep?.call(ServerProbeStep.health, false);
-      final healthResponse = await dio.get<dynamic>(
+      // Fire both probes concurrently to cut startup latency by one full RTT
+      // while still validating /healthz before exposing /capabilities.
+      final healthFuture = dio.get<dynamic>(
         '/api/v1/healthz',
         cancelToken: cancelToken,
       );
+      final capabilitiesFuture = dio.get<dynamic>(
+        '/api/v1/capabilities',
+        cancelToken: cancelToken,
+      );
+      capabilitiesFuture.ignore();
+
+      final healthResponse = await healthFuture;
       final health = parseJsonObject(healthResponse.data);
       final service = health['service'];
       final status = health['status'];
@@ -70,10 +79,7 @@ class DioServerProber implements ServerProber {
       }
 
       onStep?.call(ServerProbeStep.capabilities, false);
-      final capabilitiesResponse = await dio.get<dynamic>(
-        '/api/v1/capabilities',
-        cancelToken: cancelToken,
-      );
+      final capabilitiesResponse = await capabilitiesFuture;
       final capabilities = ServerCapabilities.fromJson(
         parseJsonObject(capabilitiesResponse.data),
       );

@@ -109,6 +109,10 @@ class MoviePosterCard extends StatelessWidget {
       child: Container(
         width: width,
         height: height,
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: AppShadows.poster,
+        ),
         foregroundDecoration: BoxDecoration(
           borderRadius: radius,
           border: const Border.fromBorderSide(
