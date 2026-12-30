@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lottie/lottie.dart';
 
@@ -11,11 +13,9 @@ import '../utils/player_text.dart';
 
 /// Spacious cinematic loading screen shown strictly before playback starts:
 /// - Animated Telegram sticker (Lottie JSON restored from repo history)
-/// - Slim stage-driven progress bar (`0%..100%`) with localized stage label
-/// - Airy, concise spoiler-free movie facts with smooth cross-fades
-///
-/// Adapts cleanly to portrait phones (generous iOS safe-area breathing room),
-/// short landscape phones (two-column horizontal layout), and tablets/desktops.
+/// - FilmBuster-native smooth glass & brand-yellow progress bar (`0%..100%`)
+/// - Device-aware spoiler-free movie facts: concise facts only on phones (no
+///   truncation), and the complete fact list on tablets, desktop, and web.
 class TelegramMovieLoader extends StatelessWidget {
   const TelegramMovieLoader({
     super.key,
@@ -28,11 +28,70 @@ class TelegramMovieLoader extends StatelessWidget {
 
   static const String defaultAnimationAsset = 'assets/animations/cat.json';
 
+  /// Maximum rune length for facts displayed on portrait phones.
+  static const int portraitPhoneMaxFactRunes = 112;
+
+  /// Maximum rune length for facts displayed on short landscape phones.
+  static const int shortLandscapeMaxFactRunes = 92;
+
   final PlayerLoadingStage stage;
   final double progress;
   final String animationAsset;
   final PlayerWait? waiting;
   final List<MovieFact> facts;
+
+  /// Selects spoiler-free facts suited for the viewport so phones never clip
+  /// long sentences while tablets, desktop, and web display every fact.
+  static List<MovieFact> selectFactsForViewport(
+    List<MovieFact> facts, {
+    required bool isCompactPhone,
+    required bool isShortLandscape,
+  }) {
+    if (facts.isEmpty) return const [];
+    if (!isCompactPhone && !isShortLandscape) {
+      return facts;
+    }
+    final maxRunes = isShortLandscape
+        ? shortLandscapeMaxFactRunes
+        : portraitPhoneMaxFactRunes;
+    final shortFacts = [
+      for (final fact in facts)
+        if (fact.text.runes.length <= maxRunes) fact,
+    ];
+    if (shortFacts.isNotEmpty) {
+      return shortFacts;
+    }
+    final byLength = [...facts]
+      ..sort((a, b) => a.text.runes.length.compareTo(b.text.runes.length));
+    return [
+      for (final fact in byLength.take(3))
+        MovieFact(
+          text: _trimFactCleanly(fact.text, maxRunes),
+          source: fact.source,
+        ),
+    ];
+  }
+
+  static String _trimFactCleanly(String raw, int maxRunes) {
+    final runes = raw.runes.toList();
+    if (runes.length <= maxRunes) return raw;
+    final cut = String.fromCharCodes(runes.take(maxRunes)).trimRight();
+    for (final sep in const ['. ', '! ', '? ']) {
+      final idx = cut.lastIndexOf(sep);
+      if (idx >= (maxRunes * 0.45).round()) {
+        return cut.substring(0, idx + 1).trimRight();
+      }
+    }
+    final lastSpace = cut.lastIndexOf(' ');
+    if (lastSpace >= (maxRunes * 0.55).round()) {
+      final trimmed = cut
+          .substring(0, lastSpace)
+          .replaceFirst(RegExp(r'[,;:\-–—]+$'), '')
+          .trimRight();
+      return '$trimmed…';
+    }
+    return '$cut…';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +107,11 @@ class TelegramMovieLoader extends StatelessWidget {
             final isShortLandscape = constraints.maxHeight < 460;
             final isPortraitPhone =
                 !isShortLandscape && constraints.maxWidth < 600;
+            final visibleFacts = selectFactsForViewport(
+              facts,
+              isCompactPhone: isPortraitPhone,
+              isShortLandscape: isShortLandscape,
+            );
 
             if (isShortLandscape) {
               return Padding(
@@ -70,24 +134,25 @@ class TelegramMovieLoader extends StatelessWidget {
                       const SizedBox(width: AppSpacing.xl),
                       Flexible(
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 320),
+                          constraints: const BoxConstraints(maxWidth: 340),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _StageProgressBar(
+                              _SmoothStageProgressBar(
                                 label: label,
                                 progress: clamped,
                                 reduceMotion: reduceMotion,
-                                barHeight: 3.5,
+                                barHeight: 6,
                               ),
-                              if (facts.isNotEmpty) ...[
+                              if (visibleFacts.isNotEmpty) ...[
                                 const SizedBox(height: AppSpacing.lg),
                                 MovieFactsCarousel(
-                                  facts: facts,
+                                  facts: visibleFacts,
                                   reduceMotion: reduceMotion,
                                   textAlign: TextAlign.start,
-                                  maxLines: 2,
+                                  maxLines: 3,
+                                  minHeight: 56,
                                 ),
                               ],
                             ],
@@ -101,8 +166,10 @@ class TelegramMovieLoader extends StatelessWidget {
             }
 
             final stickerSize = isPortraitPhone ? 148.0 : 184.0;
-            final barMaxWidth = isPortraitPhone ? 236.0 : 280.0;
-            final factMaxWidth = isPortraitPhone ? 300.0 : 420.0;
+            final barMaxWidth = isPortraitPhone ? 260.0 : 320.0;
+            final factMaxWidth = isPortraitPhone ? 310.0 : 540.0;
+            final factMaxLines = isPortraitPhone ? 4 : 5;
+            final factMinHeight = isPortraitPhone ? 76.0 : 84.0;
             final topPadding = isPortraitPhone ? 72.0 : 84.0;
             final bottomPadding = isPortraitPhone ? 32.0 : 40.0;
             final stickerToBarGap = isPortraitPhone ? 28.0 : 32.0;
@@ -134,22 +201,23 @@ class TelegramMovieLoader extends StatelessWidget {
                       SizedBox(height: stickerToBarGap),
                       ConstrainedBox(
                         constraints: BoxConstraints(maxWidth: barMaxWidth),
-                        child: _StageProgressBar(
+                        child: _SmoothStageProgressBar(
                           label: label,
                           progress: clamped,
                           reduceMotion: reduceMotion,
-                          barHeight: isPortraitPhone ? 3.5 : 4.0,
+                          barHeight: isPortraitPhone ? 6 : 7,
                         ),
                       ),
-                      if (facts.isNotEmpty) ...[
+                      if (visibleFacts.isNotEmpty) ...[
                         SizedBox(height: barToFactGap),
                         ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: factMaxWidth),
                           child: MovieFactsCarousel(
-                            facts: facts,
+                            facts: visibleFacts,
                             reduceMotion: reduceMotion,
                             textAlign: TextAlign.center,
-                            maxLines: 3,
+                            maxLines: factMaxLines,
+                            minHeight: factMinHeight,
                           ),
                         ),
                       ],
@@ -225,8 +293,11 @@ class TelegramStickerAnimation extends StatelessWidget {
   }
 }
 
-class _StageProgressBar extends StatelessWidget {
-  const _StageProgressBar({
+/// FilmBuster-native recessed glass & brand-yellow progress bar driven by real
+/// pipeline progress with frame-rate-independent smoothing, bounded asymptotic
+/// creep while waiting on network/FFmpeg/buffering, and a subtle light sheen.
+class _SmoothStageProgressBar extends StatefulWidget {
+  const _SmoothStageProgressBar({
     required this.label,
     required this.progress,
     required this.reduceMotion,
@@ -239,8 +310,119 @@ class _StageProgressBar extends StatelessWidget {
   final double barHeight;
 
   @override
+  State<_SmoothStageProgressBar> createState() =>
+      _SmoothStageProgressBarState();
+}
+
+class _SmoothStageProgressBarState extends State<_SmoothStageProgressBar>
+    with TickerProviderStateMixin {
+  Ticker? _ticker;
+  AnimationController? _sheen;
+  Duration? _lastTick;
+  late double _displayed;
+  double _creep = 0;
+  double _lastPainted = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    _displayed = widget.progress.clamp(0.0, 1.0);
+    _lastPainted = _displayed;
+    if (!widget.reduceMotion) {
+      _startAnimations();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_SmoothStageProgressBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextProgress = widget.progress.clamp(0.0, 1.0);
+    final prevProgress = oldWidget.progress.clamp(0.0, 1.0);
+    if (nextProgress + 0.05 < prevProgress) {
+      // Full retry or fallback to a fresh source resets displayed progress.
+      _displayed = nextProgress;
+      _creep = 0;
+    } else if (nextProgress > prevProgress) {
+      // Real milestone arrived: absorb accumulated creep smoothly.
+      _creep = 0;
+    }
+
+    if (widget.reduceMotion && !oldWidget.reduceMotion) {
+      _stopAnimations();
+      _displayed = nextProgress;
+      _creep = 0;
+      _lastPainted = _displayed;
+    } else if (!widget.reduceMotion && oldWidget.reduceMotion) {
+      _startAnimations();
+    }
+  }
+
+  void _startAnimations() {
+    _sheen ??= AnimationController(
+      vsync: this,
+      duration: AppDurations.loaderSheen,
+    )..repeat();
+    _lastTick = null;
+    _ticker ??= createTicker(_onTick)..start();
+  }
+
+  void _stopAnimations() {
+    _ticker?.dispose();
+    _ticker = null;
+    _sheen?.dispose();
+    _sheen = null;
+    _lastTick = null;
+  }
+
+  void _onTick(Duration elapsed) {
+    final prev = _lastTick;
+    _lastTick = elapsed;
+    if (prev == null) return;
+    final dt = ((elapsed - prev).inMicroseconds / 1e6).clamp(0.0, 0.05);
+    if (dt <= 0) return;
+
+    final rawTarget = widget.progress.clamp(0.0, 1.0);
+    double effectiveTarget;
+    if (rawTarget >= 0.995) {
+      _creep = 0;
+      effectiveTarget = 1.0;
+    } else if (rawTarget < 0.96) {
+      final ceiling = math.min(0.07, 0.96 - rawTarget);
+      if (ceiling > 0) {
+        final headroom = (ceiling - _creep).clamp(0.0, ceiling);
+        _creep += headroom * (1 - math.exp(-dt * 0.22));
+      }
+      effectiveTarget = math.min(0.96, rawTarget + _creep);
+    } else {
+      effectiveTarget = rawTarget;
+    }
+
+    final rate = effectiveTarget >= 0.995 ? 11.0 : 5.5;
+    final next =
+        _displayed +
+        (effectiveTarget - _displayed) * (1 - math.exp(-dt * rate));
+    _displayed = math.max(_displayed, next).clamp(0.0, 1.0);
+
+    if ((_displayed - _lastPainted).abs() >= 0.0005 && mounted) {
+      _lastPainted = _displayed;
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _stopAnimations();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final pct = (progress * 100).round();
+    final value = widget.reduceMotion
+        ? widget.progress.clamp(0.0, 1.0)
+        : _displayed;
+    final pct = (value * 100).round();
+    final sheen = _sheen;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -248,7 +430,7 @@ class _StageProgressBar extends StatelessWidget {
           children: [
             Expanded(
               child: AnimatedSwitcher(
-                duration: reduceMotion
+                duration: widget.reduceMotion
                     ? Duration.zero
                     : AppDurations.sheetEnter,
                 layoutBuilder: (currentChild, previousChildren) => Stack(
@@ -259,10 +441,10 @@ class _StageProgressBar extends StatelessWidget {
                   ],
                 ),
                 child: Text(
-                  label,
-                  key: ValueKey(label),
+                  widget.label,
+                  key: ValueKey(widget.label),
                   style: AppTextStyles.label.copyWith(
-                    color: AppColors.textPrimary.withValues(alpha: 0.9),
+                    color: AppColors.textPrimary.withValues(alpha: 0.92),
                     fontWeight: FontWeight.w500,
                   ),
                   maxLines: 1,
@@ -274,52 +456,93 @@ class _StageProgressBar extends StatelessWidget {
             Text(
               '$pct%',
               style: AppTextStyles.label.copyWith(
-                color: AppColors.textCaption,
+                color: AppColors.accent,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],
         ),
         const SizedBox(height: AppSpacing.sm),
-        ClipRRect(
-          borderRadius: AppRadius.pillAll,
-          child: SizedBox(
-            height: barHeight,
-            width: double.infinity,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: AppColors.focus.withValues(alpha: 0.14),
-              ),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: progress, end: progress),
-                duration: reduceMotion ? Duration.zero : AppDurations.slow,
-                curve: Curves.easeOutCubic,
-                builder: (context, value, _) {
-                  return Align(
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppColors.glassClear,
+            borderRadius: AppRadius.pillAll,
+            border: Border.all(color: AppColors.glassBorder, width: 1),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(1),
+            child: ClipRRect(
+              borderRadius: AppRadius.pillAll,
+              child: SizedBox(
+                height: widget.barHeight,
+                width: double.infinity,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.timeline.withValues(alpha: 0.22),
+                  ),
+                  child: Align(
                     alignment: Alignment.centerLeft,
                     child: FractionallySizedBox(
                       widthFactor: value.clamp(0.04, 1.0),
                       child: DecoratedBox(
-                        decoration: BoxDecoration(
+                        decoration: const BoxDecoration(
                           borderRadius: AppRadius.pillAll,
-                          gradient: LinearGradient(
-                            colors: [
-                              AppColors.accent.withValues(alpha: 0.85),
-                              AppColors.focus.withValues(alpha: 0.95),
-                            ],
-                          ),
+                          color: AppColors.accent,
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.accent.withValues(alpha: 0.45),
-                              blurRadius: 8,
+                              color: AppColors.accentGlow,
+                              blurRadius: 10,
                             ),
                           ],
                         ),
-                        child: const SizedBox.expand(),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (sheen != null && value < 0.995)
+                              AnimatedBuilder(
+                                animation: sheen,
+                                builder: (context, _) {
+                                  final t = sheen.value * 2.4 - 1.2;
+                                  return DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment(t - 0.55, 0),
+                                        end: Alignment(t + 0.55, 0),
+                                        colors: [
+                                          AppColors.transparent,
+                                          AppColors.focus.withValues(
+                                            alpha: 0.42,
+                                          ),
+                                          AppColors.transparent,
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: SizedBox(
+                                width: widget.barHeight * 2.2,
+                                child: const DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    borderRadius: AppRadius.pillAll,
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        AppColors.transparent,
+                                        AppColors.accentHover,
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  );
-                },
+                  ),
+                ),
               ),
             ),
           ),
@@ -329,7 +552,8 @@ class _StageProgressBar extends StatelessWidget {
   }
 }
 
-/// Rotates concise spoiler-free movie facts with a gentle cross-fade.
+/// Rotates spoiler-free movie facts with a gentle cross-fade inside a stable
+/// vertical slot so rotating lines never shift the sticker or progress bar.
 class MovieFactsCarousel extends StatefulWidget {
   const MovieFactsCarousel({
     super.key,
@@ -337,7 +561,8 @@ class MovieFactsCarousel extends StatefulWidget {
     this.interval = AppDurations.factInterval,
     this.reduceMotion = false,
     this.textAlign = TextAlign.center,
-    this.maxLines = 3,
+    this.maxLines = 4,
+    this.minHeight = 72,
   });
 
   final List<MovieFact> facts;
@@ -345,6 +570,7 @@ class MovieFactsCarousel extends StatefulWidget {
   final bool reduceMotion;
   final TextAlign textAlign;
   final int maxLines;
+  final double minHeight;
 
   @override
   State<MovieFactsCarousel> createState() => _MovieFactsCarouselState();
@@ -396,47 +622,64 @@ class _MovieFactsCarouselState extends State<MovieFactsCarousel> {
     final align = widget.textAlign == TextAlign.start
         ? CrossAxisAlignment.start
         : CrossAxisAlignment.center;
+    final slotAlignment = widget.textAlign == TextAlign.start
+        ? Alignment.topLeft
+        : Alignment.topCenter;
 
-    return AnimatedSwitcher(
-      duration: widget.reduceMotion ? Duration.zero : AppDurations.factFade,
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      transitionBuilder: (child, animation) {
-        if (widget.reduceMotion) return child;
-        final slide = Tween<Offset>(
-          begin: const Offset(0, 0.06),
-          end: Offset.zero,
-        ).animate(animation);
-        return FadeTransition(
-          opacity: animation,
-          child: SlideTransition(position: slide, child: child),
-        );
-      },
-      child: Column(
-        key: ValueKey('${fact.source}:${fact.text}'),
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: align,
-        children: [
-          Text(
-            fact.text,
-            textAlign: widget.textAlign,
-            maxLines: widget.maxLines,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.body.copyWith(
-              color: AppColors.textOnStill.withValues(alpha: 0.9),
-              height: 1.55,
-            ),
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: widget.minHeight),
+      child: Align(
+        alignment: slotAlignment,
+        heightFactor: 1,
+        child: AnimatedSwitcher(
+          duration: widget.reduceMotion ? Duration.zero : AppDurations.factFade,
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          layoutBuilder: (currentChild, previousChildren) => Stack(
+            alignment: slotAlignment,
+            children: [
+              ...previousChildren,
+              if (currentChild != null) currentChild,
+            ],
           ),
-          const SizedBox(height: AppSpacing.xs + 2),
-          Text(
-            sourceLabel,
-            textAlign: widget.textAlign,
-            style: AppTextStyles.caption.copyWith(
-              color: AppColors.textCount,
-              fontWeight: FontWeight.w500,
-            ),
+          transitionBuilder: (child, animation) {
+            if (widget.reduceMotion) return child;
+            final slide = Tween<Offset>(
+              begin: const Offset(0, 0.05),
+              end: Offset.zero,
+            ).animate(animation);
+            return FadeTransition(
+              opacity: animation,
+              child: SlideTransition(position: slide, child: child),
+            );
+          },
+          child: Column(
+            key: ValueKey('${fact.source}:${fact.text}'),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: align,
+            children: [
+              Text(
+                fact.text,
+                textAlign: widget.textAlign,
+                maxLines: widget.maxLines,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.body.copyWith(
+                  color: AppColors.textOnStill.withValues(alpha: 0.9),
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs + 2),
+              Text(
+                sourceLabel,
+                textAlign: widget.textAlign,
+                style: AppTextStyles.caption.copyWith(
+                  color: AppColors.textCount,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

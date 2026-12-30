@@ -134,6 +134,42 @@ void main() {
       expect(session.state.currentSource, _source);
     });
 
+    _sessionTest(
+      'stays loading while initial buffering is active and finishes once clear',
+      (session) async {
+        await session.send(const PlayerStarted());
+
+        session.engine.report(
+          const PlaybackStatus(
+            position: Duration(seconds: 1),
+            buffer: Duration(milliseconds: 1500),
+            duration: Duration(minutes: 15),
+            playing: true,
+            buffering: true,
+          ),
+        );
+        await session.elapse();
+
+        expect(session.state.loading, isTrue);
+        expect(session.state.loadingProgress, greaterThanOrEqualTo(0.90));
+
+        session.engine.report(
+          const PlaybackStatus(
+            position: Duration(seconds: 1),
+            buffer: Duration(seconds: 4),
+            duration: Duration(minutes: 15),
+            playing: true,
+            buffering: false,
+          ),
+        );
+        await session.elapse();
+
+        expect(session.state.loading, isFalse);
+        expect(session.state.loadingStage, PlayerLoadingStage.ready);
+        expect(session.state.loadingProgress, 1.0);
+      },
+    );
+
     const leftAt = Duration(minutes: 20);
     _sessionTest('a stall before the first frame keeps the place to resume '
         'from', (session) async {

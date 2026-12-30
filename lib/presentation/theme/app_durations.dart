@@ -67,4 +67,10 @@ abstract final class AppDurations {
 
   /// Cross-fade duration when rotating between movie facts.
   static const Duration factFade = Duration(milliseconds: 650);
+
+  /// Travelling light sheen cycle across the smooth loading progress bar.
+  static const Duration loaderSheen = Duration(milliseconds: 1800);
+
+  /// Glide window when the loading progress bar advances to a new stage.
+  static const Duration loaderProgressGlide = Duration(milliseconds: 420);
 }

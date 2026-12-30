@@ -7,6 +7,7 @@ import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
 import '../bloc/player_bloc.dart';
 import '../bloc/player_state.dart';
+import '../models/player_notice.dart';
 import '../services/player_platform_native.dart'
     if (dart.library.js_interop) '../services/player_platform_web.dart';
 import '../utils/player_text.dart';
@@ -81,10 +82,10 @@ class PlayerLayout extends StatelessWidget {
 }
 
 /// Manages the cinema opening dip-to-black curtain transition:
-/// 1. `loading: true` shows [TelegramMovieLoader] + stage bar + fading facts.
+/// 1. `loading: true` shows [TelegramMovieLoader] + smooth bar + fading facts.
 /// 2. On transition `loading: true -> false` (with no failure):
-///    - `0.00..0.32`: loader fades cleanly into solid `#000000` black.
-///    - `0.32..0.48`: brief cinema black beat while the video frame settles.
+///    - `0.00..0.36`: loader fades out cleanly at `100%` into solid `#000000`.
+///    - `0.36..0.48`: brief cinema black beat while the playing video settles.
 ///    - `0.48..1.00`: black curtain fades out revealing the playing film.
 /// When mounted directly with `loading: false` or with reduced motion enabled,
 /// renders playback immediately with no curtain.
@@ -114,6 +115,7 @@ class _CinemaOpeningStageState extends State<_CinemaOpeningStage>
     duration: AppDurations.curtainFade,
   );
 
+  PlayerState? _lastLoadingState;
   bool _sawLoading = false;
   bool _inCurtain = false;
 
@@ -121,9 +123,15 @@ class _CinemaOpeningStageState extends State<_CinemaOpeningStage>
   void initState() {
     super.initState();
     _sawLoading = widget.state.loading;
+    if (widget.state.loading) {
+      _lastLoadingState = widget.state;
+    }
     _curtain.addStatusListener((status) {
       if (status == AnimationStatus.completed && mounted) {
-        setState(() => _inCurtain = false);
+        setState(() {
+          _inCurtain = false;
+          _lastLoadingState = null;
+        });
       }
     });
   }
@@ -133,6 +141,7 @@ class _CinemaOpeningStageState extends State<_CinemaOpeningStage>
     super.didUpdateWidget(oldWidget);
     if (widget.state.loading) {
       _sawLoading = true;
+      _lastLoadingState = widget.state;
       if (_inCurtain || _curtain.isAnimating) {
         _curtain.stop();
         _curtain.value = 0;
@@ -145,6 +154,11 @@ class _CinemaOpeningStageState extends State<_CinemaOpeningStage>
         widget.state.failure == null &&
         _sawLoading &&
         !AppMotion.reduced(context)) {
+      _lastLoadingState = oldWidget.state.copyWith(
+        loadingStage: PlayerLoadingStage.ready,
+        loadingProgress: 1.0,
+        clearWaiting: true,
+      );
       _inCurtain = true;
       _curtain.forward(from: 0);
     }
@@ -176,6 +190,7 @@ class _CinemaOpeningStageState extends State<_CinemaOpeningStage>
     if (!_inCurtain) {
       return playback;
     }
+    final closingLoader = _lastLoadingState;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -185,19 +200,37 @@ class _CinemaOpeningStageState extends State<_CinemaOpeningStage>
             animation: _curtain,
             builder: (context, _) {
               final t = _curtain.value;
-              // Phase 1 (0..0.32): fade loader into black.
-              // Phase 2 (0.32..0.48): hold solid black cinema beat.
-              // Phase 3 (0.48..1.0): fade black curtain out into the film.
-              final double blackOpacity = t < 0.32
-                  ? Curves.easeInOut.transform(t / 0.32)
+              // Phase 1 (0.00..0.36): darken scrim to solid black while loader
+              //   completes at 100% and fades out on top.
+              // Phase 2 (0.36..0.48): solid black cinema beat.
+              // Phase 3 (0.48..1.00): dissolve black out into playing film.
+              final double blackOpacity = t < 0.36
+                  ? 0.58 + 0.42 * Curves.easeInOut.transform(t / 0.36)
                   : t < 0.48
                   ? 1.0
                   : 1.0 - Curves.easeOutCubic.transform((t - 0.48) / 0.52);
-              return ColoredBox(
-                color: AppColors.black.withValues(
-                  alpha: blackOpacity.clamp(0.0, 1.0),
-                ),
-                child: const SizedBox.expand(),
+              final double loaderOpacity = t < 0.36
+                  ? 1.0 - Curves.easeInOut.transform(t / 0.36)
+                  : 0.0;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  ColoredBox(
+                    color: AppColors.black.withValues(
+                      alpha: blackOpacity.clamp(0.0, 1.0),
+                    ),
+                    child: const SizedBox.expand(),
+                  ),
+                  if (t < 0.36 && closingLoader != null)
+                    Opacity(
+                      opacity: loaderOpacity.clamp(0.0, 1.0),
+                      child: _BeforePlayback(
+                        state: closingLoader,
+                        movie: widget.movie,
+                        commands: widget.commands,
+                      ),
+                    ),
+                ],
               );
             },
           ),

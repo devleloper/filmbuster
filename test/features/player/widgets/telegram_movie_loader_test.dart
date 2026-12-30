@@ -36,6 +36,15 @@ void main() {
     ),
   ];
 
+  const mixedLengthFacts = [
+    MovieFact(text: 'Short fact that fits cleanly on phones.', source: 'imdb'),
+    MovieFact(
+      text:
+          'A much longer production trivia sentence intended for desktop and web layouts where ample horizontal width keeps every detail comfortably readable without truncation.',
+      source: 'wikipedia',
+    ),
+  ];
+
   for (final (name, size) in const [
     ('iOS portrait', Size(390, 844)),
     ('iOS landscape', Size(844, 390)),
@@ -73,6 +82,71 @@ void main() {
       },
     );
   }
+
+  test('selectFactsForViewport filters long facts on phones only', () {
+    final portrait = TelegramMovieLoader.selectFactsForViewport(
+      mixedLengthFacts,
+      isCompactPhone: true,
+      isShortLandscape: false,
+    );
+    expect(portrait, [mixedLengthFacts[0]]);
+
+    final landscape = TelegramMovieLoader.selectFactsForViewport(
+      mixedLengthFacts,
+      isCompactPhone: false,
+      isShortLandscape: true,
+    );
+    expect(landscape, [mixedLengthFacts[0]]);
+
+    final desktop = TelegramMovieLoader.selectFactsForViewport(
+      mixedLengthFacts,
+      isCompactPhone: false,
+      isShortLandscape: false,
+    );
+    expect(desktop, mixedLengthFacts);
+  });
+
+  testWidgets(
+    'TelegramMovieLoader shows long facts on desktop, short on phone',
+    (tester) async {
+      useViewSize(tester, const Size(390, 844));
+      await tester.pumpWidget(
+        inApp(
+          const TelegramMovieLoader(
+            animationAsset: 'assets/animations/cat.json',
+            stage: PlayerLoadingStage.connecting,
+            progress: 0.28,
+            facts: mixedLengthFacts,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text(mixedLengthFacts[0].text), findsOneWidget);
+      expect(find.text(mixedLengthFacts[1].text), findsNothing);
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(find.text(mixedLengthFacts[0].text), findsOneWidget);
+      await unmountApp(tester);
+
+      useViewSize(tester, const Size(1440, 900));
+      await tester.pumpWidget(
+        inApp(
+          const TelegramMovieLoader(
+            animationAsset: 'assets/animations/cat.json',
+            stage: PlayerLoadingStage.connecting,
+            progress: 0.28,
+            facts: mixedLengthFacts,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text(mixedLengthFacts[0].text), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(find.text(mixedLengthFacts[1].text), findsOneWidget);
+      await unmountApp(tester);
+    },
+  );
 
   testWidgets('PlayerLayout runs dip-to-black curtain when loading completes', (
     tester,

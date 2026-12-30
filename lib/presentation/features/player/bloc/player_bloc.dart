@@ -430,6 +430,7 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     bool failLoadingOnError = true,
     int maxNotReadyRetries = 3,
   }) async {
+    var waitCount = 0;
     final result = await _sessions.open(
       startAt: startAt,
       maxBitrate: maxBitrate ?? state.maxBitrate,
@@ -437,14 +438,18 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
       maxNotReadyRetries: maxNotReadyRetries,
       onWaiting: (wait) {
         if (_isGone) return;
+        waitCount++;
         final isFile = wait == PlayerWait.fileReady;
+        final stepped = isFile
+            ? (0.40 + waitCount * 0.08).clamp(0.40, 0.66)
+            : (0.30 + waitCount * 0.06).clamp(0.30, 0.48);
         emit(
           state.copyWith(
             waiting: wait,
             loadingStage: isFile
                 ? PlayerLoadingStage.preparing
                 : PlayerLoadingStage.connecting,
-            loadingProgress: isFile ? 0.52 : 0.36,
+            loadingProgress: math.max(state.loadingProgress, stepped),
           ),
         );
       },
@@ -545,7 +550,27 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     }
 
     final firstFrames =
-        state.loading && status.hasStarted && state.currentSource != null;
+        state.loading &&
+        status.hasStarted &&
+        !status.buffering &&
+        state.currentSource != null;
+    double? nextLoadingProgress;
+    if (firstFrames) {
+      nextLoadingProgress = 1.0;
+    } else if (state.loading && state.currentSource != null) {
+      final bufferedAheadMs = (status.buffer - _reachedPosition).inMilliseconds;
+      var liveProgress = state.loadingProgress;
+      if (bufferedAheadMs > 0) {
+        final bufFraction = (bufferedAheadMs / 3000.0).clamp(0.0, 1.0);
+        liveProgress = math.max(liveProgress, 0.76 + bufFraction * 0.19);
+      }
+      if (status.hasStarted && status.buffering) {
+        liveProgress = math.max(liveProgress, 0.90);
+      }
+      if (liveProgress > state.loadingProgress + 0.005) {
+        nextLoadingProgress = liveProgress;
+      }
+    }
     if (!_isReached(status)) {
       status = status.copyWith(position: _reachedPosition);
     }
@@ -565,8 +590,8 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
         engineGeneration: _engine.generation,
         loading: firstFrames ? false : null,
         loadingStage: firstFrames ? PlayerLoadingStage.ready : null,
-        loadingProgress: firstFrames ? 1.0 : null,
-        clearWaiting: firstFrames || status.playing,
+        loadingProgress: nextLoadingProgress,
+        clearWaiting: firstFrames || (status.playing && !status.buffering),
         clearPendingSeekTarget: landed,
       ),
     );
