@@ -21,21 +21,23 @@ class FilmFacts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final compact = ResponsiveLayout.of(context).isCompact;
+    final layout = ResponsiveLayout.of(context);
+    final compact = layout.isCompact;
+    final posterSize = posterSizeFor(layout);
     return Row(
-      crossAxisAlignment: compact
-          ? CrossAxisAlignment.end
-          : CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
       spacing: compact ? 20 : AppSpacing.xxxl,
       children: [
         _Poster(detail: detail),
         Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(
-              top: compact ? 0 : AppSpacing.sm,
-              bottom: compact ? AppSpacing.xxxs : 0,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: posterSize.height),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                vertical: compact ? AppSpacing.xxxs : AppSpacing.xxs,
+              ),
+              child: _texts(context, compact: compact),
             ),
-            child: _texts(context, compact: compact),
           ),
         ),
       ],
@@ -45,34 +47,55 @@ class FilmFacts extends StatelessWidget {
   Widget _texts(BuildContext context, {required bool compact}) {
     final l10n = context.l10n;
     final style = compact ? AppTextStyles.meta : AppTextStyles.factsSmall;
+    final hasYearOrRuntime =
+        (detail.releaseDate != null && detail.releaseDate!.isNotEmpty) ||
+        (detail.runtime != null && detail.runtime! > 0);
+    final hasMetaRow = hasYearOrRuntime || detail.voteAverage != null;
+    final hasGenres = detail.genres.isNotEmpty;
+    final hasInfo = hasMetaRow || hasGenres;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      mainAxisSize: MainAxisSize.min,
       children: [
         TitleArtworkView(
           title: detail.title,
           artwork: detail.titleLogo,
           compact: compact,
-          fallbackSize: compact ? 42 : 76,
-          fallbackMinSize: compact ? 26 : 48,
+          fallbackSize: compact ? 40 : 72,
+          fallbackMinSize: compact ? 24 : 46,
         ),
-        SizedBox(height: compact ? 9 : 14),
-        Wrap(
-          spacing: AppSpacing.lg,
-          runSpacing: AppSpacing.xxs,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            MetaLine.of(detail.toSummary(), l10n, style: style),
-            if (detail.voteAverage case final rating?)
-              RatingLabel(rating: rating, style: style),
-          ],
-        ),
-        SizedBox(height: compact ? AppSpacing.xxs : AppSpacing.xs),
-        MetaLine(
-          (compact ? detail.genres.take(1) : detail.genres)
-              .map(l10n.genre)
-              .toList(),
-          style: style.copyWith(color: AppColors.textOnStill),
-        ),
+        if (hasInfo) ...[
+          SizedBox(height: compact ? AppSpacing.md : AppSpacing.xl),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (hasMetaRow)
+                Wrap(
+                  spacing: AppSpacing.lg,
+                  runSpacing: AppSpacing.xxs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (hasYearOrRuntime)
+                      MetaLine.of(detail.toSummary(), l10n, style: style),
+                    if (detail.voteAverage case final rating?)
+                      RatingLabel(rating: rating, style: style),
+                  ],
+                ),
+              if (hasMetaRow && hasGenres)
+                SizedBox(height: compact ? AppSpacing.xs : AppSpacing.sm),
+              if (hasGenres)
+                MetaLine(
+                  (compact ? detail.genres.take(1) : detail.genres)
+                      .map(l10n.genre)
+                      .toList(),
+                  style: style.copyWith(color: AppColors.textOnStill),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }

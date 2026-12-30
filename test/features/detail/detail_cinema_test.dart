@@ -153,11 +153,11 @@ void main() {
     );
 
     test(
-      'fetches Where to watch in Cinema mode when no playable sources exist',
+      'fetches Where to watch in Cinema mode even when playable sources exist',
       () async {
         when(
           () => sourcesRepo.getSources(550),
-        ).thenAnswer((_) async => const MovieSourceList());
+        ).thenAnswer((_) async => MovieSourceList(results: [_directSource]));
         when(
           () => cinema.getWatchProviders(550, region: 'US'),
         ).thenAnswer((_) async => _watchProviders);
@@ -336,7 +336,7 @@ void main() {
 
   group('WhereToWatchSection', () {
     testWidgets(
-      'renders provider groups, TMDB link, JustWatch credit, and filterable region sheet',
+      'renders clickable provider icons, hides TMDB link, keeps JustWatch credit, and opens filterable region sheet',
       (tester) async {
         usePhoneView(tester);
         String? pickedRegion;
@@ -347,6 +347,7 @@ void main() {
               child: WhereToWatchSection(
                 status: WatchProvidersLoaded(_watchProviders),
                 region: 'US',
+                movieTitle: 'Example Film',
                 onRegionChanged: (r) => pickedRegion = r,
                 onRetry: () {},
               ),
@@ -361,8 +362,9 @@ void main() {
         expect(find.text('With ads'), findsOneWidget);
         expect(find.text('Rent'), findsOneWidget);
         expect(find.text('Buy'), findsOneWidget);
-        expect(find.text('See all options on TMDB'), findsOneWidget);
+        expect(find.text('See all options on TMDB'), findsNothing);
         expect(find.text('Availability data by JustWatch'), findsOneWidget);
+        expect(find.bySemanticsLabel('StreamFlix'), findsOneWidget);
 
         await tester.tap(find.text('Region: US'));
         await tester.pumpAndSettle();

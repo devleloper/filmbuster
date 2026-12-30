@@ -182,7 +182,8 @@ void main() {
     expect(find.text('Где посмотреть'), findsOneWidget);
     expect(find.text('Регион: RU'), findsOneWidget);
     expect(find.text('Подписка'), findsOneWidget);
-    expect(find.text('Все варианты на TMDB'), findsOneWidget);
+    expect(find.text('Все варианты на TMDB'), findsNothing);
+    expect(find.bySemanticsLabel('Kino'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

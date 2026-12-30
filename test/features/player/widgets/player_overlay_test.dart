@@ -13,6 +13,7 @@ import 'package:filmbuster/presentation/theme/app_theme.dart';
 import 'package:filmbuster/presentation/widgets/app_focusable.dart';
 import 'package:filmbuster/presentation/widgets/app_slider.dart';
 import 'package:filmbuster/presentation/widgets/glass_sheet.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -959,5 +960,37 @@ void main() {
       expect(_showControlsButton, findsNothing);
       _expectLabelledButtons();
     });
+
+    testWidgets(
+      'tap to hide suppresses synthetic zero-delta and post-tap hover',
+      (tester) async {
+        await _pumpPlayer(tester);
+        final target = _emptyVideoArea(tester);
+
+        await tester.tapAt(target);
+        await tester.pump();
+        expect(_showControlsButton, findsOne);
+
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: target);
+        addTearDown(mouse.removePointer);
+        // Zero-delta hover right after tap must not reveal controls.
+        await mouse.moveTo(target);
+        await tester.pump();
+        expect(_showControlsButton, findsOne);
+
+        // Moving mouse while inside post-tap suppression window must not flicker.
+        await mouse.moveBy(const Offset(12, 8));
+        await tester.pump(AppDurations.playerPanel);
+        expect(_showControlsButton, findsOne);
+
+        // Once suppression expires, a real mouse move reveals controls again.
+        await tester.pump(AppDurations.hoverSuppressAfterTap);
+        await mouse.moveBy(const Offset(12, 8));
+        await tester.pump();
+        await waitForControls(tester);
+        expect(_showControlsButton, findsNothing);
+      },
+    );
   });
 }

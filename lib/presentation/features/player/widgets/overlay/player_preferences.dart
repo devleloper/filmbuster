@@ -37,7 +37,7 @@ class PlayerPreferences extends StatelessWidget {
   /// fit inside an upright phone pill without horizontal clipping.
   final bool compact;
 
-  static const double _compactButtonSize = 42;
+  static const double _compactButtonSize = 38;
   static const double _compactIconSize = 22;
 
   Future<void> _open(BuildContext context, String title, Widget menu) async {
@@ -54,9 +54,9 @@ class PlayerPreferences extends StatelessWidget {
     final iconSize = compact ? _compactIconSize : AppSizes.iconMd;
     return Row(
       mainAxisSize: MainAxisSize.min,
-      spacing: compact ? AppSpacing.xxxs : AppSpacing.sm,
+      spacing: compact ? 0 : AppSpacing.sm,
       children: [
-        if (data.hasQualityChoice)
+        if (data.hasQualityChoice) ...[
           _QualityChip(
             compact: compact,
             label: data.supportsBitrateCap
@@ -79,6 +79,8 @@ class PlayerPreferences extends StatelessWidget {
                     ),
             ),
           ),
+          if (compact) const SizedBox(width: AppSpacing.xxs),
+        ],
         if (tracks.subtitles.isNotEmpty)
           PlayerButton(
             key: subtitlesKey,
@@ -164,7 +166,7 @@ class _QualityChip extends StatelessWidget {
   final bool compact;
 
   static const double _minWidth = 76;
-  static const double _compactMinWidth = 64;
+  static const double _compactMinWidth = 58;
   static const double _visibleHeight = 44;
 
   @override
@@ -182,9 +184,7 @@ class _QualityChip extends StatelessWidget {
           ),
           // Two transparent strips complete the 48 dp target.
           margin: const EdgeInsets.symmetric(vertical: AppSpacing.xxxs),
-          padding: EdgeInsets.symmetric(
-            horizontal: compact ? AppSpacing.xs : 10,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
             color: state.hovered || state.pressed
                 ? AppColors.borderStrong

@@ -98,6 +98,7 @@ flutter:
     - assets/demo/catalog.json
     - assets/demo/images/
     - assets/animations/
+    - assets/providers/
 
 # Icons for Android and the web (run: dart run flutter_launcher_icons). iOS and
 # macOS build theirs from assets/brand/AppIcon.icon, which Icon Composer edits.

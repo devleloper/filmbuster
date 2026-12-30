@@ -111,4 +111,23 @@ void main() {
 
     expect(find.text(title), findsOneWidget);
   });
+
+  for (final window in [referencePhone, _desktop]) {
+    testWidgets(
+      'pins title to top of poster and info block to bottom at ${window.width.toInt()}x${window.height.toInt()}',
+      (tester) async {
+        useViewSize(tester, window);
+        await tester.pumpWidget(inApp(const FilmFacts(detail: _sintel)));
+
+        final poster = tester.getRect(find.byType(NoPosterPlaceholder));
+        final title = tester.getRect(find.text('Sintel'));
+        final meta = tester.getRect(find.textContaining('2010'));
+        final genres = tester.getRect(find.textContaining('Animation'));
+
+        expect(title.top - poster.top, inInclusiveRange(-2, 6));
+        expect(poster.bottom - genres.bottom, inInclusiveRange(-2, 6));
+        expect(meta.top - title.bottom, greaterThanOrEqualTo(12));
+      },
+    );
+  }
 }

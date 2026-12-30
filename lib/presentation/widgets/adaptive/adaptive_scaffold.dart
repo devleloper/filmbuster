@@ -60,7 +60,7 @@ class AdaptiveScaffold extends StatelessWidget {
   }
 }
 
-class _TouchScaffold extends StatelessWidget {
+class _TouchScaffold extends StatefulWidget {
   const _TouchScaffold({
     required this.body,
     required this.currentTab,
@@ -80,13 +80,73 @@ class _TouchScaffold extends StatelessWidget {
 
   /// Keeps the bar off the very edge on devices without a home indicator.
   static const double _minBarOffset = 28;
+  static const double _minimizedMinOffset = 10;
 
   static double _barOffset(double safeBottom) =>
       math.max(_minBarOffset, safeBottom + _barMargin);
 
+  static double _minimizedBarOffset(double safeBottom) =>
+      math.max(_minimizedMinOffset, safeBottom + AppSpacing.xxs);
+
   static EdgeInsets _clearOfBar(EdgeInsets system) => system.copyWith(
     bottom: _barOffset(system.bottom) + GlassNavBar.barHeight + AppSpacing.lg,
   );
+
+  @override
+  State<_TouchScaffold> createState() => _TouchScaffoldState();
+}
+
+class _TouchScaffoldState extends State<_TouchScaffold> {
+  static const double _expandTopPixels = 16;
+  static const double _minimizeThreshold = 24;
+  static const double _expandThreshold = 20;
+
+  bool _minimized = false;
+  double _downAccum = 0;
+  double _upAccum = 0;
+
+  void _setMinimized(bool value) {
+    if (_minimized == value) return;
+    setState(() => _minimized = value);
+  }
+
+  void _resetScroll() {
+    _downAccum = 0;
+    _upAccum = 0;
+    _setMinimized(false);
+  }
+
+  @override
+  void didUpdateWidget(_TouchScaffold oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentTab != widget.currentTab) {
+      _resetScroll();
+    }
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical) return false;
+    if (notification is! ScrollUpdateNotification) return false;
+    if (notification.metrics.pixels <= _expandTopPixels) {
+      _resetScroll();
+      return false;
+    }
+    final delta = notification.scrollDelta ?? 0;
+    if (delta > 0) {
+      _downAccum += delta;
+      _upAccum = 0;
+      if (_downAccum >= _minimizeThreshold) {
+        _setMinimized(true);
+      }
+    } else if (delta < 0) {
+      _upAccum += -delta;
+      _downAccum = 0;
+      if (_upAccum >= _expandThreshold) {
+        _setMinimized(false);
+      }
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,20 +158,34 @@ class _TouchScaffold extends StatelessWidget {
         child: Stack(
           children: [
             Positioned.fill(
-              child: _ShellBody(reserve: _clearOfBar, child: body),
+              child: NotificationListener<ScrollNotification>(
+                onNotification: _onScroll,
+                child: _ShellBody(
+                  reserve: _TouchScaffold._clearOfBar,
+                  child: widget.body,
+                ),
+              ),
             ),
-            Positioned(
-              left: _sideMargin,
-              right: _sideMargin,
-              bottom: _barOffset(bottomInset),
+            AnimatedPositioned(
+              duration: AppDurations.medium,
+              curve: Curves.easeOutCubic,
+              left: _TouchScaffold._sideMargin,
+              right: _TouchScaffold._sideMargin,
+              bottom: _minimized
+                  ? _TouchScaffold._minimizedBarOffset(bottomInset)
+                  : _TouchScaffold._barOffset(bottomInset),
               child: Center(
                 child: FocusTraversalOrder(
                   order: const NumericFocusOrder(0),
                   child: FocusTraversalGroup(
                     child: GlassNavBar(
-                      currentTab: currentTab,
-                      onTap: onTap,
-                      tabs: tabs,
+                      currentTab: widget.currentTab,
+                      minimized: _minimized,
+                      onTap: (tab) {
+                        _resetScroll();
+                        widget.onTap(tab);
+                      },
+                      tabs: widget.tabs,
                     ),
                   ),
                 ),

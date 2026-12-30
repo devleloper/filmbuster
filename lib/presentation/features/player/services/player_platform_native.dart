@@ -50,6 +50,12 @@ Stream<bool> get fullscreenChanges =>
     ? _windowFullscreenChannel.receiveBroadcastStream().cast<bool>()
     : const Stream.empty();
 
+/// Mobile web orientation stream (native phones use WidgetsBindingObserver).
+Stream<bool> get deviceLandscapeChanges => const Stream.empty();
+
+/// No-op on native platforms.
+Future<bool> enterAutoWebFullscreen() async => false;
+
 /// Whether fullscreen gives the video more room than a [window] of this size
 /// has: a phone held upright turns on its side, while on one that lies on its
 /// side already and on a tablet the app has the whole screen as it is.

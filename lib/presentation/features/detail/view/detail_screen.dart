@@ -39,6 +39,11 @@ class DetailScreen extends StatelessWidget {
         ? getIt<AppSettingsController>()
         : null;
 
+    final langCode =
+        settingsController?.locale?.languageCode ??
+        Localizations.maybeLocaleOf(context)?.languageCode;
+    final initialRegion = langCode == 'ru' ? 'RU' : 'US';
+
     return BlocProvider(
       create: (_) => DetailCubit(
         getIt(),
@@ -48,6 +53,7 @@ class DetailScreen extends StatelessWidget {
         cinemaRepository: cinemaRepository,
         preferences: preferences,
         mode: modeController?.mode ?? AppMode.demo,
+        initialRegion: initialRegion,
       )..load(),
       child: settingsController == null
           ? const DetailLayout()

@@ -80,4 +80,12 @@ abstract final class AppDurations {
 
   /// Glide window when the loading progress bar advances to a new stage.
   static const Duration loaderProgressGlide = Duration(milliseconds: 420);
+
+  /// Suppresses synthetic browser mouse hover events emitted right after a tap
+  /// hides player controls so the overlay never flashes back on.
+  static const Duration hoverSuppressAfterTap = Duration(milliseconds: 450);
+
+  /// Delay before unlocking preferred orientations after a manual fullscreen
+  /// exit in landscape so physical rotations work again cleanly.
+  static const Duration orientationUnlockDelay = Duration(milliseconds: 600);
 }

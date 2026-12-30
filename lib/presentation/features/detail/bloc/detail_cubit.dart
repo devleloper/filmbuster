@@ -87,9 +87,7 @@ class DetailCubit extends Cubit<DetailState> {
     final status = await sourcesFuture;
     _emitSources(generation, status);
 
-    if (status is SourcesLoaded &&
-        status.playable.isEmpty &&
-        _cinemaRepository != null) {
+    if (_cinemaRepository != null) {
       await _loadWatchProviders(generation);
     }
   }
@@ -100,11 +98,6 @@ class DetailCubit extends Cubit<DetailState> {
     _emitSources(generation, const SourcesLoading());
     final status = await _fetchSources();
     _emitSources(generation, status);
-    if (status is SourcesLoaded &&
-        status.playable.isEmpty &&
-        _cinemaRepository != null) {
-      await _loadWatchProviders(generation);
-    }
   }
 
   Future<void> retryWatchProviders() async {

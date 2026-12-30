@@ -8,21 +8,26 @@ class WatchProviderEntry extends Equatable {
     required this.providerId,
     required this.name,
     this.logoPath,
+    this.url,
   });
 
   final int providerId;
   final String name;
   final String? logoPath;
+  final Uri? url;
 
-  factory WatchProviderEntry.fromJson(Map<String, dynamic> json) =>
-      WatchProviderEntry(
-        providerId: (json['providerId'] as num).toInt(),
-        name: json['name'] as String,
-        logoPath: json['logoPath'] as String?,
-      );
+  factory WatchProviderEntry.fromJson(Map<String, dynamic> json) {
+    final rawUrl = json['url'] as String?;
+    return WatchProviderEntry(
+      providerId: (json['providerId'] as num).toInt(),
+      name: json['name'] as String,
+      logoPath: json['logoPath'] as String?,
+      url: rawUrl == null || rawUrl.isEmpty ? null : parseAbsoluteUrl(rawUrl),
+    );
+  }
 
   @override
-  List<Object?> get props => [providerId, name, logoPath];
+  List<Object?> get props => [providerId, name, logoPath, url];
 }
 
 /// Legal watch-provider availability for one movie in a region.
