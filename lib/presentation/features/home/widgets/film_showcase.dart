@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart' show Icons, Theme;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -32,6 +33,7 @@ class FilmShowcase extends StatefulWidget {
     required this.header,
     required this.onMovieTap,
     this.autoplay = true,
+    this.overscroll,
   }) : assert(movies.length > 0);
 
   final List<TmdbMovie> movies;
@@ -40,6 +42,10 @@ class FilmShowcase extends StatefulWidget {
   final Widget header;
   final ValueChanged<TmdbMovie> onMovieTap;
   final bool autoplay;
+
+  /// Live pull-down overscroll distance so the hero backdrop stays pinned to
+  /// the top edge of the viewport without detaching during bounce.
+  final ValueListenable<double>? overscroll;
 
   @override
   State<FilmShowcase> createState() => _FilmShowcaseState();
@@ -209,19 +215,44 @@ class _FilmShowcaseState extends State<FilmShowcase>
           : null,
       onHorizontalDragCancel: canDrag ? _cancelDrag : null,
       child: Stack(
-        // The still reaches a little under the first shelf.
+        // The still reaches a little under the first shelf and pins above y=0
+        // during pull-down overscroll.
         clipBehavior: Clip.none,
         children: [
-          Positioned(
-            top: 0,
-            child: FilmStill(
-              size: stillSize,
-              picture: AnimatedBuilder(
-                animation: _position,
-                builder: (context, _) => _pictures(stillSize),
+          if (widget.overscroll case final overscroll?)
+            ValueListenableBuilder<double>(
+              valueListenable: overscroll,
+              builder: (context, pull, child) {
+                final pinnedSize = Size(
+                  layout.size.width,
+                  metrics.stillHeight + pull,
+                );
+                return Positioned(
+                  top: -pull,
+                  left: 0,
+                  right: 0,
+                  height: pinnedSize.height,
+                  child: FilmStill(
+                    size: pinnedSize,
+                    picture: AnimatedBuilder(
+                      animation: _position,
+                      builder: (context, _) => _pictures(pinnedSize),
+                    ),
+                  ),
+                );
+              },
+            )
+          else
+            Positioned(
+              top: 0,
+              child: FilmStill(
+                size: stillSize,
+                picture: AnimatedBuilder(
+                  animation: _position,
+                  builder: (context, _) => _pictures(stillSize),
+                ),
               ),
             ),
-          ),
           ConstrainedBox(
             constraints: BoxConstraints(
               minHeight: metrics.height,

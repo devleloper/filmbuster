@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:ui' show Size;
 
 import '../../../../domain/models/playback_session.dart';
@@ -17,7 +18,10 @@ external JSAny? get _pictureInPictureElement;
 external JSPromise<JSAny?> _exitPictureInPicture();
 
 @JS('document.querySelector')
-external _JsVideoElement? _querySelector(JSString selector);
+external JSObject? _querySelector(JSString selector);
+
+@JS('document.createElement')
+external JSObject _createElement(JSString tag);
 
 extension type _JsVideoElement._(JSObject _) implements JSObject {
   external JSPromise<JSAny?> requestPictureInPicture();
@@ -51,26 +55,189 @@ external void _addDocumentListener(JSString type, JSFunction listener);
 @JS('document.removeEventListener')
 external void _removeDocumentListener(JSString type, JSFunction listener);
 
-/// Whether fullscreen gives the video more room than the page has. Safari on
-/// an iPhone has no fullscreen for a page.
-bool fullscreenEnlarges(Size window) => _fullscreenEnabled?.toDart ?? false;
+bool _supportsNativeVideoFullscreen() {
+  final video = _querySelector('video'.toJS);
+  if (video == null) return false;
+  final prop = video.getProperty<JSAny?>('webkitEnterFullscreen'.toJS);
+  if (prop != null && prop.isA<JSFunction>()) return true;
+  final sup = video.getProperty<JSBoolean?>('webkitSupportsFullscreen'.toJS);
+  return sup?.toDart ?? false;
+}
 
-/// Reports when the page enters or leaves fullscreen, whoever asked for it,
-/// and when the browser refuses to enter it.
+/// Whether fullscreen gives the video more room than the page has. On iOS
+/// Safari, standard page fullscreen is absent, so we use native AVPlayer video
+/// fullscreen (`webkitEnterFullscreen`) when supported.
+bool fullscreenEnlarges(Size window) =>
+    (_fullscreenEnabled?.toDart ?? false) || _supportsNativeVideoFullscreen();
+
+/// Attempts native iOS Safari `<video>.webkitEnterFullscreen()`. Returns true
+/// if handled natively; false when standard document fullscreen should be used.
+Future<bool> enterWebFullscreen() async {
+  if (_fullscreenEnabled?.toDart ?? false) {
+    return false;
+  }
+  final video = _querySelector('video'.toJS);
+  if (video != null) {
+    final fn = video.getProperty<JSAny?>('webkitEnterFullscreen'.toJS);
+    if (fn != null && fn.isA<JSFunction>()) {
+      try {
+        video.setProperty('x-webkit-airplay'.toJS, 'allow'.toJS);
+        video.callMethod<JSAny?>('webkitEnterFullscreen'.toJS);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+  }
+  return false;
+}
+
+/// Exits native iOS video fullscreen when active. Returns true if standard
+/// document fullscreen also needs to exit.
+Future<bool> exitWebFullscreen() async {
+  final video = _querySelector('video'.toJS);
+  if (video != null) {
+    final fn = video.getProperty<JSAny?>('webkitExitFullscreen'.toJS);
+    if (fn != null && fn.isA<JSFunction>()) {
+      try {
+        video.callMethod<JSAny?>('webkitExitFullscreen'.toJS);
+      } catch (_) {
+        // Ignore if not currently in webkit fullscreen.
+      }
+    }
+  }
+  return _fullscreenElement != null;
+}
+
+/// Whether the browser exposes the Apple AirPlay target picker.
+bool isAirPlaySupported() {
+  final video = _querySelector('video'.toJS);
+  if (video != null) {
+    final picker = video.getProperty<JSAny?>(
+      'webkitShowPlaybackTargetPicker'.toJS,
+    );
+    if (picker != null && picker.isA<JSFunction>()) return true;
+  }
+  final evt = globalContext.getProperty<JSAny?>(
+    'WebKitPlaybackTargetAvailabilityEvent'.toJS,
+  );
+  return evt != null;
+}
+
+/// Enables AirPlay attributes on the active `<video>` and opens the native
+/// Apple AirPlay picker sheet.
+Future<bool> openAirPlayPicker() async {
+  final video = _querySelector('video'.toJS);
+  if (video == null) return false;
+  try {
+    video.callMethod<JSAny?>(
+      'setAttribute'.toJS,
+      'x-webkit-airplay'.toJS,
+      'allow'.toJS,
+    );
+    video.callMethod<JSAny?>('setAttribute'.toJS, 'airplay'.toJS, 'allow'.toJS);
+    video.setProperty('disableRemotePlayback'.toJS, false.toJS);
+    final fn = video.getProperty<JSAny?>('webkitShowPlaybackTargetPicker'.toJS);
+    if (fn != null && fn.isA<JSFunction>()) {
+      video.callMethod<JSAny?>('webkitShowPlaybackTargetPicker'.toJS);
+      return true;
+    }
+  } catch (_) {
+    return false;
+  }
+  return false;
+}
+
+/// Configures the active `<video>` DOM element for Apple Safari / AirPlay
+/// playback and mirrors external WebVTT `<track>` elements so native iOS
+/// fullscreen and Apple TV AirPlay display subtitles cleanly.
+void configureWebVideoForApple(
+  List<({String url, String label, String lang})> subtitles,
+) {
+  final video = _querySelector('video'.toJS);
+  if (video == null) return;
+  try {
+    video.callMethod<JSAny?>(
+      'setAttribute'.toJS,
+      'x-webkit-airplay'.toJS,
+      'allow'.toJS,
+    );
+    video.callMethod<JSAny?>('setAttribute'.toJS, 'airplay'.toJS, 'allow'.toJS);
+    video.callMethod<JSAny?>('setAttribute'.toJS, 'playsinline'.toJS, ''.toJS);
+    video.setProperty('disableRemotePlayback'.toJS, false.toJS);
+
+    // Replace previously injected Filmbuster subtitle tracks cleanly.
+    final oldTracks = video.callMethod<JSObject?>(
+      'querySelectorAll'.toJS,
+      'track[data-fb-sub="1"]'.toJS,
+    );
+    if (oldTracks != null) {
+      final len =
+          oldTracks.getProperty<JSNumber?>('length'.toJS)?.toDartInt ?? 0;
+      for (var i = len - 1; i >= 0; i--) {
+        final node = oldTracks.callMethod<JSObject?>('item'.toJS, i.toJS);
+        node?.callMethod<JSAny?>('remove'.toJS);
+      }
+    }
+    for (final sub in subtitles) {
+      final track = _createElement('track'.toJS);
+      track.callMethod<JSAny?>(
+        'setAttribute'.toJS,
+        'data-fb-sub'.toJS,
+        '1'.toJS,
+      );
+      track.callMethod<JSAny?>(
+        'setAttribute'.toJS,
+        'kind'.toJS,
+        'subtitles'.toJS,
+      );
+      track.callMethod<JSAny?>('setAttribute'.toJS, 'src'.toJS, sub.url.toJS);
+      track.callMethod<JSAny?>(
+        'setAttribute'.toJS,
+        'label'.toJS,
+        sub.label.toJS,
+      );
+      track.callMethod<JSAny?>(
+        'setAttribute'.toJS,
+        'srclang'.toJS,
+        sub.lang.toJS,
+      );
+      video.callMethod<JSAny?>('appendChild'.toJS, track);
+    }
+  } catch (_) {
+    // Non-fatal: playback proceeds without extra DOM track metadata.
+  }
+}
+
+/// Reports when the page or native iOS video enters or leaves fullscreen.
 Stream<bool> get fullscreenChanges {
   late final StreamController<bool> changes;
-  final types = ['fullscreenchange'.toJS, 'fullscreenerror'.toJS];
-  final listener = ((JSAny? _) => changes.add(_fullscreenElement != null)).toJS;
+  final docTypes = ['fullscreenchange'.toJS, 'fullscreenerror'.toJS];
+  final listener = ((JSAny? _) {
+    final video = _querySelector('video'.toJS);
+    final webkitFull =
+        video
+            ?.getProperty<JSBoolean?>('webkitDisplayingFullscreen'.toJS)
+            ?.toDart ??
+        false;
+    changes.add(_fullscreenElement != null || webkitFull);
+  }).toJS;
+  final beginListener = ((JSAny? _) => changes.add(true)).toJS;
+  final endListener = ((JSAny? _) => changes.add(false)).toJS;
   changes = StreamController(
     onListen: () {
-      for (final type in types) {
+      for (final type in docTypes) {
         _addDocumentListener(type, listener);
       }
+      _addDocumentListener('webkitbeginfullscreen'.toJS, beginListener);
+      _addDocumentListener('webkitendfullscreen'.toJS, endListener);
     },
     onCancel: () {
-      for (final type in types) {
+      for (final type in docTypes) {
         _removeDocumentListener(type, listener);
       }
+      _removeDocumentListener('webkitbeginfullscreen'.toJS, beginListener);
+      _removeDocumentListener('webkitendfullscreen'.toJS, endListener);
       unawaited(changes.close());
     },
   );
@@ -87,7 +254,7 @@ Future<bool> togglePictureInPicture() async {
     }
     final video = _querySelector('video'.toJS);
     if (video == null) return false;
-    await video.requestPictureInPicture().toDart;
+    await (video as _JsVideoElement).requestPictureInPicture().toDart;
     return true;
   } catch (_) {
     return false;

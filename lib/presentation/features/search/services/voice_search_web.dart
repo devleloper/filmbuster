@@ -188,9 +188,15 @@ class WebVoiceSearchEngine implements VoiceSearchEngine {
       rec.callMethod<JSAny?>('start'.toJS);
     } catch (error) {
       _terminalEmitted = true;
+      final msg = error.toString().toLowerCase();
+      // Safari/iOS may block async start() outside a direct tap gesture; drop
+      // to idle so the user can tap the mic button directly to begin cleanly.
+      final status = msg.contains('not-allowed') || msg.contains('notallowed')
+          ? VoiceSearchStatus.idle
+          : VoiceSearchStatus.error;
       _emit(
         VoiceSearchSnapshot(
-          status: VoiceSearchStatus.error,
+          status: status,
           locale: locale,
           errorMessage: error.toString(),
         ),

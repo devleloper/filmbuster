@@ -131,7 +131,16 @@ class _PlayerOverlayState extends State<PlayerOverlay>
 
   void _seekBy(int seconds, {bool revealControls = true}) {
     widget.commands.seekBy(seconds);
-    setState(() => _indicatedSeconds = seconds);
+    setState(() {
+      final current = _indicatedSeconds;
+      if (current != null &&
+          (current.sign == seconds.sign) &&
+          seconds.abs() >= skipSeconds) {
+        _indicatedSeconds = current + seconds;
+      } else {
+        _indicatedSeconds = seconds;
+      }
+    });
     if (revealControls) _visibility.show();
   }
 
@@ -165,7 +174,7 @@ class _PlayerOverlayState extends State<PlayerOverlay>
 
   void _onSurfaceDoubleTap(Offset position) {
     final onLeftHalf = position.dx < MediaQuery.sizeOf(context).width / 2;
-    _seekBy(onLeftHalf ? -skipSeconds : skipSeconds);
+    _seekBy(onLeftHalf ? -skipSeconds : skipSeconds, revealControls: false);
   }
 
   // The panel's height depends on breakpoint, orientation, text scale and
@@ -240,6 +249,7 @@ class _PlayerOverlayState extends State<PlayerOverlay>
               onTap: _onSurfaceTap,
               onDoubleTap: _onSurfaceDoubleTap,
               onPinch: _controlCommands.setFillsScreen,
+              delaySingleTap: !_visibility.visible,
               child: controlsGone
                   ? Stack(fit: StackFit.expand, children: [?indicator])
                   : FadeTransition(
@@ -407,4 +417,10 @@ class _ControlCommands implements PlayerCommands {
 
   @override
   void enterPip() => _player().enterPip();
+
+  @override
+  void toggleAmbientBlur() => _player().toggleAmbientBlur();
+
+  @override
+  void openAirPlay() => _player().openAirPlay();
 }

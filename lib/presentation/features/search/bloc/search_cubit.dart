@@ -103,7 +103,13 @@ class SearchCubit extends Cubit<SearchState> {
     final cancelToken = SearchCancelToken();
     _activeCancel = cancelToken;
 
-    emit(const SearchLoading());
+    final keepShowingResults =
+        !recordHistory &&
+        state is SearchSuccess &&
+        (state as SearchSuccess).results.isNotEmpty;
+    if (!keepShowingResults) {
+      emit(const SearchLoading());
+    }
     try {
       var effectiveQuery = trimmed;
       String? correctedQuery;

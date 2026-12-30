@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
+import '../../../../theme/app_durations.dart';
 import '../../utils/double_tap_tracker.dart';
 import '../../utils/pinch_fill_tracker.dart';
 
-/// Taps and pinches on the video surface. A single tap is reported at once,
-/// without waiting to rule out a double tap.
+/// Taps and pinches on the video surface. When [delaySingleTap] is false
+/// (controls visible), single taps fire immediately so hiding feels instant.
+/// When [delaySingleTap] is true (controls hidden), a single tap waits briefly
+/// so a double-tap seek never flashes the controls overlay.
 class PlayerSurfaceGestures extends StatefulWidget {
   const PlayerSurfaceGestures({
     super.key,
@@ -12,6 +17,7 @@ class PlayerSurfaceGestures extends StatefulWidget {
     required this.onDoubleTap,
     required this.onPinch,
     required this.child,
+    this.delaySingleTap = false,
   });
 
   /// Gets the global position of the tap.
@@ -24,6 +30,7 @@ class PlayerSurfaceGestures extends StatefulWidget {
   /// that closes to fit the video.
   final ValueChanged<bool> onPinch;
 
+  final bool delaySingleTap;
   final Widget child;
 
   @override
@@ -33,14 +40,34 @@ class PlayerSurfaceGestures extends StatefulWidget {
 class _PlayerSurfaceGesturesState extends State<PlayerSurfaceGestures> {
   final DoubleTapTracker _doubleTaps = DoubleTapTracker();
   final PinchFillTracker _pinch = PinchFillTracker();
+  Timer? _singleTapTimer;
+
+  void _cancelSingleTap() {
+    _singleTapTimer?.cancel();
+    _singleTapTimer = null;
+  }
 
   void _onTapUp(TapUpDetails details) {
     final position = details.globalPosition;
     if (_doubleTaps.register(position, DateTime.now())) {
+      _cancelSingleTap();
       widget.onDoubleTap(position);
+      return;
+    }
+    if (widget.delaySingleTap) {
+      _cancelSingleTap();
+      _singleTapTimer = Timer(AppDurations.doubleTapDelay, () {
+        _singleTapTimer = null;
+        if (mounted) widget.onTap(position);
+      });
     } else {
       widget.onTap(position);
     }
+  }
+
+  void _onScaleStart(ScaleStartDetails details) {
+    _cancelSingleTap();
+    _pinch.start();
   }
 
   void _onScaleUpdate(ScaleUpdateDetails details) {
@@ -50,10 +77,16 @@ class _PlayerSurfaceGesturesState extends State<PlayerSurfaceGestures> {
   }
 
   @override
+  void dispose() {
+    _cancelSingleTap();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTapUp: _onTapUp,
-      onScaleStart: (_) => _pinch.start(),
+      onScaleStart: _onScaleStart,
       onScaleUpdate: _onScaleUpdate,
       behavior: HitTestBehavior.opaque,
       // Taps act by screen position; a screen reader gets the labelled

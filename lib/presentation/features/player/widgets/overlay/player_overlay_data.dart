@@ -15,6 +15,7 @@ class PlayerOverlayData {
     this.isSwitchingQuality = false,
     this.isBuffering = false,
     this.fillsScreen = false,
+    this.ambientBlurEnabled = true,
     this.isFullscreen = false,
     this.fullscreenZooms = false,
     this.pendingSeekTarget,
@@ -24,6 +25,8 @@ class PlayerOverlayData {
     this.supportsBitrateCap = false,
     this.supportsPip = false,
     this.supportsVr = false,
+    this.supportsAirPlay = false,
+    this.showAmbientBlurToggle = false,
   });
 
   /// The controls for [state], which has video once loading is over.
@@ -34,6 +37,8 @@ class PlayerOverlayData {
     required bool supportsPip,
     required bool supportsVr,
     required bool fullscreenZooms,
+    bool supportsAirPlay = false,
+    bool showAmbientBlurToggle = false,
   }) : this(
          status: state.playback!,
          tracks: state.tracks,
@@ -43,6 +48,7 @@ class PlayerOverlayData {
          isSwitchingQuality: state.isSwitchingQuality,
          isBuffering: state.isBuffering,
          fillsScreen: state.fillsScreen,
+         ambientBlurEnabled: state.ambientBlurEnabled,
          isFullscreen: state.isFullscreen,
          fullscreenZooms: fullscreenZooms,
          pendingSeekTarget: state.pendingSeekTarget,
@@ -52,6 +58,8 @@ class PlayerOverlayData {
          supportsBitrateCap: state.supportsBitrateCap,
          supportsPip: supportsPip,
          supportsVr: supportsVr,
+         supportsAirPlay: supportsAirPlay,
+         showAmbientBlurToggle: showAmbientBlurToggle,
        );
 
   final PlaybackStatus status;
@@ -66,6 +74,7 @@ class PlayerOverlayData {
 
   /// The video is zoomed until it covers the window.
   final bool fillsScreen;
+  final bool ambientBlurEnabled;
   final bool isFullscreen;
 
   /// The window has no more room to take, so the fullscreen control zooms the
@@ -81,6 +90,8 @@ class PlayerOverlayData {
   final bool supportsBitrateCap;
   final bool supportsPip;
   final bool supportsVr;
+  final bool supportsAirPlay;
+  final bool showAmbientBlurToggle;
 
   /// The fullscreen control offers the way back.
   bool get isEnlarged => isFullscreen || fillsScreen;

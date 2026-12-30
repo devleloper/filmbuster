@@ -560,5 +560,8 @@
   "playerFactSourceKinopoisk": "Kinopoisk",
   "playerFactSourceImdb": "IMDb",
   "playerFactSourceWikipedia": "Film facts",
-  "playerFactSourceTmdb": "About the film"
+  "playerFactSourceTmdb": "About the film",
+  "playerAirPlayLabel": "AirPlay",
+  "playerAmbientBlurOn": "Ambient glow on",
+  "playerAmbientBlurOff": "Ambient glow off"
 }

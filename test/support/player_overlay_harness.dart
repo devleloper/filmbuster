@@ -89,6 +89,12 @@ class CallbackPlayerCommands implements PlayerCommands {
 
   @override
   void enterPip() => onEnterPip?.call();
+
+  @override
+  void toggleAmbientBlur() {}
+
+  @override
+  void openAirPlay() {}
 }
 
 /// A [PlayerOverlay] for Big Buck Bunny whose commands do nothing unless

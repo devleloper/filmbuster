@@ -150,8 +150,6 @@ class _PortraitControls extends StatelessWidget {
   final Widget transport;
   final Widget preferences;
 
-  static const int _roomBelow = 92;
-
   @override
   Widget build(BuildContext context) {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
@@ -160,21 +158,20 @@ class _PortraitControls extends StatelessWidget {
         AppSpacing.xl,
         top,
         AppSpacing.xl,
-        safeBottom,
+        math.max(AppSpacing.lg, safeBottom),
       ),
       child: Column(
         key: panelKey,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Spacer(flex: 24),
+          const Spacer(flex: 12),
           timeline,
           time,
-          const Spacer(flex: 40),
+          const Spacer(flex: 20),
           Center(child: transport),
-          const Spacer(flex: 90),
-          _PreferencesPill(height: 60, child: preferences),
-          // The home indicator lies in this room and does not add to it.
-          Spacer(flex: math.max(1, _roomBelow - safeBottom.round())),
+          const Spacer(flex: 28),
+          Center(child: _PreferencesPill(height: 54, child: preferences)),
+          const Spacer(flex: 16),
         ],
       ),
     );
@@ -324,7 +321,7 @@ class _AlongBottom extends StatelessWidget {
   }
 }
 
-/// The preferences on a frosted pill of their own.
+/// The preferences tightly wrapped in a frosted glass pill.
 class _PreferencesPill extends StatelessWidget {
   const _PreferencesPill({required this.height, required this.child});
 
@@ -333,17 +330,12 @@ class _PreferencesPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          const Positioned.fill(child: GlassSurface(child: SizedBox.expand())),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 7),
-            child: _ScrollsWhenCrowded(child: child),
-          ),
-        ],
+    return GlassSurface(
+      borderRadius: AppRadius.pillAll,
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      child: SizedBox(
+        height: height - 6,
+        child: _ScrollsWhenCrowded(child: child),
       ),
     );
   }

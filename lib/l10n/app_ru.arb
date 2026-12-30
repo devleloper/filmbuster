@@ -328,5 +328,8 @@
   "playerFactSourceKinopoisk": "Кинопоиск",
   "playerFactSourceImdb": "IMDb",
   "playerFactSourceWikipedia": "Факты о фильме",
-  "playerFactSourceTmdb": "О фильме"
+  "playerFactSourceTmdb": "О фильме",
+  "playerAirPlayLabel": "AirPlay",
+  "playerAmbientBlurOn": "Подсветка фона вкл.",
+  "playerAmbientBlurOff": "Подсветка фона выкл."
 }

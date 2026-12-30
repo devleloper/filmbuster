@@ -56,13 +56,15 @@ class _HeaderLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final appReady = AppReadyScope.of(context);
     final logo = HeaderLogoLayout.of(ResponsiveLayout.of(context));
     return Padding(
       padding: EdgeInsets.only(top: logo.top),
       child: SizedBox.fromSize(
+        key: appReady.headerLogoKey,
         size: logo.size,
         // The box stays empty until the splash hands the logo over.
-        child: AppReadyScope.of(context).splashComplete
+        child: appReady.splashComplete
             ? AppLogo(width: logo.size.width, height: logo.size.height)
             : null,
       ),

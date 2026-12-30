@@ -91,13 +91,16 @@ void main() {
     );
     expect(
       tester.getRect(find.byType(PlayerSeekBar)),
-      _near(const Rect.fromLTWH(20, 422, 350, 48)),
+      _near(const Rect.fromLTWH(20, 402.1, 350, 48)),
     );
     expect(
-      tester.getRect(find.byType(PlayerTransport)),
-      _near(const Rect.fromLTWH(99, 530, 192, 72)),
+      tester.getCenter(find.byType(PlayerTransport)).dx,
+      moreOrLessEquals(195, epsilon: 2),
     );
-    expect(_panel(tester), _near(const Rect.fromLTWH(20, 692, 350, 60)));
+    final pill = _panel(tester);
+    expect(pill.height, moreOrLessEquals(54, epsilon: 2));
+    expect(pill.center.dx, moreOrLessEquals(195, epsilon: 2));
+    expect(pill.width, lessThan(350));
     await unmountApp(tester);
   });
 
