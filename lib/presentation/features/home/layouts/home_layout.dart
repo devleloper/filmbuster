@@ -10,7 +10,6 @@ import '../../../widgets/app_mode_switch.dart';
 import '../../../widgets/feedback/status_views.dart';
 import '../../../widgets/navigation/dock_fade.dart';
 import '../bloc/home_cubit.dart';
-import '../widgets/home_actions.dart';
 import '../widgets/home_content.dart';
 import '../widgets/home_header.dart';
 
@@ -33,6 +32,7 @@ class HomeLayout extends StatefulWidget {
     this.serverHost,
     this.onServerTap,
     this.isSwitchingMode = false,
+    this.autoplayShowcase = true,
     this.connectView,
   });
 
@@ -48,6 +48,7 @@ class HomeLayout extends StatefulWidget {
   final String? serverHost;
   final VoidCallback? onServerTap;
   final bool isSwitchingMode;
+  final bool autoplayShowcase;
 
   /// Replaces the catalogue when Cinema mode still needs a server connection.
   final Widget? connectView;
@@ -65,9 +66,6 @@ class _HomeLayoutState extends State<HomeLayout> {
   Widget build(BuildContext context) {
     final connectView = widget.connectView;
     final compact = ResponsiveLayout.of(context).isCompact;
-    final onRefresh = connectView == null
-        ? context.read<HomeCubit>().load
-        : null;
     final header = HomeHeader(
       key: _headerKey,
       modeSwitch: AppModeSwitch(
@@ -78,7 +76,6 @@ class _HomeLayoutState extends State<HomeLayout> {
         onServerTap: widget.onServerTap,
         isSwitching: widget.isSwitchingMode,
       ),
-      onRefresh: onRefresh,
     );
 
     return Scaffold(
@@ -109,19 +106,13 @@ class _HomeLayoutState extends State<HomeLayout> {
                         isDemo: widget.isDemo,
                         header: header,
                         pullToRefresh: widget.refresh == HomeRefresh.pull,
+                        autoplayShowcase: widget.autoplayShowcase,
                       ),
                     },
                   ),
           ),
-          if (compact) ...[
+          if (compact)
             const Positioned(left: 0, right: 0, bottom: 0, child: DockFade()),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: HomeActions.dock(onRefresh: onRefresh),
-            ),
-          ],
         ],
       ),
     );

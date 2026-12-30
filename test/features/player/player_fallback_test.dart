@@ -28,7 +28,10 @@ class _FakeCinemaRepo implements CinemaRepository, PlaybackPreparer {
   _FakeCinemaRepo({this.failingSourceIds = const {}});
 
   @override
-  Future<void> preparePlayback(String sourceId) async {
+  Future<void> preparePlayback(
+    String sourceId, {
+    PlaybackProfile? profile,
+  }) async {
     preparedSourceIds.add(sourceId);
   }
 

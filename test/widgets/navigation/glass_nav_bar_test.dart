@@ -73,10 +73,10 @@ void main() {
         );
 
         final panel = tester.getRect(find.byType(GlassNavBar));
-        final home = tester.getRect(find.bySemanticsLabel('Home'));
-        final search = tester.getRect(find.bySemanticsLabel('Search'));
-        expect(home.left - panel.left, panel.right - search.right);
-        expect(home.top - panel.top, panel.bottom - search.bottom);
+        final first = tester.getRect(find.bySemanticsLabel('Home'));
+        final last = tester.getRect(find.bySemanticsLabel('Settings'));
+        expect(first.left - panel.left, panel.right - last.right);
+        expect(first.top - panel.top, panel.bottom - last.bottom);
       });
     });
   }
@@ -137,7 +137,7 @@ void main() {
     expect(find.bySemanticsLabel('Search'), findsNothing);
   });
 
-  testWidgets('the bar shows its labels in full at double text size', (
+  testWidgets('the bar shows its active label in full at double text size', (
     tester,
   ) async {
     await expectFitsCompactPhoneAtDoubleText(
@@ -150,9 +150,17 @@ void main() {
     );
 
     final panel = tester.getRect(find.byType(GlassNavBar));
-    for (final label in ['Home', 'Search']) {
-      final text = tester.getRect(find.text(label));
-      expect(panel.expandToInclude(text), panel, reason: label);
+    final text = tester.getRect(find.text('Home'));
+    expect(panel.expandToInclude(text), panel);
+    for (final label in [
+      'Home',
+      'Search',
+      'Favorites',
+      'History',
+      'Settings',
+    ]) {
+      final item = tester.getRect(find.bySemanticsLabel(label));
+      expect(panel.expandToInclude(item), panel, reason: label);
     }
   });
 }

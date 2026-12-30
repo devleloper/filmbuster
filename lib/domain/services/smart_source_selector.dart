@@ -18,8 +18,6 @@ final class SmartSourceSelector {
     indexed.sort((a, b) {
       final byScore = b.$3.compareTo(a.$3);
       if (byScore != 0) return byScore;
-      final bySeeds = (b.$2.seeders ?? 0).compareTo(a.$2.seeders ?? 0);
-      if (bySeeds != 0) return bySeeds;
       return a.$1.compareTo(b.$1);
     });
     return List<MovieSource>.unmodifiable([
@@ -65,12 +63,6 @@ final class SmartSourceSelector {
   /// Formats a concise one-line metadata summary for source selection rows.
   static String? metadataSummary(MovieSource source) {
     final parts = <String>[];
-    if (source.indexer != null && source.indexer!.trim().isNotEmpty) {
-      parts.add(source.indexer!.trim());
-    }
-    if (source.seeders != null) {
-      parts.add('${source.seeders} S');
-    }
     if (source.hdr != null && source.hdr!.trim().isNotEmpty) {
       parts.add(source.hdr!.trim());
     }

@@ -51,16 +51,26 @@ abstract final class TmdbImageUrl {
   static String? bundledAsset(String? path) =>
       isBundled(path) ? path!.substring(bundledPrefix.length) : null;
 
-  /// The image server URL for a TMDB [path], or `null` for a missing or
-  /// bundled one; render bundled paths with [bundledAsset].
+  /// Primary CDN URL for a TMDB [path] (`image.tmdb.org` serves CORS headers
+  /// directly from edge CDN with low latency and zero VPS load).
   static String? build(String? path, {required TmdbImageSize size}) {
     if (path == null || path.isEmpty || isBundled(path)) return null;
-    final proxy = _proxyBase;
-    if (proxy != null && path.startsWith('/')) {
-      return '$proxy/api/v1/tmdb/image/${size.name}$path';
-    }
+    if (!path.startsWith('/')) return path;
     return '$_base/${size.name}$path';
   }
+
+  /// Same-origin backend proxy URL (`/api/v1/tmdb/image/{size}{path}`), used as
+  /// an automatic fallback if `image.tmdb.org` is unreachable on a network.
+  static String? buildProxy(String? path, {required TmdbImageSize size}) {
+    if (path == null || path.isEmpty || isBundled(path)) return null;
+    final proxy = _proxyBase;
+    if (proxy == null || !path.startsWith('/')) return null;
+    return '$proxy/api/v1/tmdb/image/${size.name}$path';
+  }
+
+  /// Alias for [build] retained for compatibility.
+  static String? buildDirect(String? path, {required TmdbImageSize size}) =>
+      build(path, size: size);
 
   /// The smallest poster size at least [pixelWidth] wide, or the largest
   /// one the app requests.

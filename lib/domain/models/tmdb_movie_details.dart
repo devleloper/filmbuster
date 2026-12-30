@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 
 import 'json_parsing.dart';
 import 'release_year.dart';
+import 'title_artwork.dart';
 import 'tmdb_credit_person.dart';
 import 'tmdb_movie.dart';
 import 'tmdb_trailer.dart';
@@ -23,6 +24,7 @@ class TmdbMovieDetails extends Equatable {
     this.crew = const [],
     this.similar = const [],
     this.trailers = const [],
+    this.titleLogo,
   });
 
   final int id;
@@ -45,6 +47,9 @@ class TmdbMovieDetails extends Equatable {
 
   /// Official trailers and teasers, best first.
   final List<TmdbTrailer> trailers;
+
+  /// Optional localized transparent graphic title logo (Clear Logo).
+  final TitleArtwork? titleLogo;
 
   int? get releaseYear => releaseYearOf(releaseDate);
 
@@ -69,6 +74,9 @@ class TmdbMovieDetails extends Equatable {
       crew: _optionalList(credits?['crew'], TmdbCreditPerson.fromJson),
       similar: _optionalList(json['similar'], TmdbMovie.fromJson),
       trailers: _optionalList(json['trailers'], TmdbTrailer.fromJson),
+      titleLogo: json['titleLogo'] is Map<String, dynamic>
+          ? TitleArtwork.fromJson(json['titleLogo'] as Map<String, dynamic>)
+          : null,
     );
   }
 
@@ -97,6 +105,7 @@ class TmdbMovieDetails extends Equatable {
     String? tagline,
     List<TmdbMovie>? similar,
     List<TmdbTrailer>? trailers,
+    TitleArtwork? titleLogo,
   }) => TmdbMovieDetails(
     id: id,
     title: title,
@@ -112,6 +121,7 @@ class TmdbMovieDetails extends Equatable {
     crew: crew,
     similar: similar ?? this.similar,
     trailers: trailers ?? this.trailers,
+    titleLogo: titleLogo ?? this.titleLogo,
   );
 
   @override
@@ -130,5 +140,6 @@ class TmdbMovieDetails extends Equatable {
     crew,
     similar,
     trailers,
+    titleLogo,
   ];
 }

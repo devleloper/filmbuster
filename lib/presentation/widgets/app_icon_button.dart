@@ -14,6 +14,7 @@ class AppIconButton extends StatelessWidget {
     required this.semanticLabel,
     this.size = kMinInteractiveDimension,
     this.iconSize = AppSizes.iconMd,
+    this.iconColor,
     this.backgroundColor,
     this.focusNode,
   }) : _tint = null;
@@ -25,6 +26,7 @@ class AppIconButton extends StatelessWidget {
     required this.onPressed,
     required this.semanticLabel,
     this.iconSize = AppSizes.iconMd,
+    this.iconColor,
     this.focusNode,
     GlassTint tint = GlassTint.clear,
   }) : size = glassSize,
@@ -38,6 +40,7 @@ class AppIconButton extends StatelessWidget {
   final String semanticLabel;
   final double size;
   final double iconSize;
+  final Color? iconColor;
 
   /// Fill behind the icon.
   final Color? backgroundColor;
@@ -55,7 +58,9 @@ class AppIconButton extends StatelessWidget {
       child: Icon(
         icon,
         size: iconSize,
-        color: enabled ? AppColors.textPrimary : AppColors.textDisabled,
+        color: enabled
+            ? (iconColor ?? AppColors.textPrimary)
+            : AppColors.textDisabled,
       ),
     );
 

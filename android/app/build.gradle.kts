@@ -7,9 +7,9 @@ plugins {
 }
 
 // Release signing comes from android/key.properties (git-ignored, see
-// key.properties.example). Without it, release artifacts stay unsigned instead
-// of falling back to the debug key. Pass -PrequireReleaseSigning=true to fail
-// the build when signing is missing.
+// key.properties.example). Production release builds NEVER fall back to the
+// debug keystore; without android/key.properties, release artifacts remain
+// unsigned (and fail fast when -PrequireReleaseSigning=true is passed).
 val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties =
     Properties().apply {
@@ -58,6 +58,12 @@ android {
 
     buildTypes {
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             signingConfig =
                 if (hasReleaseKeystore) {
                     signingConfigs.getByName("release")
@@ -88,7 +94,7 @@ if (!hasReleaseKeystore &&
         )
     }
     logger.warn(
-        "android/key.properties not found: producing unsigned release artifact " +
-            "(debug signing fallback is disabled).",
+        "android/key.properties not found: producing UNSIGNED release artifact " +
+            "(debug keystore fallback is disabled; not for store distribution).",
     )
 }

@@ -16,8 +16,10 @@ import '../models/playback_status.dart';
 import '../models/player_notice.dart';
 import '../models/player_timings.dart';
 import '../models/player_tracks.dart';
+import '../services/adaptive_buffer_controller.dart';
 import '../services/playback_engine.dart';
 import '../services/playback_engine_waits.dart';
+import '../services/playback_telemetry.dart';
 import '../services/player_platform_native.dart'
     if (dart.library.js_interop) '../services/player_platform_web.dart';
 import '../services/progress_throttle.dart';
@@ -136,6 +138,8 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
       if (!_isGone) add(const PlayerStallRecoveryRequested());
     },
   );
+  final AdaptiveBufferController _adaptiveBuffer = AdaptiveBufferController();
+  final PlaybackTelemetry _telemetry = PlaybackTelemetry();
   late final WatchPositionSaver _positionSaver = WatchPositionSaver(
     preferences: _preferences,
     mode: _mode,
@@ -199,6 +203,7 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     _started = true;
 
     _engine.create();
+    unawaited(_engine.hardenForStreaming());
     _engineSubscriptions.addAll([
       _engine.statusChanges.listen(_onEngineStatus),
       _engine.trackChanges.listen((tracks) => add(PlayerTracksChanged(tracks))),
@@ -223,6 +228,8 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     required Duration startAt,
   }) async {
     _reachedPosition = startAt;
+    _adaptiveBuffer.reset();
+    _telemetry.markPlayPressed();
     emit(state.copyWith(loading: true, clearFailure: true, clearWaiting: true));
 
     var source = _args.source;
@@ -243,6 +250,10 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
           emit,
           startAt: startAt,
           failLoadingOnError: !hasFallback,
+          // Backend already waits 6-8s on source #1 and speculatively warms #2;
+          // when a fallback exists, fail over immediately instead of burning
+          // another 12-20s retrying an unresponsive source.
+          maxNotReadyRetries: hasFallback ? 0 : 3,
         );
         if (_isGone) return;
         if (session == null) {
@@ -260,6 +271,7 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
           _failLoading(const PlaybackFailure(PlaybackProblem.noAddress), emit);
           return;
         }
+        _telemetry.markSessionReady();
         urlToPlay = resolvedUrl;
         _activeStreamUrl = resolvedUrl;
         engineStart = _sessions.engineStartFor(session, startAt);
@@ -328,11 +340,13 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     int? maxBitrate,
     String? audioTrackId,
     bool failLoadingOnError = true,
+    int maxNotReadyRetries = 3,
   }) async {
     final result = await _sessions.open(
       startAt: startAt,
       maxBitrate: maxBitrate ?? state.maxBitrate,
       audioTrackId: audioTrackId,
+      maxNotReadyRetries: maxNotReadyRetries,
       onWaiting: (wait) {
         if (!_isGone) emit(state.copyWith(waiting: wait));
       },
@@ -369,6 +383,7 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
   }
 
   void _failLoading(AppFailure failure, Emitter<PlayerState> emit) {
+    _telemetry.markError();
     _log.error('playback failed: ${failure.message}');
     emit(state.copyWith(loading: false, failure: failure));
   }
@@ -426,6 +441,9 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     if (!reopening) _wantsPlaying = status.playing;
     if (!_isBackgrounded) {
       _stalls.observe(status, seeking: reopening);
+      _telemetry.observe(status, seeking: reopening);
+      final nextProfile = _adaptiveBuffer.observe(status, seeking: reopening);
+      if (nextProfile != null) _applyAdaptiveBuffer(nextProfile);
     }
 
     final firstFrames =
@@ -704,6 +722,7 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
 
     // A seek buffers by design; a stall timer started before it is stale.
     _stalls.cancel();
+    _telemetry.markSeekStarted();
     // This seek takes over from one still waiting for its session to play.
     _serverSeekGeneration++;
     emit(state.copyWith(isSeekBuffering: true));
@@ -760,6 +779,8 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
       return;
     }
     _log.warn('playback stalled, rebuilding the stream');
+    final nextProfile = _adaptiveBuffer.recordStall();
+    if (nextProfile != null) _applyAdaptiveBuffer(nextProfile);
     await _recoverStream(emit);
   }
 
@@ -794,6 +815,7 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     Emitter<PlayerState> emit,
   ) async {
     final failed = outcome == SeekOutcome.failed;
+    if (!failed) _telemetry.markSeekLanded();
     emit(
       state.copyWith(
         isSeekBuffering: false,
@@ -967,6 +989,7 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
   @override
   Future<void> close() async {
     _closing = true;
+    _telemetry.logSummary();
     _stalls.cancel();
     _seekCommitTimer?.cancel();
     await _positionSaver.stopAndFlush();
@@ -1005,6 +1028,19 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
       _log.warn('$name failed: $error');
     }
     return true;
+  }
+
+  void _applyAdaptiveBuffer(AdaptiveBufferProfile profile) {
+    final engine = _engine;
+    if (engine is AdaptiveBufferConfigurable) {
+      unawaited(
+        (engine as AdaptiveBufferConfigurable)
+            .applyBufferProfile(profile)
+            .catchError((Object error) {
+              _log.warn('adaptive buffer update failed: $error');
+            }),
+      );
+    }
   }
 
   void _openAndPlay(String url, {Duration start = Duration.zero}) {

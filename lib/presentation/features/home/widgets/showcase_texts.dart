@@ -9,8 +9,8 @@ import '../../../widgets/film_title.dart';
 import '../../../widgets/meta_line.dart';
 import 'showcase_metrics.dart';
 
-/// Title, facts and one sentence about a featured film: centred on phones,
-/// from the left on wider windows.
+/// Title, facts and one sentence about a featured film: left-aligned in an
+/// editorial cinema layout across all window sizes.
 ///
 /// Every film takes the same height, so the buttons below stay in place.
 class ShowcaseTexts extends StatelessWidget {
@@ -33,9 +33,7 @@ class ShowcaseTexts extends StatelessWidget {
 
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: compact
-          ? CrossAxisAlignment.center
-          : CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         compact ? _title(context, metrics) : _wideTitle(context, metrics),
         const SizedBox(height: AppSpacing.xs),
@@ -47,7 +45,7 @@ class ShowcaseTexts extends StatelessWidget {
             _facts(context.l10n),
             style: factsStyle,
             spaces: 5,
-            textAlign: compact ? TextAlign.center : TextAlign.start,
+            textAlign: TextAlign.start,
           ),
         ),
         if (!metrics.isLow) ...[
@@ -76,12 +74,13 @@ class ShowcaseTexts extends StatelessWidget {
       ConstrainedBox(
         constraints: BoxConstraints(minHeight: _titleHeight(context, metrics)),
         child: Align(
+          alignment: AlignmentDirectional.bottomStart,
           heightFactor: 1,
           child: FilmTitle(
             movie.title,
             size: metrics.titleSize,
             minSize: 30,
-            textAlign: TextAlign.center,
+            textAlign: TextAlign.start,
           ),
         ),
       );
@@ -131,7 +130,7 @@ class ShowcaseTexts extends StatelessWidget {
           : Text(
               text,
               style: style,
-              textAlign: compact ? TextAlign.center : TextAlign.start,
+              textAlign: TextAlign.start,
               maxLines: lines,
               overflow: TextOverflow.ellipsis,
             ),

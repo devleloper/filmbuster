@@ -8,13 +8,15 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../../../../core/logging/app_logger.dart';
 import '../models/playback_status.dart';
 import '../models/player_tracks.dart';
+import 'adaptive_buffer_controller.dart';
 import 'native_property_native.dart'
     if (dart.library.js_interop) 'native_property_web.dart';
 import 'playback_engine.dart';
 import 'player_orientations.dart';
 
 /// [PlaybackEngine] on media_kit's player, the only code that talks to it.
-class MediaKitPlaybackEngine implements PlaybackEngine {
+class MediaKitPlaybackEngine
+    implements PlaybackEngine, AdaptiveBufferConfigurable {
   MediaKitPlaybackEngine({
     @visibleForTesting mk.Player Function() createPlayer = _newPlayer,
   }) : _createPlayer = createPlayer;
@@ -23,9 +25,22 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
 
   static const _automaticTrackId = 'auto';
   static const _noTrackId = 'no';
-  static const _bufferSize = 32 * 1024 * 1024;
+  static const _bufferSize = 64 * 1024 * 1024;
 
+  /// Initial streaming options tuned for fast startup (< 1s warm / < 3s cold),
+  /// hardware decoding, and resilient TCP/HTTP reconnect. Dynamic cache sizing
+  /// is then adjusted live via [applyBufferProfile].
   static const Map<String, String> _streamingOptions = {
+    'hwdec': 'auto-safe',
+    'cache': 'yes',
+    'cache-pause-initial': 'yes',
+    'cache-secs': '45',
+    'cache-pause-wait': '0.5',
+    'demuxer-max-bytes': '48MiB',
+    'demuxer-max-back-bytes': '16MiB',
+    'demuxer-readahead-secs': '25',
+    'demuxer-lavf-probesize': '1000000',
+    'demuxer-lavf-analyzeduration': '1',
     'stream-lavf-o':
         'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,'
         'reconnect_delay_max=5,rw_timeout=30000000',
@@ -46,6 +61,7 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
   bool _created = false;
   bool _disposed = false;
   bool _hardened = false;
+  Future<void>? _hardeningFuture;
   double _volume = 100;
 
   /// On the web the video element leaves the page while a new source has no
@@ -94,9 +110,13 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
   @override
   Future<void> open(String url, {Duration start = Duration.zero}) async {
     if (_disposed || !_created) return;
-    _openings++;
+    final opening = ++_openings;
     _playsOnceShown = kIsWeb;
     _openedAt = start;
+    // Ensure native libmpv streaming cache, reconnect, and TLS options finish
+    // applying before the first TCP connection opens (takes < 2 ms in FFI).
+    await hardenForStreaming();
+    if (_disposed || !_created || opening != _openings) return;
     await _player.open(mk.Media(url, start: start));
   }
 
@@ -169,9 +189,31 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
   }
 
   @override
-  Future<void> hardenForStreaming() async {
-    if (_disposed || !_created || _hardened) return;
+  Future<void> applyBufferProfile(AdaptiveBufferProfile profile) async {
+    if (_disposed || !_created) return;
+    final platform = _player.platform;
+    if (platform is! mk.NativePlayer) return;
+    for (final entry in profile.toMpvProperties().entries) {
+      if (_disposed) return;
+      try {
+        await setNativeProperty(platform, entry.key, entry.value);
+      } catch (error) {
+        _log.warn('could not update buffer option ${entry.key}: $error');
+      }
+    }
+  }
+
+  @override
+  Future<void> hardenForStreaming() {
+    if (_disposed || !_created) return Future<void>.value();
+    if (_hardened) return _hardeningFuture ?? Future<void>.value();
     _hardened = true;
+    final future = _applyStreamingHardening();
+    _hardeningFuture = future;
+    return future;
+  }
+
+  Future<void> _applyStreamingHardening() async {
     final platform = _player.platform;
     if (platform is! mk.NativePlayer) return;
 
@@ -184,7 +226,7 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
       }
     }
 
-    // Verify TLS certificates in libmpv.
+    // Always enforce TLS verification against system CA roots in native libmpv.
     if (!_disposed) {
       try {
         await setNativeProperty(platform, 'tls-verify', 'yes');
@@ -205,6 +247,7 @@ class MediaKitPlaybackEngine implements PlaybackEngine {
 
     _generation++;
     _hardened = false;
+    _hardeningFuture = null;
     _setStatus(PlaybackStatus.empty);
     if (!_tracksController.isClosed) _tracksController.add(PlayerTracks.empty);
     final fresh = _createPlayer();

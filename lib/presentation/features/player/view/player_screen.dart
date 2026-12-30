@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,11 +10,13 @@ import '../../../../core/mode/active_playback_registry.dart';
 import '../../../../core/mode/app_mode_controller.dart';
 import '../../../../core/router/back_navigation.dart';
 import '../../../../core/router/route_args.dart';
+import '../../../../core/settings/app_settings_controller.dart';
 import '../../../../domain/models/app_mode.dart';
 import '../../../../domain/models/player_source.dart';
 import '../../../../domain/repositories/app_preferences.dart';
 import '../../../../domain/repositories/cinema_repository.dart';
 import '../../../theme/app_theme.dart';
+import '../../../widgets/media_image.dart';
 import '../bloc/player_bloc.dart';
 import '../bloc/player_event.dart';
 import '../layouts/player_layout.dart';
@@ -81,12 +84,15 @@ class _PlayerScreenState extends State<PlayerScreen>
     _fullscreenSubscription = fullscreenChanges.listen(
       (fullscreen) => _bloc.add(PlayerFullscreenChanged(fullscreen)),
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      SystemChrome.setEnabledSystemUIMode(
-        SystemUiMode.immersiveSticky,
-        overlays: const [],
-      );
-    });
+    if (!kIsWeb) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        SystemChrome.setEnabledSystemUIMode(
+          SystemUiMode.immersiveSticky,
+          overlays: const [],
+        );
+      });
+    }
   }
 
   @override
@@ -100,13 +106,33 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   @override
   void dispose() {
+    final movie = widget.args.movie;
+    final playback = _bloc.state.playback;
+    if (movie != null &&
+        playback != null &&
+        getIt.isRegistered<AppSettingsController>() &&
+        playback.position >= AppDurations.resumeThreshold) {
+      getIt<AppSettingsController>().recordWatchProgress(
+        movie: movie,
+        position: playback.position,
+        duration: playback.duration,
+      );
+    }
     WidgetsBinding.instance.removeObserver(this);
     _fullscreenSubscription.cancel();
     _bloc.close();
-    SystemChrome.setEnabledSystemUIMode(
-      SystemUiMode.manual,
-      overlays: SystemUiOverlay.values,
-    );
+    if (!kIsWeb) {
+      SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.manual,
+        overlays: SystemUiOverlay.values,
+      );
+    } else {
+      // Mobile Safari can drop WebGL image textures when tearing down a video
+      // PlatformView; nudge any failed posters to reload cleanly.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        MediaImage.retryFailed();
+      });
+    }
     super.dispose();
   }
 

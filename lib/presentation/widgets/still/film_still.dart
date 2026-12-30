@@ -34,13 +34,13 @@ class FilmStill extends StatelessWidget {
                 ),
               ),
               Positioned(
-                left: width * -0.18,
-                top: height * 0.59,
-                width: width * 0.66,
-                height: height * 0.3,
+                left: width * (compact ? -0.22 : -0.18),
+                top: height * (compact ? 0.56 : 0.59),
+                width: width * (compact ? 0.86 : 0.66),
+                height: height * (compact ? 0.34 : 0.3),
                 child: LightSpot(
                   color: AppColors.ambient,
-                  opacity: compact ? 0.28 : 0.24,
+                  opacity: compact ? 0.34 : 0.24,
                   blur: height * 0.09,
                 ),
               ),

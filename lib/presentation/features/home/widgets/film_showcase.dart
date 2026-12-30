@@ -31,6 +31,7 @@ class FilmShowcase extends StatefulWidget {
     required this.movies,
     required this.header,
     required this.onMovieTap,
+    this.autoplay = true,
   }) : assert(movies.length > 0);
 
   final List<TmdbMovie> movies;
@@ -38,6 +39,7 @@ class FilmShowcase extends StatefulWidget {
   /// Lies on the still, above the film.
   final Widget header;
   final ValueChanged<TmdbMovie> onMovieTap;
+  final bool autoplay;
 
   @override
   State<FilmShowcase> createState() => _FilmShowcaseState();
@@ -85,6 +87,9 @@ class _FilmShowcaseState extends State<FilmShowcase>
   @override
   void didUpdateWidget(FilmShowcase oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.autoplay != oldWidget.autoplay) {
+      _updateCanAdvance();
+    }
     if (widget.movies == oldWidget.movies) return;
     final shown = oldWidget.movies[_target % oldWidget.movies.length];
     final index = widget.movies.indexWhere((movie) => movie.id == shown.id);
@@ -95,6 +100,7 @@ class _FilmShowcaseState extends State<FilmShowcase>
 
   void _updateCanAdvance() {
     _canAdvance =
+        widget.autoplay &&
         _count > 1 &&
         !AppMotion.reduced(context) &&
         !MediaQuery.accessibleNavigationOf(context);
@@ -264,25 +270,49 @@ class _FilmShowcaseState extends State<FilmShowcase>
 
   Widget _phoneContent(ResponsiveLayout layout) => Column(
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       widget.header,
       Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+            padding: EdgeInsets.only(
+              left: layout.stillMargin,
+              right: layout.trailingMargin,
+            ),
             child: _texts(layout.size.width),
           ),
-          const SizedBox(height: 17),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: AppSpacing.lg,
-            children: [
-              if (_count > 1) _arrow(towards: -1),
-              Flexible(child: _openButton(minWidth: 168)),
-              if (_count > 1) _arrow(towards: 1),
-            ],
+          const SizedBox(height: AppSpacing.xl),
+          Padding(
+            padding: EdgeInsets.only(
+              left: layout.stillMargin,
+              right: layout.trailingMargin,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              spacing: AppSpacing.md,
+              children: [
+                Flexible(child: _openButton(minWidth: 156)),
+                if (_count > 1)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: AppSpacing.sm,
+                    children: [_arrow(towards: -1), _arrow(towards: 1)],
+                  ),
+              ],
+            ),
           ),
-          if (_count > 1) ...[const SizedBox(height: AppSpacing.md), _controls],
+          if (_count > 1) ...[
+            const SizedBox(height: AppSpacing.lg),
+            Padding(
+              padding: EdgeInsets.only(
+                left: math.max(0, layout.stillMargin - PageIndicator.leading),
+                right: layout.trailingMargin,
+              ),
+              child: _controls,
+            ),
+          ],
         ],
       ),
     ],

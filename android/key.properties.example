@@ -2,8 +2,8 @@
 # Copy to android/key.properties (git-ignored) and fill in your own values.
 # Never commit key.properties or the keystore file.
 # storeFile is resolved relative to the android/ directory; an absolute path also works.
-# Without key.properties, release builds stay unsigned (no debug key fallback).
-# Pass -PrequireReleaseSigning=true to fail the build when signing is missing.
+# Without key.properties, release builds remain UNSIGNED (debug keystore fallback
+# is disabled). Pass -PrequireReleaseSigning=true in CI to enforce signed builds.
 storePassword=<store-password>
 keyPassword=<key-password>
 keyAlias=upload

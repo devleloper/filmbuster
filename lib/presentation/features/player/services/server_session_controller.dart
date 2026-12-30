@@ -277,12 +277,14 @@ class ServerSessionController {
   }
 
   /// Negotiates a fresh server playback session starting at [startAt], retrying
-  /// transient 503 `source-not-ready` and network failures up to 3 times. A
-  /// later call, or [cancelOpening], takes over from one still under way.
+  /// transient 503 `source-not-ready` and network failures up to
+  /// [maxNotReadyRetries] times. A later call, or [cancelOpening], takes over
+  /// from one still under way.
   Future<ServerSessionResult> open({
     required Duration startAt,
     int? maxBitrate,
     String? audioTrackId,
+    int maxNotReadyRetries = _maxNotReadyRetries,
     required void Function(PlayerWait wait) onWaiting,
     required void Function() onClearWaiting,
   }) async {
@@ -357,7 +359,7 @@ class ServerSessionController {
             failure is NetworkFailure || failure is TimeoutFailure;
 
         if ((isNotReady || isTransientNetwork) &&
-            attempts < _maxNotReadyRetries) {
+            attempts < maxNotReadyRetries) {
           attempts++;
           onWaiting(isNotReady ? PlayerWait.fileReady : PlayerWait.network);
           final rawDelay = failure.retryAfter ?? _notReadyRetryDelay;

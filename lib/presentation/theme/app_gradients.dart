@@ -5,11 +5,12 @@ import 'package:flutter/painting.dart';
 import 'app_colors.dart';
 
 abstract final class AppGradients {
-  /// Darkens a full-width still behind the header and the text below.
+  /// Darkens a full-width still behind the header and the text below while
+  /// leaving a wide, luminous cinema window across the upper-middle frame.
   static final LinearGradient stillDepth = _background(
     down: true,
-    stops: const [0, 0.24, 0.36, 0.58, 0.81, 1],
-    alphas: const [0.76, 0, 0.04, 0.72, 0.96, 1],
+    stops: const [0, 0.22, 0.44, 0.68, 0.86, 1],
+    alphas: const [0.56, 0.08, 0.04, 0.56, 0.94, 1],
   );
 
   static final LinearGradient stillDepthWide = _background(

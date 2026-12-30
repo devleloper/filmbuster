@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:filmbuster/data/local/app_preferences_impl.dart';
 import 'package:filmbuster/domain/models/app_mode.dart';
 import 'package:filmbuster/domain/models/tmdb_movie.dart';
@@ -8,20 +6,17 @@ import 'package:filmbuster/presentation/features/home/layouts/home_layout.dart';
 import 'package:filmbuster/presentation/features/home/widgets/film_showcase.dart';
 import 'package:filmbuster/presentation/widgets/adaptive/adaptive_scaffold.dart';
 import 'package:filmbuster/presentation/widgets/app_progress_bar.dart';
-import 'package:filmbuster/presentation/widgets/feedback/status_views.dart';
 import 'package:filmbuster/presentation/widgets/focusable_lift_card.dart';
 import 'package:filmbuster/presentation/widgets/movie_poster_reel.dart';
 import 'package:filmbuster/presentation/widgets/navigation/app_tab.dart';
 import 'package:filmbuster/presentation/widgets/navigation/glass_nav_bar.dart';
 import 'package:filmbuster/presentation/widgets/page_indicator.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../support/app.dart';
-import '../../../support/focus.dart';
 import '../../../support/inter.dart';
 import '../../../support/mocks.dart';
 import '../../../support/opacity.dart';
@@ -85,43 +80,13 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('the refresh button in the header reloads', (tester) async {
-    await pumpLayout(tester, refresh: HomeRefresh.button);
-    expect(find.byType(RefreshIndicator), findsNothing);
-    final reloaded = Completer<List<TmdbMovie>>();
-    when(repository.getPopular).thenAnswer((_) => reloaded.future);
-
-    await tester.tap(find.bySemanticsLabel('Refresh catalogue'));
-    await tester.pump();
-    expect(find.byType(LoadingStateView), findsOneWidget);
-
-    reloaded.complete(_movies);
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(MoviePosterReel), findsWidgets);
-    await unmountApp(tester);
-  });
-
-  testWidgets('the refresh button keeps the focus while the page reloads', (
+  testWidgets('Home keeps the header free of reload and info buttons', (
     tester,
   ) async {
-    useViewSize(tester, const Size(1280, 720));
     await pumpLayout(tester, refresh: HomeRefresh.button);
-    final refresh = find.bySemanticsLabel('Refresh catalogue');
-    while (!focusIsIn(refresh)) {
-      await pressTab(tester);
-    }
-    final reloaded = Completer<List<TmdbMovie>>();
-    when(repository.getPopular).thenAnswer((_) => reloaded.future);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump();
-    expect(find.byType(LoadingStateView), findsOneWidget);
-    expect(focusIsIn(refresh), isTrue);
-
-    reloaded.complete(_movies);
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(FilmShowcase), findsOneWidget);
-    expect(focusIsIn(refresh), isTrue);
+    expect(find.bySemanticsLabel('Refresh catalogue'), findsNothing);
+    expect(find.bySemanticsLabel('About'), findsNothing);
     await unmountApp(tester);
   });
 
@@ -233,37 +198,43 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('a phone keeps Refresh and About on both sides of the bar', (
-    tester,
-  ) async {
-    useViewSize(tester, const Size(390, 844));
-    final cubit = HomeCubit(repository);
-    addTearDown(cubit.close);
-    await tester.pumpWidget(
-      afterSplash(
-        AdaptiveScaffold(
-          leanback: false,
-          currentTab: AppTab.home,
-          onTap: (_) {},
-          body: BlocProvider.value(
-            value: cubit,
-            child: const HomeLayout(refresh: HomeRefresh.pull),
+  testWidgets(
+    'a phone shows the 5-tab bar without flanking reload/info buttons',
+    (tester) async {
+      useViewSize(tester, const Size(390, 844));
+      final cubit = HomeCubit(repository);
+      addTearDown(cubit.close);
+      await tester.pumpWidget(
+        afterSplash(
+          AdaptiveScaffold(
+            leanback: false,
+            currentTab: AppTab.home,
+            onTap: (_) {},
+            body: BlocProvider.value(
+              value: cubit,
+              child: const HomeLayout(refresh: HomeRefresh.pull),
+            ),
           ),
         ),
-      ),
-    );
-    await cubit.load();
-    await tester.pump(const Duration(seconds: 1));
+      );
+      await cubit.load();
+      await tester.pump(const Duration(seconds: 1));
 
-    final bar = tester.getRect(find.byType(GlassNavBar));
-    final refresh = tester.getRect(find.bySemanticsLabel('Refresh catalogue'));
-    final about = tester.getRect(find.bySemanticsLabel('About'));
-    expect(refresh.right, lessThanOrEqualTo(bar.left));
-    expect(about.left, greaterThanOrEqualTo(bar.right));
-    expect(refresh.center.dy, moreOrLessEquals(bar.center.dy));
-    expect(about.center.dy, moreOrLessEquals(bar.center.dy));
-    await unmountApp(tester);
-  });
+      expect(find.byType(GlassNavBar), findsOneWidget);
+      expect(find.bySemanticsLabel('Refresh catalogue'), findsNothing);
+      expect(find.bySemanticsLabel('About'), findsNothing);
+      for (final label in [
+        'Home',
+        'Search',
+        'Favorites',
+        'History',
+        'Settings',
+      ]) {
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+      }
+      await unmountApp(tester);
+    },
+  );
 
   final landscapePhones = <String, void Function(WidgetTester)>{
     '1600 x 720 dp': (tester) => useViewSize(tester, const Size(1600, 720)),

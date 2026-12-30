@@ -19,11 +19,13 @@ import '../../data/repositories/movie_repository_impl.dart';
 import '../../data/repositories/movie_sources_repository_impl.dart';
 import '../../data/repositories/person_repository_impl.dart';
 import '../../domain/models/app_mode.dart';
+import '../../domain/models/favorite_entry.dart';
 import '../../domain/models/movie_source.dart';
 import '../../domain/models/server_capabilities.dart';
 import '../../domain/models/tmdb_movie.dart';
 import '../../domain/models/tmdb_movie_details.dart';
 import '../../domain/models/tmdb_person_details.dart';
+import '../../domain/models/watch_history_entry.dart';
 import '../../domain/repositories/app_preferences.dart';
 import '../../domain/repositories/cinema_repository.dart';
 import '../../domain/repositories/movie_repository.dart';
@@ -39,6 +41,7 @@ import '../error/app_failure.dart';
 import '../mode/active_playback_registry.dart';
 import '../mode/app_mode_controller.dart';
 import '../network/dio_factory.dart';
+import '../settings/app_settings_controller.dart';
 import '../utils/tmdb_image_url.dart';
 
 typedef ModeDioFactory = Dio Function(String baseUrl);
@@ -59,12 +62,15 @@ void configureDependencies({
   bool? isWeb,
   CinemaWebMode? cinemaWebMode,
   bool? defaultToCinema,
+  bool? isOfficialBuild,
+  Set<String>? legacyMigrationHosts,
   Uri? sameOriginUri,
   ModeDioFactory? dioFactory,
 }) {
   final resolvedMode = mode ?? AppConfig.dataSource;
   final resolvedUrl = baseUrl ?? AppConfig.baseUrl;
-  if (resolvedMode == DataSourceMode.live && resolvedUrl == null) {
+  if (resolvedMode == DataSourceMode.live &&
+      (resolvedUrl == null || resolvedUrl.trim().isEmpty)) {
     throw StateError('Live mode needs API_BASE_URL.');
   }
 
@@ -90,8 +96,9 @@ void configureDependencies({
     ..registerSingleton<ActivePlaybackRegistry>(playbackRegistry)
     ..registerFactory<PlaybackEngine>(MediaKitPlaybackEngine.new);
 
+  final resolvedPreferences = preferences ?? _LazyAppPreferences(getIt.call);
   final modeController = AppModeController(
-    preferences: preferences ?? _LazyAppPreferences(getIt.call),
+    preferences: resolvedPreferences,
     prober: resolvedProber,
     applyScope: (targetMode, serverUrl) => _replaceModeScope(
       targetMode,
@@ -119,10 +126,29 @@ void configureDependencies({
         ) &&
         AppConfig.autoStartSameOriginCinema,
     defaultToCinema: defaultToCinema ?? AppConfig.defaultToCinema,
+    isOfficialBuild: isOfficialBuild ?? AppConfig.isOfficialBuild,
+    legacyMigrationHosts:
+        legacyMigrationHosts ?? AppConfig.legacyMigrationHosts,
     sameOriginUri: effectiveSameOrigin,
   );
 
-  getIt.registerSingleton<AppModeController>(modeController);
+  final settingsController = AppSettingsController(
+    preferences: resolvedPreferences,
+    initialMode: initialAppMode,
+  );
+  modeController.addListener(() {
+    settingsController.setMode(modeController.mode);
+  });
+
+  getIt
+    ..registerSingleton<AppModeController>(
+      modeController,
+      dispose: (c) => c.dispose(),
+    )
+    ..registerSingleton<AppSettingsController>(
+      settingsController,
+      dispose: (c) => c.dispose(),
+    );
 
   _pushModeScope(
     initialAppMode,
@@ -141,6 +167,8 @@ Future<AppModeController> bootstrapDependencies({
   String? fallbackBaseUrl,
   bool? isWeb,
   CinemaWebMode? cinemaWebMode,
+  bool? isOfficialBuild,
+  Set<String>? legacyMigrationHosts,
   Uri? sameOriginUri,
 }) async {
   configureDependencies(
@@ -150,15 +178,23 @@ Future<AppModeController> bootstrapDependencies({
     prober: prober,
     isWeb: isWeb,
     cinemaWebMode: cinemaWebMode,
+    isOfficialBuild: isOfficialBuild,
+    legacyMigrationHosts: legacyMigrationHosts,
     sameOriginUri: sameOriginUri,
   );
   final controller = getIt<AppModeController>();
   final fallback = fallbackBaseUrl ?? AppConfig.baseUrl;
   await controller.initialize(
     fallbackServerUrl: fallback == null ? null : Uri.tryParse(fallback),
+    legacyHosts: legacyMigrationHosts,
   );
+  await getIt<AppSettingsController>().initialize(mode: controller.mode);
   return controller;
 }
+
+/// Resolves the shared [AppSettingsController] from the composition root.
+AppSettingsController resolveSettingsController() =>
+    getIt<AppSettingsController>();
 
 /// Switches the active runtime mode and DI scope through [AppModeController].
 Future<void> switchMode(
@@ -193,10 +229,16 @@ Future<void> _replaceModeScope(
 }
 
 /// The language that the interface itself gets from the viewer's preferences.
-String _languageCode() => basicLocaleListResolution(
-  WidgetsBinding.instance.platformDispatcher.locales,
-  AppLocalizations.supportedLocales,
-).languageCode;
+String _languageCode() {
+  if (getIt.isRegistered<AppSettingsController>()) {
+    final override = getIt<AppSettingsController>().localeCode;
+    if (override != null) return override;
+  }
+  return basicLocaleListResolution(
+    WidgetsBinding.instance.platformDispatcher.locales,
+    AppLocalizations.supportedLocales,
+  ).languageCode;
+}
 
 void _pushModeScope(
   AppMode mode, {
@@ -230,7 +272,7 @@ void _pushModeScope(
               dispose: (dio) => dio.close(force: true),
             )
             ..registerLazySingleton<TmdbApiService>(
-              () => TmdbApiService(scope()),
+              () => TmdbApiService(scope(), languageCode: _languageCode),
             )
             ..registerLazySingleton<MovieSourcesApiService>(
               () => MovieSourcesApiService(scope()),
@@ -334,7 +376,13 @@ class _UnconnectedMovieSourcesRepository implements MovieSourcesRepository {
 /// Defers platform [SharedPreferencesAsync] construction until a preference is
 /// actually read or written, so unit and demo widget tests that never touch
 /// persistence need not install a platform fake.
-class _LazyAppPreferences implements AppPreferences, ModePreferenceMetadata {
+class _LazyAppPreferences
+    implements
+        AppPreferences,
+        ModePreferenceMetadata,
+        FavoritesPreferences,
+        WatchHistoryPreferences,
+        UserSettingsPreferences {
   _LazyAppPreferences(this._resolve);
 
   final AppPreferences Function() _resolve;
@@ -410,4 +458,75 @@ class _LazyAppPreferences implements AppPreferences, ModePreferenceMetadata {
   @override
   Future<void> clearPlaybackPosition(AppMode mode, int movieId) =>
       _resolve().clearPlaybackPosition(mode, movieId);
+
+  @override
+  Future<List<FavoriteEntry>> favorites(AppMode mode) => switch (_resolve()) {
+    final FavoritesPreferences target => target.favorites(mode),
+    _ => Future.value(const []),
+  };
+
+  @override
+  Future<void> saveFavorites(AppMode mode, List<FavoriteEntry> entries) =>
+      switch (_resolve()) {
+        final FavoritesPreferences target => target.saveFavorites(
+          mode,
+          entries,
+        ),
+        _ => Future.value(),
+      };
+
+  @override
+  Future<List<WatchHistoryEntry>> watchHistory(AppMode mode) =>
+      switch (_resolve()) {
+        final WatchHistoryPreferences target => target.watchHistory(mode),
+        _ => Future.value(const []),
+      };
+
+  @override
+  Future<void> saveWatchHistory(
+    AppMode mode,
+    List<WatchHistoryEntry> entries,
+  ) => switch (_resolve()) {
+    final WatchHistoryPreferences target => target.saveWatchHistory(
+      mode,
+      entries,
+    ),
+    _ => Future.value(),
+  };
+
+  @override
+  Future<String?> localeCode() => switch (_resolve()) {
+    final UserSettingsPreferences target => target.localeCode(),
+    _ => Future.value(null),
+  };
+
+  @override
+  Future<void> setLocaleCode(String? code) => switch (_resolve()) {
+    final UserSettingsPreferences target => target.setLocaleCode(code),
+    _ => Future.value(),
+  };
+
+  @override
+  Future<bool> autoplayShowcase() => switch (_resolve()) {
+    final UserSettingsPreferences target => target.autoplayShowcase(),
+    _ => Future.value(true),
+  };
+
+  @override
+  Future<void> setAutoplayShowcase(bool enabled) => switch (_resolve()) {
+    final UserSettingsPreferences target => target.setAutoplayShowcase(enabled),
+    _ => Future.value(),
+  };
+
+  @override
+  Future<bool> reduceMotion() => switch (_resolve()) {
+    final UserSettingsPreferences target => target.reduceMotion(),
+    _ => Future.value(false),
+  };
+
+  @override
+  Future<void> setReduceMotion(bool enabled) => switch (_resolve()) {
+    final UserSettingsPreferences target => target.setReduceMotion(enabled),
+    _ => Future.value(),
+  };
 }

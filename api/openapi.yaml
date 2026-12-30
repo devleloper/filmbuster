@@ -604,6 +604,45 @@ paths:
         '504':
           $ref: '#/components/responses/UpstreamTimeout'
 
+  /api/v1/movies/{tmdbId}/artwork:
+    get:
+      tags: [sources]
+      operationId: getMovieArtwork
+      summary: Localized transparent Title Artwork (Clear Logo) for a movie
+      description: |
+        Returns the highest-priority localized transparent graphic title logo for the movie
+        (`titleLogo: null` when unavailable so clients fall back cleanly to styled text).
+      parameters:
+        - $ref: '#/components/parameters/TmdbId'
+        - name: lang
+          in: query
+          required: false
+          description: Preferred BCP-47 language tag (for example `ru-RU`, `en-US`).
+          schema:
+            type: string
+          example: ru-RU
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Localized Title Artwork response (nullable `titleLogo`).
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-Entity'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MovieArtworkResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /api/v1/playback:
     post:
       tags: [playback]
@@ -615,6 +654,7 @@ paths:
         available subtitles and audio tracks.
       parameters:
         - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/PlaybackToken'
       requestBody:
         required: true
         content:
@@ -627,6 +667,8 @@ paths:
           headers:
             X-Request-Id:
               $ref: '#/components/headers/X-Request-Id'
+            X-Playback-Token:
+              $ref: '#/components/headers/X-Playback-Token'
             Cache-Control:
               $ref: '#/components/headers/Cache-Control-NoStore'
           content:
@@ -656,6 +698,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/SessionId'
         - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/PlaybackToken'
       responses:
         '204':
           description: Session ended.
@@ -901,6 +944,19 @@ components:
       description: Public source identifier (`<provider>.<localId>`).
       schema:
         $ref: '#/components/schemas/SourceId'
+    PlaybackToken:
+      name: X-Playback-Token
+      in: header
+      required: false
+      description: |
+        HMAC session-ownership token returned by `POST /api/v1/playback`.
+        Required when replacing (`replaceSessionId`) or deleting an active playback
+        session so operations remain authorized across client IP changes (Wi-Fi/LTE)
+        and isolated behind shared CGNAT.
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 256
 
   headers:
     X-Request-Id:
@@ -909,6 +965,13 @@ components:
       schema:
         type: string
         pattern: '^[A-Za-z0-9._-]{1,64}$'
+    X-Playback-Token:
+      description: HMAC ownership token bound to the created playback session ID.
+      required: false
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 256
     Cache-Control-List:
       description: Lists may be cached by the client for 5 minutes.
       required: true
@@ -1487,6 +1550,46 @@ components:
           minLength: 1
         logoPath:
           $ref: '#/components/schemas/ImagePath'
+
+    TitleArtwork:
+      type: object
+      additionalProperties: false
+      required: [url, proxyUrl, language, aspectRatio, width, height, format]
+      properties:
+        url:
+          type: string
+          format: uri
+        proxyUrl:
+          type: [string, 'null']
+          format: uri
+        language:
+          type: [string, 'null']
+        aspectRatio:
+          type: number
+          minimum: 0.1
+        width:
+          type: [integer, 'null']
+          minimum: 1
+        height:
+          type: [integer, 'null']
+          minimum: 1
+        format:
+          type: string
+          enum: [png, webp]
+
+    MovieArtworkResponse:
+      type: object
+      additionalProperties: false
+      required: [tmdbId, titleLogo]
+      properties:
+        tmdbId:
+          type: integer
+          format: int32
+          minimum: 1
+        titleLogo:
+          anyOf:
+            - $ref: '#/components/schemas/TitleArtwork'
+            - type: 'null'
 
     WatchProviderResult:
       type: object

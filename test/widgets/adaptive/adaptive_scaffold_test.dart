@@ -297,16 +297,17 @@ void main() {
   );
 
   group('leanback rail', () {
-    Future<List<FocusNode>> pumpLeanback(
-      WidgetTester tester, {
-      AppTab currentTab = AppTab.home,
-    }) async {
-      final nodes = [
-        for (final label in ['home', 'search', 'a', 'b', 'c'])
-          FocusNode(debugLabel: label),
+    Future<({Map<AppTab, FocusNode> rail, List<FocusNode> content})>
+    pumpLeanback(WidgetTester tester, {AppTab currentTab = AppTab.home}) async {
+      final rail = {
+        for (final tab in AppTab.defaultTabs)
+          tab: FocusNode(debugLabel: tab.name),
+      };
+      final content = [
+        for (final label in ['a', 'b', 'c']) FocusNode(debugLabel: label),
       ];
       addTearDown(() {
-        for (final node in nodes) {
+        for (final node in [...rail.values, ...content]) {
           node.dispose();
         }
       });
@@ -315,11 +316,11 @@ void main() {
         const Size(1366, 1024),
         leanback: true,
         currentTab: currentTab,
-        railFocusNodes: {AppTab.home: nodes[0], AppTab.search: nodes[1]},
+        railFocusNodes: rail,
         body: SafeArea(
           child: Row(
             children: [
-              for (final node in nodes.skip(2))
+              for (final node in content)
                 Focus(
                   focusNode: node,
                   child: const SizedBox.square(dimension: 100),
@@ -328,50 +329,50 @@ void main() {
           ),
         ),
       );
-      return nodes;
+      return (rail: rail, content: content);
     }
 
     testWidgets('Left moves to the previous item in the content', (
       tester,
     ) async {
-      final nodes = await pumpLeanback(tester);
-      nodes[4].requestFocus();
+      final (:rail, :content) = await pumpLeanback(tester);
+      content[2].requestFocus();
       await tester.pump();
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pump();
 
-      expect(nodes[3].hasPrimaryFocus, isTrue);
+      expect(content[1].hasPrimaryFocus, isTrue);
     });
 
     for (final tab in AppTab.defaultTabs) {
       testWidgets(
         'Left from the first item focuses ${tab.name}, the current tab',
         (tester) async {
-          final nodes = await pumpLeanback(tester, currentTab: tab);
-          nodes[2].requestFocus();
+          final (:rail, :content) = await pumpLeanback(tester, currentTab: tab);
+          content[0].requestFocus();
           await tester.pump();
 
           await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
           await tester.pump();
 
-          expect(nodes[tab.index].hasPrimaryFocus, isTrue);
+          expect(rail[tab]!.hasPrimaryFocus, isTrue);
         },
       );
     }
 
     testWidgets('Down and Up move between Home and Search', (tester) async {
-      final nodes = await pumpLeanback(tester);
-      nodes[0].requestFocus();
+      final (:rail, :content) = await pumpLeanback(tester);
+      rail[AppTab.home]!.requestFocus();
       await tester.pump();
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
-      expect(nodes[1].hasPrimaryFocus, isTrue);
+      expect(rail[AppTab.search]!.hasPrimaryFocus, isTrue);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pump();
-      expect(nodes[0].hasPrimaryFocus, isTrue);
+      expect(rail[AppTab.home]!.hasPrimaryFocus, isTrue);
     });
   });
 }

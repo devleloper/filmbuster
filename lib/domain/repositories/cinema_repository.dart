@@ -120,7 +120,7 @@ abstract interface class CinemaRepository {
 /// Optional best-effort warm-up hook that asks the server to pre-buffer a
 /// candidate stream source before the user presses Play.
 abstract interface class PlaybackPreparer {
-  Future<void> preparePlayback(String sourceId);
+  Future<void> preparePlayback(String sourceId, {PlaybackProfile? profile});
 }
 
 /// Optional atomic session-replacement hook so seeks, audio switches, and

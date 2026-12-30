@@ -112,12 +112,16 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('Home opens About with TMDB notice, credits and licenses', (
+  testWidgets('Settings opens About with TMDB notice, credits and licenses', (
     tester,
   ) async {
     await pumpApp(tester);
 
-    await tester.tap(find.bySemanticsLabel('About'));
+    await tester.tap(find.bySemanticsLabel('Settings'));
+    await pumpASecond(tester);
+    final aboutRow = find.text('About');
+    await tester.ensureVisible(aboutRow);
+    await tester.tap(aboutRow);
     await pumpASecond(tester);
 
     expect(find.text(TmdbAttribution.notice), findsOneWidget);
@@ -141,7 +145,7 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('Home keeps About reachable on a phone at 200 % text', (
+  testWidgets('Settings keeps About reachable on a phone at 200 % text', (
     tester,
   ) async {
     useViewSize(tester, const Size(360, 800));
@@ -150,9 +154,13 @@ void main() {
     await pumpApp(tester, splashComplete: true);
     expect(tester.takeException(), isNull);
 
-    final about = find.bySemanticsLabel('About');
-    expect(tester.getRect(about).right, lessThanOrEqualTo(360));
-    await tester.tap(about);
+    final settingsTab = find.bySemanticsLabel('Settings');
+    expect(tester.getRect(settingsTab).right, lessThanOrEqualTo(360));
+    await tester.tap(settingsTab);
+    await pumpASecond(tester);
+    final aboutRow = find.text('About');
+    await tester.ensureVisible(aboutRow);
+    await tester.tap(aboutRow);
     await pumpASecond(tester);
     expect(find.byType(AboutScreen), findsOneWidget);
 

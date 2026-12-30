@@ -75,8 +75,8 @@ class _TouchScaffold extends StatelessWidget {
 
   static const double _barMargin = AppSpacing.lg;
 
-  /// Leaves room for a round button on each side of the bar.
-  static const double _sideMargin = 62;
+  /// Horizontal breathing room between the floating bar and the screen edges.
+  static const double _sideMargin = AppSpacing.lg;
 
   /// Keeps the bar off the very edge on devices without a home indicator.
   static const double _minBarOffset = 28;

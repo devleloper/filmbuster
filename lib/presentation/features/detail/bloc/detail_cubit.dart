@@ -5,6 +5,8 @@ import 'package:equatable/equatable.dart';
 
 import '../../../../core/error/app_failure.dart';
 import '../../../../core/logging/app_logger.dart';
+import '../../../../core/utils/playback_profile_native.dart'
+    if (dart.library.js_interop) '../../../../core/utils/playback_profile_web.dart';
 import '../../../../domain/models/app_mode.dart';
 import '../../../../domain/models/movie_source.dart';
 import '../../../../domain/models/tmdb_movie_details.dart';
@@ -183,24 +185,25 @@ class DetailCubit extends Cubit<DetailState> {
     if (top.kind != SourceKind.stream) return;
     final cinema = _cinemaRepository;
     if (cinema is! PlaybackPreparer) return;
+    final profile = detectPlaybackProfile();
     if (_prebufferDelay == Duration.zero) {
       unawaited(
-        (cinema as PlaybackPreparer).preparePlayback(top.id).catchError((
-          Object _,
-        ) {
-          // Best-effort hint: never surface warm-up errors to the UI.
-        }),
+        (cinema as PlaybackPreparer)
+            .preparePlayback(top.id, profile: profile)
+            .catchError((Object _) {
+              // Best-effort hint: never surface warm-up errors to the UI.
+            }),
       );
       return;
     }
     _prebufferTimer = Timer(_prebufferDelay, () {
       if (isClosed) return;
       unawaited(
-        (cinema as PlaybackPreparer).preparePlayback(top.id).catchError((
-          Object _,
-        ) {
-          // Best-effort hint: never surface warm-up errors to the UI.
-        }),
+        (cinema as PlaybackPreparer)
+            .preparePlayback(top.id, profile: profile)
+            .catchError((Object _) {
+              // Best-effort hint: never surface warm-up errors to the UI.
+            }),
       );
     });
   }

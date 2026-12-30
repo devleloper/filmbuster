@@ -80,11 +80,11 @@ class ResponsiveLayout {
   double get filmMargin => _leadingFrom(filmAxis);
 
   double _leadingFrom(double axis) =>
-      _clear(pick(compact: 20, medium: 40, expanded: axis), _safeArea.left);
+      _clear(pick(compact: 24, medium: 40, expanded: axis), _safeArea.left);
 
   /// Distance from the content to the window's right edge.
   double get trailingMargin =>
-      _clear(pick(compact: 20, medium: 40, expanded: 48), _safeArea.right);
+      _clear(pick(compact: 24, medium: 40, expanded: 48), _safeArea.right);
 
   EdgeInsets get pageMargins =>
       EdgeInsets.only(left: leadingMargin, right: trailingMargin);
@@ -105,7 +105,7 @@ class ResponsiveLayout {
       math.max(_safeArea.top, pick(compact: 42, medium: 28, expanded: 34));
 
   double get posterCardWidth => switch (breakpoint) {
-    ResponsiveBreakpoint.compact => 118,
+    ResponsiveBreakpoint.compact => 138,
     ResponsiveBreakpoint.medium => 146,
     // Six posters fill the row.
     ResponsiveBreakpoint.expanded =>
@@ -114,7 +114,7 @@ class ResponsiveLayout {
 
   double get posterCardHeight => (posterCardWidth * 3 / 2).roundToDouble();
 
-  double get posterGap => pick(compact: 12, medium: 12, expanded: 20);
+  double get posterGap => pick(compact: 16, medium: 12, expanded: 20);
 
   static double _clear(double margin, double safeInset) =>
       safeInset == 0 ? margin : math.max(margin, safeInset + _safeAreaGap);

@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'voice_search_service.dart';
 
-/// Native platform-channel speech recognition engine (`dev.devlet.filmbuster/speech`).
+/// Native platform-channel speech recognition engine (`dev.filmbuster/speech`).
 ///
 /// Requests microphone permission only when [start] is invoked. On platforms
 /// without a registered native speech recognizer, reports
@@ -15,7 +15,7 @@ class PlatformVoiceSearchEngine implements VoiceSearchEngine {
     _channel.setMethodCallHandler(_handleCallback);
   }
 
-  static const String _channelName = 'dev.devlet.filmbuster/speech';
+  static const String _channelName = 'dev.filmbuster/speech';
 
   final MethodChannel _channel;
   final StreamController<VoiceSearchSnapshot> _controller =

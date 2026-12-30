@@ -12,7 +12,8 @@ import '../utils/server_address_validator.dart';
 /// Current Cinema first-entry consent text version.
 const String kCinemaConsentVersion = 'cinema-consent-1';
 
-/// Migration version for one-time default-mode updates.
+/// Default-mode migration version (`1` = Cinema Mode default on clean installs
+/// and implicit legacy Demo defaults while preserving explicit user choices).
 const int kCinemaDefaultMigrationVersion = 1;
 
 typedef ScopeSwitcher = Future<void> Function(AppMode mode, Uri? serverUrl);
@@ -32,6 +33,8 @@ class AppModeController extends ChangeNotifier {
     bool isSameOriginWeb = false,
     bool autoStartSameOriginCinema = false,
     bool defaultToCinema = false,
+    bool isOfficialBuild = false,
+    Set<String> legacyMigrationHosts = const <String>{},
     Uri? sameOriginUri,
   }) : _preferences = preferences,
        _prober = prober,
@@ -44,6 +47,8 @@ class AppModeController extends ChangeNotifier {
        _isSameOriginWeb = isSameOriginWeb,
        _autoStartSameOriginCinema = autoStartSameOriginCinema,
        _defaultToCinema = defaultToCinema,
+       _isOfficialBuild = isOfficialBuild,
+       _legacyMigrationHosts = legacyMigrationHosts,
        _sameOriginUri = sameOriginUri;
 
   final AppPreferences _preferences;
@@ -53,6 +58,8 @@ class AppModeController extends ChangeNotifier {
   final bool _isSameOriginWeb;
   final bool _autoStartSameOriginCinema;
   final bool _defaultToCinema;
+  final bool _isOfficialBuild;
+  final Set<String> _legacyMigrationHosts;
   final Uri? _sameOriginUri;
 
   AppMode _mode;
@@ -63,6 +70,7 @@ class AppModeController extends ChangeNotifier {
   ServerProbeFailure? _connectionError;
   int _scopeGeneration = 0;
   String? _acceptedConsentVersion;
+  bool _isExplicitDemo = false;
   Timer? _reconnectTimer;
   int _reconnectAttempt = 0;
   bool _isRetrying = false;
@@ -90,13 +98,35 @@ class AppModeController extends ChangeNotifier {
 
   bool get isCinemaBlockedOnWeb => _isCinemaBlockedOnWeb;
   bool get isSameOriginWeb => _isSameOriginWeb;
+  bool get isOfficialBuild => _isOfficialBuild;
   Uri? get sameOriginUri => _sameOriginUri;
+
+  /// Whether this is an Official build with a preconfigured backend target
+  /// (either same-origin Web or build-time HTTPS `API_BASE_URL`), so users
+  /// never need to manually type a server address.
+  bool get hasOfficialAutoServer =>
+      _isOfficialBuild &&
+      !_isCinemaBlockedOnWeb &&
+      (_isSameOriginWeb ? _sameOriginUri != null : _serverAddress != null);
+
+  /// Whether an Official build should prompt the user once with the explicit
+  /// Cinema consent dialog on first launch, after which it auto-connects
+  /// without manual URL entry.
+  bool get needsOfficialOnboardingConsent =>
+      hasOfficialAutoServer && !hasCurrentConsent && !_isExplicitDemo;
 
   /// Restores persisted mode, consent version, and server address at startup.
   ///
-  /// When [defaultToCinema] is true, clean installs and legacy implicit Demo
-  /// defaults open in Cinema while keeping explicit user Demo selections intact.
-  Future<void> initialize({Uri? fallbackServerUrl}) async {
+  /// Clean installs always begin in Demo mode until the user explicitly accepts
+  /// [kCinemaConsentVersion] (never forging consent or sending unconsented
+  /// requests). In Official builds, [needsOfficialOnboardingConsent] triggers
+  /// the consent prompt once so a single tap auto-connects to the preconfigured
+  /// production backend. Any saved address matching build-time
+  /// [legacyMigrationHosts] transparently migrates to [fallbackServerUrl].
+  Future<void> initialize({
+    Uri? fallbackServerUrl,
+    Set<String>? legacyHosts,
+  }) async {
     final storedConsent = await _preferences.acceptedConsentVersion();
     final savedAddress = await _preferences.serverAddress();
 
@@ -113,25 +143,42 @@ class AppModeController extends ChangeNotifier {
         : kCinemaDefaultMigrationVersion;
 
     _acceptedConsentVersion = storedConsent;
-    final usableSaved =
+    _isExplicitDemo = isExplicit && rawMode == AppMode.demo;
+
+    final effectiveLegacyHosts = legacyHosts ?? _legacyMigrationHosts;
+    final validatedFallback = fallbackServerUrl == null
+        ? null
+        : ServerAddressValidator.validateUri(fallbackServerUrl);
+    final shouldMigrateSaved =
         savedAddress != null &&
-            (!AppConfig.isProduction ||
-                !AppConfig.isDisallowedProductionUrl(savedAddress.toString()))
-        ? savedAddress
+        validatedFallback != null &&
+        (AppConfig.isLegacyMigrationUrl(
+              savedAddress.toString(),
+              hosts: effectiveLegacyHosts,
+            ) ||
+            (_isOfficialBuild &&
+                AppConfig.isDisallowedProductionUrl(savedAddress.toString())));
+    final usableSaved = savedAddress != null && !shouldMigrateSaved
+        ? ServerAddressValidator.validateUri(savedAddress)
         : null;
     final rawCandidate = _isSameOriginWeb
         ? _sameOriginUri
-        : (usableSaved ?? fallbackServerUrl);
+        : (usableSaved ?? validatedFallback);
     final candidateAddress = rawCandidate == null
         ? null
         : ServerAddressValidator.validateUri(rawCandidate);
     _serverAddress = candidateAddress;
 
+    if (shouldMigrateSaved && candidateAddress != null && !_isSameOriginWeb) {
+      await _preferences.setServerAddress(candidateAddress);
+    }
+
     var effectiveMode = rawMode ?? AppMode.demo;
-    var effectiveConsent = storedConsent;
+    final hasConsent = storedConsent == kCinemaConsentVersion;
 
     final shouldApplyCinemaDefault =
         !_isCinemaBlockedOnWeb &&
+        hasConsent &&
         ((_defaultToCinema &&
                 (rawMode == null ||
                     (!isExplicit &&
@@ -140,17 +187,10 @@ class AppModeController extends ChangeNotifier {
             (_isSameOriginWeb &&
                 _autoStartSameOriginCinema &&
                 candidateAddress != null &&
-                !isExplicit &&
-                storedConsent == null));
+                !isExplicit));
 
     if (shouldApplyCinemaDefault) {
       effectiveMode = AppMode.cinema;
-      if (effectiveConsent != kCinemaConsentVersion &&
-          (candidateAddress != null || _defaultToCinema)) {
-        effectiveConsent = kCinemaConsentVersion;
-        _acceptedConsentVersion = kCinemaConsentVersion;
-        await _preferences.setAcceptedConsentVersion(kCinemaConsentVersion);
-      }
       if (meta != null) {
         await meta.setModeChoice(AppMode.cinema, explicit: false);
         await meta.setModeMigrationVersion(kCinemaDefaultMigrationVersion);
@@ -159,13 +199,14 @@ class AppModeController extends ChangeNotifier {
       }
     } else if (meta != null &&
         _defaultToCinema &&
+        hasConsent &&
         migrationVersion < kCinemaDefaultMigrationVersion) {
       await meta.setModeMigrationVersion(kCinemaDefaultMigrationVersion);
     }
 
     if (_isCinemaBlockedOnWeb ||
         effectiveMode != AppMode.cinema ||
-        effectiveConsent != kCinemaConsentVersion) {
+        !hasConsent) {
       await _applyScope(AppMode.demo, null);
       _mode = AppMode.demo;
       _capabilities = null;
@@ -209,8 +250,9 @@ class AppModeController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Retries connecting to the active Cinema server without changing saved
-  /// preferences or falling back to Demo mode.
+  /// Retries connecting to the active Cinema server (e.g. after VPN toggles on
+  /// or network recovers) without modifying user preferences or falling back to
+  /// Demo Mode.
   Future<bool> retryConnection() async {
     if (_disposed ||
         _isSwitching ||
@@ -251,8 +293,9 @@ class AppModeController extends ChangeNotifier {
     }
   }
 
-  /// Retries connecting when the app returns to the foreground while Cinema
-  /// mode is disconnected.
+  /// Called when the application returns to the foreground (for example after
+  /// network recovery). Immediately attempts reconnection if Cinema Mode is
+  /// disconnected.
   void onAppResumed() {
     if (_disposed || _mode != AppMode.cinema || _isServerConnected) return;
     _cancelReconnect();
@@ -290,6 +333,23 @@ class AppModeController extends ChangeNotifier {
   Future<void> acceptConsent() async {
     await _preferences.setAcceptedConsentVersion(kCinemaConsentVersion);
     _acceptedConsentVersion = kCinemaConsentVersion;
+    _isExplicitDemo = false;
+    notifyListeners();
+  }
+
+  /// Records that the user declined Official onboarding Cinema consent and
+  /// explicitly chose to stay in Demo mode, so the prompt is not repeated.
+  Future<void> declineOfficialOnboardingConsent() async {
+    _isExplicitDemo = true;
+    final meta = switch (_preferences) {
+      final ModePreferenceMetadata m => m,
+      _ => null,
+    };
+    if (meta != null) {
+      await meta.setModeChoice(AppMode.demo, explicit: true);
+    } else {
+      await _preferences.setMode(AppMode.demo);
+    }
     notifyListeners();
   }
 

@@ -131,7 +131,9 @@ class IdempotentGetRetryInterceptor extends Interceptor {
   }
 }
 
-/// Adds a random `X-Request-Id` header to outgoing requests for log correlation.
+/// Attaches an opaque, PII-free `X-Request-Id` header to every outgoing API
+/// call so client requests correlate cleanly with backend logs and problem
+/// responses.
 class RequestCorrelationInterceptor extends Interceptor {
   static final Random _random = Random.secure();
 

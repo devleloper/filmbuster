@@ -3,10 +3,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../presentation/features/about/view/about_screen.dart';
 import '../../presentation/features/detail/view/detail_screen.dart';
+import '../../presentation/features/favorites/view/favorites_screen.dart';
+import '../../presentation/features/history/view/history_screen.dart';
 import '../../presentation/features/home/view/home_screen.dart';
 import '../../presentation/features/person/view/person_screen.dart';
 import '../../presentation/features/player/view/player_screen.dart';
 import '../../presentation/features/search/view/search_screen.dart';
+import '../../presentation/features/settings/view/settings_screen.dart';
 import '../../presentation/screens/main_screen.dart';
 import '../../presentation/theme/app_theme.dart';
 import '../../presentation/widgets/navigation/animated_shell_content.dart';
@@ -79,6 +82,18 @@ GoRoute _tabRoute(AppTab tab) => switch (tab) {
   AppTab.search => GoRoute(
     path: AppRoutes.search,
     builder: (context, state) => const SearchScreen(),
+  ),
+  AppTab.favorites => GoRoute(
+    path: AppRoutes.favorites,
+    builder: (context, state) => const FavoritesScreen(),
+  ),
+  AppTab.history => GoRoute(
+    path: AppRoutes.history,
+    builder: (context, state) => const HistoryScreen(),
+  ),
+  AppTab.settings => GoRoute(
+    path: AppRoutes.settings,
+    builder: (context, state) => const SettingsScreen(),
   ),
 };
 

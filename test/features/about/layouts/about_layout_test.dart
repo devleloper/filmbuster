@@ -136,7 +136,7 @@ void main() {
     }
 
     for (final (window, banner) in [
-      (const Size(390, 844), const Rect.fromLTWH(20, 120, 350, 114)),
+      (const Size(390, 844), const Rect.fromLTWH(24, 120, 342, 114)),
       (const Size(1440, 900), const Rect.fromLTWH(128, 120, 830, 168)),
     ]) {
       testWidgets('opens with the banner at ${window.width.toInt()} dp', (

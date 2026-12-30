@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../../core/error/app_failure.dart';
 import '../../domain/models/tmdb_movie.dart';
 import '../../domain/models/tmdb_movie_details.dart';
 import '../../domain/repositories/movie_repository.dart';
@@ -33,38 +34,46 @@ class MovieRepositoryImpl implements MovieRepository, CancellableMovieSearch {
 
   final Map<String, _CacheEntry<List<TmdbMovie>>> _lists = {};
   final Map<String, Future<List<TmdbMovie>>> _listInFlight = {};
-  final Map<int, _CacheEntry<TmdbMovieDetails>> _details = {};
-  final Map<int, Future<TmdbMovieDetails>> _detailInFlight = {};
+  final Map<String, _CacheEntry<TmdbMovieDetails>> _details = {};
+  final Map<String, Future<TmdbMovieDetails>> _detailInFlight = {};
+
+  String _langPrefix() => _api.currentLanguageCode;
 
   @override
   Future<List<TmdbMovie>> getPopular() =>
-      _cachedList('popular', _api.getPopular);
+      _cachedList('${_langPrefix()}:popular', _api.getPopular);
 
   @override
   Future<List<TmdbMovie>> getTopRated() =>
-      _cachedList('topRated', _api.getTopRated);
+      _cachedList('${_langPrefix()}:topRated', _api.getTopRated);
 
   @override
   Future<List<TmdbMovie>> getTrending() =>
-      _cachedList('trending', _api.getTrending);
+      _cachedList('${_langPrefix()}:trending', _api.getTrending);
 
   @override
   Future<TmdbMovieDetails> getDetails(int tmdbId) {
+    final key = '${_langPrefix()}:$tmdbId';
     final now = _now();
-    final cached = _details[tmdbId];
+    final cached = _details[key];
     if (cached != null && cached.isFresh(now)) {
       return Future.value(cached.value);
     }
-    return _detailInFlight.putIfAbsent(tmdbId, () async {
+    return _detailInFlight.putIfAbsent(key, () async {
       try {
-        final value = await _api.getMovieDetails(tmdbId);
+        final artworkFuture = _api
+            .getMovieArtwork(tmdbId)
+            .catchError((Object _) => null);
+        final detail = await _api.getMovieDetails(tmdbId);
+        final logo = detail.titleLogo ?? await artworkFuture;
+        final value = logo != null ? detail.copyWith(titleLogo: logo) : detail;
         if (_details.length >= _maxDetailCache) {
           _details.remove(_details.keys.first);
         }
-        _details[tmdbId] = _CacheEntry(value, _now().add(_detailTtl));
+        _details[key] = _CacheEntry(value, _now().add(_detailTtl));
         return value;
       } finally {
-        _removeInFlight(_detailInFlight, tmdbId);
+        _removeInFlight(_detailInFlight, key);
       }
     });
   }
@@ -89,6 +98,13 @@ class MovieRepositoryImpl implements MovieRepository, CancellableMovieSearch {
       return await _api.searchMovies(query, cancelToken: dioToken);
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) {
+        throw const SearchCancelledException();
+      }
+      rethrow;
+    } on AppFailure catch (failure) {
+      final cause = failure.cause;
+      if ((cancelToken?.isCancelled ?? false) ||
+          (cause is DioException && cause.type == DioExceptionType.cancel)) {
         throw const SearchCancelledException();
       }
       rethrow;

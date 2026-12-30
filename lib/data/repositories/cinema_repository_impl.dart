@@ -68,6 +68,6 @@ class CinemaRepositoryImpl
       _api.deletePlaybackSession(sessionId);
 
   @override
-  Future<void> preparePlayback(String sourceId) =>
-      _api.preparePlayback(sourceId);
+  Future<void> preparePlayback(String sourceId, {PlaybackProfile? profile}) =>
+      _api.preparePlayback(sourceId, profile: profile);
 }
