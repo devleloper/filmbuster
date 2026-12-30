@@ -36,4 +36,8 @@ abstract interface class PlayerCommands {
   void enterVr();
 
   void enterPip();
+
+  void toggleAmbientBlur() {}
+
+  void openAirPlay() {}
 }

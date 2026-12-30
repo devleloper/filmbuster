@@ -91,6 +91,22 @@ class PlayerPreferences extends StatelessWidget {
               TrackMenu.audio(tracks, commands),
             ),
           ),
+        if (data.showAmbientBlurToggle)
+          PlayerButton(
+            control: PlayerControl.ambientBlur,
+            icon: data.ambientBlurEnabled ? Icons.blur_on : Icons.blur_off,
+            label: data.ambientBlurEnabled
+                ? l10n.playerAmbientBlurOn
+                : l10n.playerAmbientBlurOff,
+            onPressed: commands.toggleAmbientBlur,
+          ),
+        if (data.supportsAirPlay)
+          PlayerButton(
+            control: PlayerControl.airPlay,
+            icon: Icons.airplay_rounded,
+            label: l10n.playerAirPlayLabel,
+            onPressed: commands.openAirPlay,
+          ),
         if (data.supportsPip)
           PlayerButton(
             control: PlayerControl.pip,

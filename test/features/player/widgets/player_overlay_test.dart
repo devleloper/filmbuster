@@ -9,6 +9,7 @@ import 'package:filmbuster/presentation/features/player/widgets/player_commands.
 import 'package:filmbuster/presentation/features/player/widgets/player_overlay.dart';
 import 'package:filmbuster/presentation/features/player/widgets/seek_indicator.dart';
 import 'package:filmbuster/presentation/features/player/widgets/video_gesture_control_layer.dart';
+import 'package:filmbuster/presentation/theme/app_theme.dart';
 import 'package:filmbuster/presentation/widgets/app_focusable.dart';
 import 'package:filmbuster/presentation/widgets/app_slider.dart';
 import 'package:filmbuster/presentation/widgets/glass_sheet.dart';
@@ -119,6 +120,7 @@ Offset _emptyVideoArea(WidgetTester tester) {
 Future<void> _tapAt(WidgetTester tester, Offset position) async {
   await tester.tapAt(position);
   await tester.pump();
+  await tester.pump(AppDurations.doubleTapDelay);
   await waitForControls(tester);
 }
 
@@ -401,6 +403,30 @@ void main() {
     }
 
     expect(skips, [-skipSeconds, skipSeconds]);
+  });
+
+  testWidgets('double tap while controls are hidden seeks without revealing '
+      'the full controls overlay', (tester) async {
+    final skips = <int>[];
+    await _pumpPlayer(
+      tester,
+      commands: CallbackPlayerCommands(onSeekBy: skips.add),
+    );
+    await waitForAutoHide(tester);
+    expect(_showControlsButton, findsOne);
+
+    final right = _emptyVideoArea(tester) + const Offset(100, 0);
+    await tester.tapAt(right);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(right);
+    await tester.pump();
+
+    expect(skips, [skipSeconds]);
+    expect(find.byType(SeekIndicator), findsOneWidget);
+    expect(_showControlsButton, findsOne);
+    expect(find.byType(PlayerControls), findsNothing);
+
+    await tester.pump(const Duration(seconds: 1));
   });
 
   group('gestures other than a tap', () {

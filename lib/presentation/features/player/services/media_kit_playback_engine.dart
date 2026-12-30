@@ -13,6 +13,8 @@ import 'native_property_native.dart'
     if (dart.library.js_interop) 'native_property_web.dart';
 import 'playback_engine.dart';
 import 'player_orientations.dart';
+import 'player_platform_native.dart'
+    if (dart.library.js_interop) 'player_platform_web.dart';
 
 /// [PlaybackEngine] on media_kit's player, the only code that talks to it.
 class MediaKitPlaybackEngine
@@ -147,19 +149,31 @@ class MediaKitPlaybackEngine
   }
 
   @override
-  Future<void> setFullscreen(bool fullscreen) {
+  Future<void> setFullscreen(bool fullscreen) async {
+    if (kIsWeb) {
+      if (fullscreen) {
+        final handled = await enterWebFullscreen();
+        if (!handled) await defaultEnterNativeFullscreen();
+      } else {
+        final exitDoc = await exitWebFullscreen();
+        if (exitDoc) await defaultExitNativeFullscreen();
+      }
+      return;
+    }
     final isPhone =
-        !kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.android ||
-            defaultTargetPlatform == TargetPlatform.iOS);
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
     if (isPhone) {
-      return SystemChrome.setPreferredOrientations(
+      await SystemChrome.setPreferredOrientations(
         playerOrientations(fullscreen: fullscreen),
       );
+      return;
     }
-    return fullscreen
-        ? defaultEnterNativeFullscreen()
-        : defaultExitNativeFullscreen();
+    if (fullscreen) {
+      await defaultEnterNativeFullscreen();
+    } else {
+      await defaultExitNativeFullscreen();
+    }
   }
 
   @override

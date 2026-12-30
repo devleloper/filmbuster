@@ -13,6 +13,8 @@ enum PlayerControl {
   quality,
   subtitles,
   audio,
+  ambientBlur,
+  airPlay,
   pip,
   fullscreen,
 }

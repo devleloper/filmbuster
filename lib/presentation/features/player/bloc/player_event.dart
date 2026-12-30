@@ -167,3 +167,8 @@ class PlayerMovieFactsLoaded extends PlayerEvent {
   @override
   List<Object?> get props => [facts];
 }
+
+/// Toggles the portrait blurred ambient backdrop on or off (pure black).
+class PlayerAmbientBlurToggled extends PlayerEvent {
+  const PlayerAmbientBlurToggled();
+}

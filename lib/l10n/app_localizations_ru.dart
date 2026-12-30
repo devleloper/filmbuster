@@ -1116,4 +1116,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get playerFactSourceTmdb => 'О фильме';
+
+  @override
+  String get playerAirPlayLabel => 'AirPlay';
+
+  @override
+  String get playerAmbientBlurOn => 'Подсветка фона вкл.';
+
+  @override
+  String get playerAmbientBlurOff => 'Подсветка фона выкл.';
 }

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/app_ready/app_ready_scope.dart';
 import '../../../../core/utils/device_detector.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../theme/app_theme.dart';
@@ -63,14 +64,24 @@ class _SplashLogoAnimatedState extends State<SplashLogoAnimated>
     final size = MediaQuery.sizeOf(context);
     final layout = ResponsiveLayout.of(context);
     final headerLogo = HeaderLogoLayout.of(layout);
-    // The splash sits above the shell, so it clears the rail itself.
-    final left = DeviceDetector.isLeanback(context)
-        ? math.max(
-            layout.stillMargin,
-            AdaptiveScaffold.leanbackContentInset + AppSpacing.sm,
-          )
-        : layout.stillMargin;
-    final headerTopLeft = Offset(left, layout.headerTop + headerLogo.top);
+    // Prefer the exact live layout rectangle of the Home header logo so the
+    // flying splash logo lands pixel-perfectly with zero jump or double-logo.
+    Rect targetRect;
+    final headerBox = AppReadyScope.maybeRead(
+      context,
+    )?.headerLogoKey.currentContext?.findRenderObject();
+    if (headerBox is RenderBox && headerBox.hasSize && headerBox.attached) {
+      targetRect = headerBox.localToGlobal(Offset.zero) & headerBox.size;
+    } else {
+      final left = DeviceDetector.isLeanback(context)
+          ? math.max(
+              layout.stillMargin,
+              AdaptiveScaffold.leanbackContentInset + AppSpacing.sm,
+            )
+          : layout.stillMargin;
+      targetRect =
+          Offset(left, layout.headerTop + headerLogo.top) & headerLogo.size;
+    }
 
     return AnimatedBuilder(
       animation: _controller,
@@ -79,11 +90,12 @@ class _SplashLogoAnimatedState extends State<SplashLogoAnimated>
         final backgroundOpacity = 1 - const Interval(0.5, 1).transform(t);
         final logoSize = Size.lerp(
           HeaderLogoLayout.splashSize,
-          headerLogo.size,
+          targetRect.size,
           t,
         )!;
         final centred = Alignment.center.inscribe(logoSize, Offset.zero & size);
-        final logo = Offset.lerp(centred.topLeft, headerTopLeft, t)! & logoSize;
+        final logo =
+            Offset.lerp(centred.topLeft, targetRect.topLeft, t)! & logoSize;
         return Stack(
           children: [
             Positioned.fill(

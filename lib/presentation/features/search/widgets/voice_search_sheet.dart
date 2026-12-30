@@ -167,28 +167,32 @@ class _VoiceSearchDialogState extends State<_VoiceSearchDialog>
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 460),
           child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Material(
               color: AppColors.transparent,
               child: GlassSurface(
                 tint: GlassTint.dense,
                 borderRadius: AppRadius.sheetAll,
-                padding: const EdgeInsets.all(AppSpacing.xxl),
+                padding: const EdgeInsets.all(AppSpacing.xl),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(
                       children: [
-                        Text(
-                          l10n.voiceSearchTitle,
-                          style: AppTextStyles.subsection,
+                        Expanded(
+                          child: Text(
+                            l10n.voiceSearchTitle,
+                            style: AppTextStyles.subsection,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                        const Spacer(),
+                        AppSpacing.hGapSm,
                         _LocaleSelector(
                           active: _snapshot.locale,
                           onSelect: _switchLocale,
                         ),
-                        AppSpacing.hGapSm,
+                        const SizedBox(width: AppSpacing.xs),
                         AppIconButton(
                           icon: Icons.close_rounded,
                           semanticLabel: l10n.actionClose,
@@ -225,6 +229,7 @@ class _VoiceSearchDialogState extends State<_VoiceSearchDialog>
                       ),
                     ),
                     if (_snapshot.status == VoiceSearchStatus.success ||
+                        _snapshot.status == VoiceSearchStatus.unavailable ||
                         hasText) ...[
                       AppSpacing.vGapXl,
                       AppTextField(
@@ -234,6 +239,7 @@ class _VoiceSearchDialogState extends State<_VoiceSearchDialog>
                         hintText: l10n.voiceSearchHint,
                         textInputAction: TextInputAction.search,
                         onSubmitted: (_) => _apply(),
+                        onChanged: (_) => setState(() {}),
                       ),
                     ],
                     AppSpacing.vGapXl,

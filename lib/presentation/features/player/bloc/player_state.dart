@@ -23,6 +23,7 @@ class PlayerState extends Equatable {
     this.pendingSeekTarget,
     this.engineGeneration = 0,
     this.fillsScreen = false,
+    this.ambientBlurEnabled = true,
     this.isFullscreen = false,
     this.movieTitle,
     this.sources = const [],
@@ -65,6 +66,9 @@ class PlayerState extends Equatable {
 
   /// The video is zoomed until it covers the window.
   final bool fillsScreen;
+
+  /// Whether portrait mode renders the blurred ambient backdrop around video.
+  final bool ambientBlurEnabled;
   final bool isFullscreen;
 
   final String? movieTitle;
@@ -108,6 +112,7 @@ class PlayerState extends Equatable {
       hasVideo == other.hasVideo &&
       engineGeneration == other.engineGeneration &&
       fillsScreen == other.fillsScreen &&
+      ambientBlurEnabled == other.ambientBlurEnabled &&
       isBuffering == other.isBuffering &&
       waiting == other.waiting &&
       playback?.aspectRatio == other.playback?.aspectRatio;
@@ -128,6 +133,7 @@ class PlayerState extends Equatable {
     pendingSeekTarget,
     engineGeneration,
     fillsScreen,
+    ambientBlurEnabled,
     isFullscreen,
     movieTitle,
     sources,
@@ -157,6 +163,7 @@ class PlayerState extends Equatable {
     bool clearPendingSeekTarget = false,
     int? engineGeneration,
     bool? fillsScreen,
+    bool? ambientBlurEnabled,
     bool? isFullscreen,
     PlayerNotice? notice,
     PlayerWait? waiting,
@@ -185,6 +192,7 @@ class PlayerState extends Equatable {
           : (pendingSeekTarget ?? this.pendingSeekTarget),
       engineGeneration: engineGeneration ?? this.engineGeneration,
       fillsScreen: fillsScreen ?? this.fillsScreen,
+      ambientBlurEnabled: ambientBlurEnabled ?? this.ambientBlurEnabled,
       isFullscreen: isFullscreen ?? this.isFullscreen,
       movieTitle: movieTitle,
       sources: sources,

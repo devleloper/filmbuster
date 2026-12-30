@@ -68,7 +68,14 @@ class PlayerLayout extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         if (stage.isPortrait && !state.fillsScreen)
-          PlayerBackdrop(movie: movie, videoFrame: stage.videoFrame),
+          PlayerBackdrop(
+            movie: movie,
+            videoFrame: stage.videoFrame,
+            enabled: state.ambientBlurEnabled,
+            videoController: !state.loading && state.hasVideo
+                ? videoController()
+                : null,
+          ),
         _CinemaOpeningStage(
           state: state,
           movie: movie,
@@ -351,19 +358,24 @@ class _Playback extends StatelessWidget {
         ),
         VideoGestureControlLayer(
           child: BlocBuilder<PlayerBloc, PlayerState>(
-            builder: (context, state) => PlayerOverlay(
-              data: PlayerOverlayData.of(
-                state,
-                movie: movie,
-                sourceSizes: sourceSizes,
-                supportsPip: isPictureInPictureSupported(),
-                supportsVr: DeviceDetector.supportsVrCinema,
-                fullscreenZooms: !fullscreenEnlarges(
-                  MediaQuery.sizeOf(context),
+            builder: (context, state) {
+              final stage = PlayerStage.of(context);
+              return PlayerOverlay(
+                data: PlayerOverlayData.of(
+                  state,
+                  movie: movie,
+                  sourceSizes: sourceSizes,
+                  supportsPip: isPictureInPictureSupported(),
+                  supportsVr: DeviceDetector.supportsVrCinema,
+                  supportsAirPlay: isAirPlaySupported(),
+                  showAmbientBlurToggle: stage.isPortrait && !state.fillsScreen,
+                  fullscreenZooms: !fullscreenEnlarges(
+                    MediaQuery.sizeOf(context),
+                  ),
                 ),
-              ),
-              commands: commands,
-            ),
+                commands: commands,
+              );
+            },
           ),
         ),
         if (state.isBuffering)

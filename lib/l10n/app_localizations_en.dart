@@ -1112,4 +1112,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playerFactSourceTmdb => 'About the film';
+
+  @override
+  String get playerAirPlayLabel => 'AirPlay';
+
+  @override
+  String get playerAmbientBlurOn => 'Ambient glow on';
+
+  @override
+  String get playerAmbientBlurOff => 'Ambient glow off';
 }

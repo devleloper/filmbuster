@@ -49,8 +49,8 @@ class PlayerStage {
 
   static const double topBarHeight = 64;
   static const double _frameAspectRatio = 16 / 9;
-  static const double _portraitFrameTop = 0.211;
-  static const double _portraitControlsHeight = 290;
+  static const double _portraitFrameTop = 0.165;
+  static const double _portraitControlsHeight = 260;
   static const double _wideMinHeight = 500;
 
   final PlayerArrangement arrangement;

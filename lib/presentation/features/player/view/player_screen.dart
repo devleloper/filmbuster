@@ -12,6 +12,7 @@ import '../../../../core/router/back_navigation.dart';
 import '../../../../core/router/route_args.dart';
 import '../../../../core/settings/app_settings_controller.dart';
 import '../../../../domain/models/app_mode.dart';
+import '../../../../domain/models/playback_session.dart';
 import '../../../../domain/models/player_source.dart';
 import '../../../../domain/repositories/app_preferences.dart';
 import '../../../../domain/repositories/cinema_repository.dart';
@@ -19,6 +20,7 @@ import '../../../theme/app_theme.dart';
 import '../../../widgets/media_image.dart';
 import '../bloc/player_bloc.dart';
 import '../bloc/player_event.dart';
+import '../bloc/player_state.dart';
 import '../layouts/player_layout.dart';
 import '../services/playback_engine.dart';
 import '../services/player_platform_native.dart'
@@ -187,6 +189,12 @@ class _PlayerScreenState extends State<PlayerScreen>
   void enterPip() => unawaited(togglePictureInPicture());
 
   @override
+  void toggleAmbientBlur() => _bloc.add(const PlayerAmbientBlurToggled());
+
+  @override
+  void openAirPlay() => unawaited(openAirPlayPicker());
+
+  @override
   Future<void> enterVr() async {
     if (_enteringVr) return;
     _enteringVr = true;
@@ -232,13 +240,28 @@ class _PlayerScreenState extends State<PlayerScreen>
   Widget build(BuildContext context) {
     return BlocProvider.value(
       value: _bloc,
-      // The volume drag gesture shows its own indicator.
-      child: HideSystemVolumeIndicator(
-        child: PlayerLayout(
-          commands: this,
-          movie: widget.args.movie,
-          sourceSizes: widget.args.sourceSizes,
-          videoController: () => _engine.controller,
+      // Keep web `<video>` element configured for AirPlay & native iOS subtitles.
+      child: BlocListener<PlayerBloc, PlayerState>(
+        listenWhen: (previous, current) =>
+            kIsWeb &&
+            (previous.loading != current.loading ||
+                previous.tracks.subtitles != current.tracks.subtitles),
+        listener: (context, _) {
+          final subs = [
+            for (final sub in widget.args.subtitles)
+              if (sub.url != null && sub.format == SubtitleFormat.webvtt)
+                (url: sub.url.toString(), label: sub.label, lang: sub.lang),
+          ];
+          configureWebVideoForApple(subs);
+        },
+        // The volume drag gesture shows its own indicator.
+        child: HideSystemVolumeIndicator(
+          child: PlayerLayout(
+            commands: this,
+            movie: widget.args.movie,
+            sourceSizes: widget.args.sourceSizes,
+            videoController: () => _engine.controller,
+          ),
         ),
       ),
     );

@@ -1,8 +1,10 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 /// Tracks app start-up: [ready] once the first screen has loaded its
 /// content, [splashComplete] once the splash animation has finished.
 class AppReadyNotifier extends ChangeNotifier {
+  final GlobalKey headerLogoKey = GlobalKey();
+
   bool _ready = false;
   bool get ready => _ready;
 

@@ -2071,6 +2071,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'About the film'**
   String get playerFactSourceTmdb;
+
+  /// No description provided for @playerAirPlayLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'AirPlay'**
+  String get playerAirPlayLabel;
+
+  /// No description provided for @playerAmbientBlurOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Ambient glow on'**
+  String get playerAmbientBlurOn;
+
+  /// No description provided for @playerAmbientBlurOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Ambient glow off'**
+  String get playerAmbientBlurOff;
 }
 
 class _AppLocalizationsDelegate

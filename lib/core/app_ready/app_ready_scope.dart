@@ -16,4 +16,8 @@ class AppReadyScope extends InheritedNotifier<AppReadyNotifier> {
   /// The nearest notifier, for callbacks that must not subscribe to it.
   static AppReadyNotifier read(BuildContext context) =>
       context.getInheritedWidgetOfExactType<AppReadyScope>()!.notifier!;
+
+  /// The nearest notifier when present, or null in standalone widget tests.
+  static AppReadyNotifier? maybeRead(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<AppReadyScope>()?.notifier;
 }

@@ -47,7 +47,14 @@ abstract final class AppDurations {
   static const Duration maxRetryDelay = Duration(seconds: 30);
 
   /// Debounce window before live search queries hit the backend.
-  static const Duration searchDebounce = Duration(milliseconds: 350);
+  static const Duration searchDebounce = Duration(milliseconds: 180);
+
+  /// Delay before reporting a single tap when controls are hidden so a
+  /// double-tap seek never flashes the full controls overlay.
+  static const Duration doubleTapDelay = Duration(milliseconds: 210);
+
+  /// Lifetime of the classic radiating double-tap seek burst animation.
+  static const Duration seekIndicator = Duration(milliseconds: 650);
 
   /// Dwell time on a film page before warming up its top stream source.
   static const Duration prebufferDwell = Duration(milliseconds: 150);

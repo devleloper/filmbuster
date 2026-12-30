@@ -90,6 +90,7 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     on<PlayerQualitySwitchRequested>(_onQualitySwitchRequested);
     on<PlayerBitrateCapSelected>(_onBitrateCapSelected);
     on<PlayerFillScreenChanged>(_onFillScreenChanged);
+    on<PlayerAmbientBlurToggled>(_onAmbientBlurToggled);
     on<PlayerFullscreenToggled>(_onFullscreenToggled);
     on<PlayerFullscreenChanged>(_onFullscreenChanged);
     on<PlayerVolumeAdjusted>(_onVolumeAdjusted);
@@ -725,6 +726,13 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     Emitter<PlayerState> emit,
   ) {
     emit(state.copyWith(fillsScreen: event.fillsScreen));
+  }
+
+  void _onAmbientBlurToggled(
+    PlayerAmbientBlurToggled event,
+    Emitter<PlayerState> emit,
+  ) {
+    emit(state.copyWith(ambientBlurEnabled: !state.ambientBlurEnabled));
   }
 
   Future<void> _onFullscreenToggled(

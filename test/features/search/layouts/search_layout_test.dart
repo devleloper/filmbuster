@@ -278,7 +278,9 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('makes the first film a row', (tester) async {
+    testWidgets('keeps the top match as a big card while typing on a phone', (
+      tester,
+    ) async {
       when(() => movies.search(any())).thenAnswer((_) async => _results);
       final cubit = await pumpSearch(tester);
       await cubit.search('movie');
@@ -287,8 +289,8 @@ void main() {
 
       await openKeyboard(tester);
 
-      expect(find.byType(FilmCard), findsNothing);
-      expect(find.byType(FilmRow), findsNWidgets(3));
+      expect(find.byType(FilmCard), findsOneWidget);
+      expect(find.byType(FilmRow), findsNWidgets(2));
     });
 
     testWidgets('Cancel goes back to the films and the query they answer', (

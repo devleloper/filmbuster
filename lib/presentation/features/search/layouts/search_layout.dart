@@ -202,7 +202,7 @@ class _SearchLayoutState extends State<SearchLayout> {
                       child: SearchResults(
                         firstResultFocusNode: _firstResultFocusNode,
                         suggestionsTitle: suggestionsTitle,
-                        isDense: isTyping || showRemoteKeyboard,
+                        isDense: showRemoteKeyboard,
                         onClear: _clear,
                         onHistoryTap: _onHistoryTap,
                         onClearHistory: () => unawaited(cubit.clearHistory()),
