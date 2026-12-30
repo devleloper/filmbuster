@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../domain/models/json_parsing.dart';
+import '../../domain/models/movie_fact.dart';
 import '../../domain/models/playback_session.dart';
 import '../../domain/models/server_capabilities.dart';
 import '../../domain/models/watch_providers.dart';
@@ -123,5 +124,28 @@ class CinemaApiService {
         },
       );
     }, fallbackMessage: 'Could not prepare playback source.');
+  }
+
+  /// Fetches spoiler-free trivia and production facts for a movie.
+  Future<List<MovieFact>> getMovieFacts(int tmdbId, {String? language}) {
+    return guardApiCall(() async {
+      final path = GeneratedApiContract.movieFactsPath.replaceFirst(
+        '{tmdbId}',
+        '$tmdbId',
+      );
+      final response = await _dio.get<dynamic>(
+        path,
+        queryParameters: language == null || language.isEmpty
+            ? null
+            : <String, Object?>{'lang': language},
+      );
+      final json = parseJsonObject(response.data);
+      final raw = json['facts'];
+      if (raw is! List) return const <MovieFact>[];
+      return [
+        for (final item in raw)
+          if (item is Map) MovieFact.fromJson(Map<String, Object?>.from(item)),
+      ];
+    }, fallbackMessage: 'Could not load movie facts.');
   }
 }

@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../domain/models/movie_fact.dart';
 import '../../../../domain/models/player_source.dart';
 import '../models/playback_status.dart';
 import '../models/player_tracks.dart';
@@ -155,4 +156,14 @@ class PlayerAppBackgroundChanged extends PlayerEvent {
 
   @override
   List<Object?> get props => [backgrounded];
+}
+
+/// Spoiler-free movie facts arrived asynchronously during playback loading.
+class PlayerMovieFactsLoaded extends PlayerEvent {
+  const PlayerMovieFactsLoaded(this.facts);
+
+  final List<MovieFact> facts;
+
+  @override
+  List<Object?> get props => [facts];
 }

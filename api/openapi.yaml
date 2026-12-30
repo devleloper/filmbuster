@@ -643,6 +643,45 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/v1/movies/{tmdbId}/facts:
+    get:
+      tags: [sources]
+      operationId: getMovieFacts
+      summary: Spoiler-free trivia and production facts for a movie
+      description: |
+        Returns spoiler-free movie facts sourced from Kinopoisk, IMDb, Wikipedia/Wikidata,
+        or TMDB metadata fallback (`facts: []` when none are available).
+      parameters:
+        - $ref: '#/components/parameters/TmdbId'
+        - name: lang
+          in: query
+          required: false
+          description: Preferred BCP-47 language tag (for example `ru-RU`, `en-US`).
+          schema:
+            type: string
+          example: ru-RU
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Movie facts response.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-Entity'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MovieFactsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /api/v1/playback:
     post:
       tags: [playback]
@@ -1590,6 +1629,34 @@ components:
           anyOf:
             - $ref: '#/components/schemas/TitleArtwork'
             - type: 'null'
+
+    MovieFact:
+      type: object
+      additionalProperties: false
+      required: [text, source]
+      properties:
+        text:
+          type: string
+          minLength: 1
+        source:
+          type: string
+          enum: [kinopoisk, imdb, wikipedia, tmdb]
+
+    MovieFactsResponse:
+      type: object
+      additionalProperties: false
+      required: [tmdbId, language, facts]
+      properties:
+        tmdbId:
+          type: integer
+          format: int32
+          minimum: 1
+        language:
+          type: string
+        facts:
+          type: array
+          items:
+            $ref: '#/components/schemas/MovieFact'
 
     WatchProviderResult:
       type: object

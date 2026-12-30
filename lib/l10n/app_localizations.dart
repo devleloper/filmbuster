@@ -2017,6 +2017,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cinema server'**
   String get settingsServerTitle;
+
+  /// No description provided for @playerStageConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to server…'**
+  String get playerStageConnecting;
+
+  /// No description provided for @playerStagePreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing video stream…'**
+  String get playerStagePreparing;
+
+  /// No description provided for @playerStageBuffering.
+  ///
+  /// In en, this message translates to:
+  /// **'Buffering first frames…'**
+  String get playerStageBuffering;
+
+  /// No description provided for @playerStageReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting playback…'**
+  String get playerStageReady;
+
+  /// No description provided for @playerFactEyebrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Did you know?'**
+  String get playerFactEyebrow;
+
+  /// No description provided for @playerFactSourceKinopoisk.
+  ///
+  /// In en, this message translates to:
+  /// **'Kinopoisk'**
+  String get playerFactSourceKinopoisk;
+
+  /// No description provided for @playerFactSourceImdb.
+  ///
+  /// In en, this message translates to:
+  /// **'IMDb'**
+  String get playerFactSourceImdb;
+
+  /// No description provided for @playerFactSourceWikipedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Film facts'**
+  String get playerFactSourceWikipedia;
+
+  /// No description provided for @playerFactSourceTmdb.
+  ///
+  /// In en, this message translates to:
+  /// **'About the film'**
+  String get playerFactSourceTmdb;
 }
 
 class _AppLocalizationsDelegate

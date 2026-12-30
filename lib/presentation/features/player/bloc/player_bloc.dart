@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:bloc/bloc.dart';
 
@@ -7,10 +8,12 @@ import '../../../../core/logging/app_logger.dart';
 import '../../../../core/mode/active_playback_registry.dart';
 import '../../../../core/router/route_args.dart';
 import '../../../../domain/models/app_mode.dart';
+import '../../../../domain/models/movie_fact.dart';
 import '../../../../domain/models/playback_session.dart';
 import '../../../../domain/models/player_source.dart';
 import '../../../../domain/repositories/app_preferences.dart';
 import '../../../../domain/repositories/cinema_repository.dart';
+import '../../../../domain/services/demo_movie_facts.dart';
 import '../../../theme/app_durations.dart';
 import '../models/playback_status.dart';
 import '../models/player_notice.dart';
@@ -43,6 +46,7 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     ActivePlaybackRegistry? playbackRegistry,
     AppPreferences? preferences,
     AppMode mode = AppMode.demo,
+    String? languageCode,
     bool supportsBitrateCap = false,
     PlaybackProfile? profile,
     Duration positionSaveInterval = AppDurations.positionSaveInterval,
@@ -59,8 +63,10 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
          notReadyRetryDelay: notReadyRetryDelay,
          sourceSubtitles: args.subtitles,
        ),
+       _cinemaRepository = cinemaRepository,
        _preferences = preferences,
        _mode = mode,
+       _languageCode = languageCode,
        _positionSaveInterval = positionSaveInterval,
        super(
          PlayerState(
@@ -89,6 +95,7 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     on<PlayerMuteToggled>(_onMuteToggled);
     on<PlayerSessionExpiredDetected>(_onSessionExpiredDetected);
     on<PlayerAppBackgroundChanged>(_onAppBackgroundChanged);
+    on<PlayerMovieFactsLoaded>(_onMovieFactsLoaded);
   }
 
   static const _log = AppLogger('Player');
@@ -98,8 +105,10 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
   final PlaybackEngine _engine;
   final PlayerTimings _timings;
   final ServerSessionController _sessions;
+  final CinemaRepository? _cinemaRepository;
   final AppPreferences? _preferences;
   final AppMode _mode;
+  final String? _languageCode;
   final Duration _positionSaveInterval;
 
   late final SeekCoordinator _seeks = SeekCoordinator(
@@ -210,8 +219,46 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
       _engine.errorMessages.listen(_onEngineError),
     ]);
     _positionSaver.start();
+    unawaited(_loadMovieFacts());
 
     await _loadMedia(emit, startAt: _args.initialPosition ?? Duration.zero);
+  }
+
+  void _onMovieFactsLoaded(
+    PlayerMovieFactsLoaded event,
+    Emitter<PlayerState> emit,
+  ) {
+    emit(state.copyWith(movieFacts: event.facts));
+  }
+
+  Future<void> _loadMovieFacts() async {
+    final movieId = _args.movieId ?? _args.movie?.id;
+    final rawLang = _languageCode?.trim() ?? '';
+    final lang = rawLang.isNotEmpty
+        ? rawLang
+        : PlatformDispatcher.instance.locale.languageCode;
+    final demoFacts = demoMovieFactsFor(movieId, languageCode: lang);
+    if (_mode == AppMode.demo) {
+      if (demoFacts.isNotEmpty && !_isGone) {
+        add(PlayerMovieFactsLoaded(demoFacts));
+      }
+      return;
+    }
+    final provider = _cinemaRepository;
+    if (movieId == null || provider is! MovieFactsProvider) {
+      if (demoFacts.isNotEmpty && !_isGone) {
+        add(PlayerMovieFactsLoaded(demoFacts));
+      }
+      return;
+    }
+    final fetched = await (provider as MovieFactsProvider)
+        .getMovieFacts(movieId, language: lang)
+        .catchError((_) => const <MovieFact>[]);
+    if (_isGone) return;
+    final resolved = fetched.isNotEmpty ? fetched : demoFacts;
+    if (resolved.isNotEmpty) {
+      add(PlayerMovieFactsLoaded(resolved));
+    }
   }
 
   Future<void> _onRetryRequested(
@@ -230,7 +277,17 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     _reachedPosition = startAt;
     _adaptiveBuffer.reset();
     _telemetry.markPlayPressed();
-    emit(state.copyWith(loading: true, clearFailure: true, clearWaiting: true));
+    emit(
+      state.copyWith(
+        loading: true,
+        loadingStage: _sessions.isEnabled
+            ? PlayerLoadingStage.connecting
+            : PlayerLoadingStage.buffering,
+        loadingProgress: _sessions.isEnabled ? 0.22 : 0.45,
+        clearFailure: true,
+        clearWaiting: true,
+      ),
+    );
 
     var source = _args.source;
     if (!_sessions.isEnabled && source.url.isEmpty) {
@@ -245,6 +302,12 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
       String urlToPlay = source.url;
       var engineStart = startAt;
       if (_sessions.isEnabled) {
+        emit(
+          state.copyWith(
+            loadingStage: PlayerLoadingStage.connecting,
+            loadingProgress: 0.28,
+          ),
+        );
         final hasFallback = _nextFallbackSource(source, fallbacksUsed) != null;
         final session = await _openServerSession(
           emit,
@@ -283,6 +346,12 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
         }
       }
 
+      emit(
+        state.copyWith(
+          loadingStage: PlayerLoadingStage.buffering,
+          loadingProgress: 0.78,
+        ),
+      );
       _openAndPlay(urlToPlay, start: engineStart);
       var silentStarts = 0;
       var started = false;
@@ -302,6 +371,12 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
           () => _engine.recreateAt(urlToPlay, engineStart),
         );
         if (_isGone) return;
+        emit(
+          state.copyWith(
+            loadingStage: PlayerLoadingStage.buffering,
+            loadingProgress: 0.78,
+          ),
+        );
         _openAndPlay(urlToPlay, start: engineStart);
       }
       if (_isGone) return;
@@ -348,7 +423,17 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
       audioTrackId: audioTrackId,
       maxNotReadyRetries: maxNotReadyRetries,
       onWaiting: (wait) {
-        if (!_isGone) emit(state.copyWith(waiting: wait));
+        if (_isGone) return;
+        final isFile = wait == PlayerWait.fileReady;
+        emit(
+          state.copyWith(
+            waiting: wait,
+            loadingStage: isFile
+                ? PlayerLoadingStage.preparing
+                : PlayerLoadingStage.connecting,
+            loadingProgress: isFile ? 0.52 : 0.36,
+          ),
+        );
       },
       onClearWaiting: () {
         if (!_isGone) emit(state.copyWith(clearWaiting: true));
@@ -466,6 +551,8 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
         playback: status,
         engineGeneration: _engine.generation,
         loading: firstFrames ? false : null,
+        loadingStage: firstFrames ? PlayerLoadingStage.ready : null,
+        loadingProgress: firstFrames ? 1.0 : null,
         clearWaiting: firstFrames || status.playing,
         clearPendingSeekTarget: landed,
       ),

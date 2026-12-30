@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../../core/error/app_failure.dart';
+import '../../../../domain/models/movie_fact.dart';
 import '../../../../domain/models/player_source.dart';
 import '../models/playback_status.dart';
 import '../models/player_notice.dart';
@@ -9,6 +10,9 @@ import '../models/player_tracks.dart';
 class PlayerState extends Equatable {
   const PlayerState({
     this.loading = true,
+    this.loadingStage = PlayerLoadingStage.initial,
+    this.loadingProgress = 0.12,
+    this.movieFacts = const [],
     this.failure,
     this.playback,
     this.tracks = PlayerTracks.empty,
@@ -31,6 +35,14 @@ class PlayerState extends Equatable {
   });
 
   final bool loading;
+  final PlayerLoadingStage loadingStage;
+
+  /// Normalized `0.0..1.0` stage progress while [loading] is true.
+  final double loadingProgress;
+
+  /// Spoiler-free trivia and production facts displayed while loading.
+  final List<MovieFact> movieFacts;
+
   final AppFailure? failure;
   final PlaybackStatus? playback;
   final PlayerTracks tracks;
@@ -84,6 +96,9 @@ class PlayerState extends Equatable {
   /// Ignores playback progress, which only moves the controls.
   bool sameSurfaceAs(PlayerState other) =>
       loading == other.loading &&
+      loadingStage == other.loadingStage &&
+      loadingProgress == other.loadingProgress &&
+      movieFacts == other.movieFacts &&
       failure == other.failure &&
       hasVideo == other.hasVideo &&
       engineGeneration == other.engineGeneration &&
@@ -95,6 +110,9 @@ class PlayerState extends Equatable {
   @override
   List<Object?> get props => [
     loading,
+    loadingStage,
+    loadingProgress,
+    movieFacts,
     failure,
     playback,
     tracks,
@@ -118,6 +136,9 @@ class PlayerState extends Equatable {
 
   PlayerState copyWith({
     bool? loading,
+    PlayerLoadingStage? loadingStage,
+    double? loadingProgress,
+    List<MovieFact>? movieFacts,
     AppFailure? failure,
     bool clearFailure = false,
     PlaybackStatus? playback,
@@ -141,6 +162,9 @@ class PlayerState extends Equatable {
   }) {
     return PlayerState(
       loading: loading ?? this.loading,
+      loadingStage: loadingStage ?? this.loadingStage,
+      loadingProgress: loadingProgress ?? this.loadingProgress,
+      movieFacts: movieFacts ?? this.movieFacts,
       failure: clearFailure ? null : (failure ?? this.failure),
       playback: playback ?? this.playback,
       tracks: tracks ?? this.tracks,

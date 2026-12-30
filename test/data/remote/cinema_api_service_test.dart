@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:filmbuster/data/remote/cinema_api_service.dart';
 import 'package:filmbuster/data/remote/generated/api_contract.g.dart';
+import 'package:filmbuster/domain/models/movie_fact.dart';
 import 'package:filmbuster/domain/models/playback_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -108,6 +109,47 @@ void main() {
         adapter.requests[2].headers[GeneratedApiContract.playbackTokenHeader],
         'hmac_token_for_session_02',
       );
+    },
+  );
+
+  test(
+    'CinemaApiService.getMovieFacts calls /api/v1/movies/{id}/facts and parses facts',
+    () async {
+      final adapter = _RecordingAdapter((options) {
+        return _jsonResponse({
+          'tmdbId': 603,
+          'language': 'ru-RU',
+          'facts': [
+            {
+              'text':
+                  'Для съёмок использовали инновационную камеру bullet-time.',
+              'source': 'kinopoisk',
+            },
+            {
+              'text': 'Filmed in Sydney, Australia for budget efficiency.',
+              'source': 'wikipedia',
+            },
+          ],
+        });
+      });
+
+      final dio = Dio(BaseOptions(baseUrl: 'https://cinema.example.org'))
+        ..httpClientAdapter = adapter;
+      final service = CinemaApiService(dio);
+
+      final facts = await service.getMovieFacts(603, language: 'ru-RU');
+      expect(adapter.requests.single.path, '/api/v1/movies/603/facts');
+      expect(adapter.requests.single.queryParameters['lang'], 'ru-RU');
+      expect(facts, const [
+        MovieFact(
+          text: 'Для съёмок использовали инновационную камеру bullet-time.',
+          source: 'kinopoisk',
+        ),
+        MovieFact(
+          text: 'Filmed in Sydney, Australia for budget efficiency.',
+          source: 'wikipedia',
+        ),
+      ]);
     },
   );
 }

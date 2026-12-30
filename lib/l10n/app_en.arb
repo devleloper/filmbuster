@@ -551,5 +551,14 @@
   "settingsPlaybackTitle": "Playback",
   "settingsAutoplayShowcase": "Autoplay featured showcase",
   "settingsReducedMotion": "Reduce animations",
-  "settingsServerTitle": "Cinema server"
+  "settingsServerTitle": "Cinema server",
+  "playerStageConnecting": "Connecting to server…",
+  "playerStagePreparing": "Preparing video stream…",
+  "playerStageBuffering": "Buffering first frames…",
+  "playerStageReady": "Starting playback…",
+  "playerFactEyebrow": "Did you know?",
+  "playerFactSourceKinopoisk": "Kinopoisk",
+  "playerFactSourceImdb": "IMDb",
+  "playerFactSourceWikipedia": "Film facts",
+  "playerFactSourceTmdb": "About the film"
 }

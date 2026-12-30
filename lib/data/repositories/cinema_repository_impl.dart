@@ -1,3 +1,4 @@
+import '../../domain/models/movie_fact.dart';
 import '../../domain/models/playback_session.dart';
 import '../../domain/models/server_capabilities.dart';
 import '../../domain/models/watch_providers.dart';
@@ -5,7 +6,11 @@ import '../../domain/repositories/cinema_repository.dart';
 import '../remote/cinema_api_service.dart';
 
 class CinemaRepositoryImpl
-    implements CinemaRepository, PlaybackPreparer, SessionReplacer {
+    implements
+        CinemaRepository,
+        PlaybackPreparer,
+        SessionReplacer,
+        MovieFactsProvider {
   CinemaRepositoryImpl(this._api, this._prober);
 
   final CinemaApiService _api;
@@ -70,4 +75,8 @@ class CinemaRepositoryImpl
   @override
   Future<void> preparePlayback(String sourceId, {PlaybackProfile? profile}) =>
       _api.preparePlayback(sourceId, profile: profile);
+
+  @override
+  Future<List<MovieFact>> getMovieFacts(int tmdbId, {String? language}) =>
+      _api.getMovieFacts(tmdbId, language: language);
 }

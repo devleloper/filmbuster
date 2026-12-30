@@ -319,5 +319,14 @@
   "settingsPlaybackTitle": "Воспроизведение",
   "settingsAutoplayShowcase": "Автосмена фильмов на витрине",
   "settingsReducedMotion": "Уменьшить анимации",
-  "settingsServerTitle": "Сервер Кинотеатра"
+  "settingsServerTitle": "Сервер Кинотеатра",
+  "playerStageConnecting": "Подключение к серверу…",
+  "playerStagePreparing": "Подготовка видеопотока…",
+  "playerStageBuffering": "Буферизация первых кадров…",
+  "playerStageReady": "Запуск фильма…",
+  "playerFactEyebrow": "Знаете ли вы?",
+  "playerFactSourceKinopoisk": "Кинопоиск",
+  "playerFactSourceImdb": "IMDb",
+  "playerFactSourceWikipedia": "Факты о фильме",
+  "playerFactSourceTmdb": "О фильме"
 }

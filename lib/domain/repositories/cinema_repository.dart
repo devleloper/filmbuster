@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../models/movie_fact.dart';
 import '../models/playback_session.dart';
 import '../models/server_capabilities.dart';
 import '../models/watch_providers.dart';
@@ -136,4 +137,10 @@ abstract interface class SessionReplacer {
     String? audioTrackId,
     String? burnInSubtitleId,
   });
+}
+
+/// Optional hook for fetching spoiler-free trivia and production facts shown
+/// while a movie is loading.
+abstract interface class MovieFactsProvider {
+  Future<List<MovieFact>> getMovieFacts(int tmdbId, {String? language});
 }

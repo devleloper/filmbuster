@@ -20,6 +20,7 @@ import '../widgets/player_commands.dart';
 import '../widgets/player_error_panel.dart';
 import '../widgets/player_overlay.dart';
 import '../widgets/player_video_surface.dart';
+import '../widgets/telegram_movie_loader.dart';
 import '../widgets/video_gesture_control_layer.dart';
 
 class PlayerLayout extends StatelessWidget {
@@ -67,19 +68,139 @@ class PlayerLayout extends StatelessWidget {
       children: [
         if (stage.isPortrait && !state.fillsScreen)
           PlayerBackdrop(movie: movie, videoFrame: stage.videoFrame),
-        AnimatedSwitcher(
-          duration: AppMotion.fade(context, AppDurations.medium),
-          switchInCurve: AppCurves.enter,
-          switchOutCurve: AppCurves.exit,
-          child: state.loading || state.failure != null
-              ? _BeforePlayback(state: state, movie: movie, commands: commands)
-              : _Playback(
-                  state: state,
-                  movie: movie,
-                  sourceSizes: sourceSizes,
-                  commands: commands,
-                  videoController: videoController,
+        _CinemaOpeningStage(
+          state: state,
+          movie: movie,
+          sourceSizes: sourceSizes,
+          commands: commands,
+          videoController: videoController,
+        ),
+      ],
+    );
+  }
+}
+
+/// Manages the cinema opening dip-to-black curtain transition:
+/// 1. `loading: true` shows [TelegramMovieLoader] + stage bar + fading facts.
+/// 2. On transition `loading: true -> false` (with no failure):
+///    - `0.00..0.32`: loader fades cleanly into solid `#000000` black.
+///    - `0.32..0.48`: brief cinema black beat while the video frame settles.
+///    - `0.48..1.00`: black curtain fades out revealing the playing film.
+/// When mounted directly with `loading: false` or with reduced motion enabled,
+/// renders playback immediately with no curtain.
+class _CinemaOpeningStage extends StatefulWidget {
+  const _CinemaOpeningStage({
+    required this.state,
+    required this.movie,
+    required this.sourceSizes,
+    required this.commands,
+    required this.videoController,
+  });
+
+  final PlayerState state;
+  final TmdbMovie? movie;
+  final Map<String, int> sourceSizes;
+  final PlayerCommands commands;
+  final VideoControllerSource videoController;
+
+  @override
+  State<_CinemaOpeningStage> createState() => _CinemaOpeningStageState();
+}
+
+class _CinemaOpeningStageState extends State<_CinemaOpeningStage>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _curtain = AnimationController(
+    vsync: this,
+    duration: AppDurations.curtainFade,
+  );
+
+  bool _sawLoading = false;
+  bool _inCurtain = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sawLoading = widget.state.loading;
+    _curtain.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) {
+        setState(() => _inCurtain = false);
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(_CinemaOpeningStage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.state.loading) {
+      _sawLoading = true;
+      if (_inCurtain || _curtain.isAnimating) {
+        _curtain.stop();
+        _curtain.value = 0;
+        _inCurtain = false;
+      }
+      return;
+    }
+    if (oldWidget.state.loading &&
+        !widget.state.loading &&
+        widget.state.failure == null &&
+        _sawLoading &&
+        !AppMotion.reduced(context)) {
+      _inCurtain = true;
+      _curtain.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _curtain.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.state;
+    if (state.loading || state.failure != null) {
+      return _BeforePlayback(
+        state: state,
+        movie: widget.movie,
+        commands: widget.commands,
+      );
+    }
+    final playback = _Playback(
+      state: state,
+      movie: widget.movie,
+      sourceSizes: widget.sourceSizes,
+      commands: widget.commands,
+      videoController: widget.videoController,
+    );
+    if (!_inCurtain) {
+      return playback;
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        playback,
+        IgnorePointer(
+          child: AnimatedBuilder(
+            animation: _curtain,
+            builder: (context, _) {
+              final t = _curtain.value;
+              // Phase 1 (0..0.32): fade loader into black.
+              // Phase 2 (0.32..0.48): hold solid black cinema beat.
+              // Phase 3 (0.48..1.0): fade black curtain out into the film.
+              final double blackOpacity = t < 0.32
+                  ? Curves.easeInOut.transform(t / 0.32)
+                  : t < 0.48
+                  ? 1.0
+                  : 1.0 - Curves.easeOutCubic.transform((t - 0.48) / 0.52);
+              return ColoredBox(
+                color: AppColors.black.withValues(
+                  alpha: blackOpacity.clamp(0.0, 1.0),
                 ),
+                child: const SizedBox.expand(),
+              );
+            },
+          ),
         ),
       ],
     );
@@ -139,13 +260,14 @@ class _BeforePlayback extends StatelessWidget {
             ),
           )
         else
-          Positioned.fromRect(
-            rect: PlayerStage.of(context).videoFrame,
-            child: Center(
-              child: BufferingIndicator(
-                label: waiting == null
-                    ? l10n.playerLoading
-                    : l10n.playerWait(waiting),
+          Positioned.fill(
+            child: ColoredBox(
+              color: AppColors.black.withValues(alpha: 0.58),
+              child: TelegramMovieLoader(
+                stage: state.loadingStage,
+                progress: state.loadingProgress,
+                waiting: waiting,
+                facts: state.movieFacts,
               ),
             ),
           ),

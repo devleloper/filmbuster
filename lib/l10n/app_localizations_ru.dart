@@ -1089,4 +1089,31 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsServerTitle => 'Сервер Кинотеатра';
+
+  @override
+  String get playerStageConnecting => 'Подключение к серверу…';
+
+  @override
+  String get playerStagePreparing => 'Подготовка видеопотока…';
+
+  @override
+  String get playerStageBuffering => 'Буферизация первых кадров…';
+
+  @override
+  String get playerStageReady => 'Запуск фильма…';
+
+  @override
+  String get playerFactEyebrow => 'Знаете ли вы?';
+
+  @override
+  String get playerFactSourceKinopoisk => 'Кинопоиск';
+
+  @override
+  String get playerFactSourceImdb => 'IMDb';
+
+  @override
+  String get playerFactSourceWikipedia => 'Факты о фильме';
+
+  @override
+  String get playerFactSourceTmdb => 'О фильме';
 }
