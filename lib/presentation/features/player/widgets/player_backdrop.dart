@@ -8,13 +8,15 @@ import '../../../theme/app_theme.dart';
 import '../../../widgets/ambient/light_spot.dart';
 import '../../../widgets/media_image.dart';
 import '../../../../domain/models/tmdb_movie.dart';
+import 'live_video_ambient.dart';
 
 /// Ambient background around the video on an upright phone:
 /// - When [enabled] is false: pure `#000000` black.
 /// - On native (`!kIsWeb`) with a live [videoController]: renders a scaled,
 ///   heavily blurred mirror of the playing video (matching VR cinema glow).
-/// - On Web (or before the first frame): renders a soft blurred reflection of
-///   the film's still so we never steal the single DOM `<video>` element.
+/// - On Web (`kIsWeb`): samples the active `<video>` onto a tiny CSS-blurred
+///   `<canvas>` via [LiveVideoAmbient], with the blurred still underneath as
+///   an instant/cross-origin fallback.
 class PlayerBackdrop extends StatelessWidget {
   const PlayerBackdrop({
     super.key,
@@ -51,7 +53,7 @@ class PlayerBackdrop extends StatelessWidget {
     }
     final controller = videoController;
     final picture = movie?.backdropPath ?? movie?.posterPath;
-    final useLiveVideo = !kIsWeb && controller != null;
+    final useLiveVideo = kIsWeb || controller != null;
 
     return ColoredBox(
       color: AppColors.playerBackground,
@@ -60,7 +62,7 @@ class PlayerBackdrop extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (picture != null) _Reflection(picture: picture),
-            if (useLiveVideo) _LiveVideoGlow(controller: controller),
+            if (useLiveVideo) LiveVideoAmbient(controller: controller),
             const DecoratedBox(decoration: BoxDecoration(gradient: _tint)),
             Positioned(
               left: _lightOffset.dx,
@@ -80,45 +82,8 @@ class PlayerBackdrop extends StatelessWidget {
   }
 }
 
-/// Live blurred mirror of the active video frame (mirrors `VrCinemaScene`).
-class _LiveVideoGlow extends StatelessWidget {
-  const _LiveVideoGlow({required this.controller});
-
-  final VideoController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: IgnorePointer(
-        child: Transform.scale(
-          scale: 1.24,
-          child: Opacity(
-            opacity: 0.56,
-            child: ImageFiltered(
-              imageFilter: ImageFilter.blur(
-                sigmaX: 28,
-                sigmaY: 28,
-                tileMode: TileMode.decal,
-              ),
-              child: Video(
-                controller: controller,
-                controls: null,
-                fill: AppColors.black,
-                fit: BoxFit.cover,
-                subtitleViewConfiguration: const SubtitleViewConfiguration(
-                  visible: false,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Blurred still reflection used on Web (where a second Video widget would
-/// collide with the DOM `<video>` element) and before playback starts.
+/// Blurred still reflection shown before playback starts or when a cross-origin
+/// video stream cannot be sampled on Web.
 class _Reflection extends StatelessWidget {
   const _Reflection({required this.picture});
 
