@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' show Icons;
+import 'package:flutter/material.dart' show Icons, kMinInteractiveDimension;
 import 'package:flutter/widgets.dart';
 
 import '../../../../../l10n/l10n.dart';
@@ -21,6 +21,7 @@ class PlayerPreferences extends StatelessWidget {
     required this.commands,
     required this.onMenuOpenChanged,
     this.subtitlesKey,
+    this.compact = false,
   });
 
   final PlayerOverlayData data;
@@ -32,6 +33,13 @@ class PlayerPreferences extends StatelessWidget {
   /// Marks the subtitles button.
   final Key? subtitlesKey;
 
+  /// Uses tighter spacing and slightly smaller round buttons so all controls
+  /// fit inside an upright phone pill without horizontal clipping.
+  final bool compact;
+
+  static const double _compactButtonSize = 42;
+  static const double _compactIconSize = 22;
+
   Future<void> _open(BuildContext context, String title, Widget menu) async {
     onMenuOpenChanged(true);
     await showPlayerMenu(context, title: title, child: menu);
@@ -42,12 +50,15 @@ class PlayerPreferences extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final tracks = data.tracks;
+    final buttonSize = compact ? _compactButtonSize : kMinInteractiveDimension;
+    final iconSize = compact ? _compactIconSize : AppSizes.iconMd;
     return Row(
       mainAxisSize: MainAxisSize.min,
-      spacing: AppSpacing.sm,
+      spacing: compact ? AppSpacing.xxxs : AppSpacing.sm,
       children: [
         if (data.hasQualityChoice)
           _QualityChip(
+            compact: compact,
             label: data.supportsBitrateCap
                 ? bitrateLabel(l10n, data.maxBitrate)
                 : data.currentSource?.label ?? l10n.playerQualityTitle,
@@ -73,6 +84,8 @@ class PlayerPreferences extends StatelessWidget {
             key: subtitlesKey,
             control: PlayerControl.subtitles,
             icon: Icons.subtitles,
+            size: buttonSize,
+            iconSize: iconSize,
             label: l10n.playerSubtitlesTitle,
             onPressed: () => _open(
               context,
@@ -84,6 +97,8 @@ class PlayerPreferences extends StatelessWidget {
           PlayerButton(
             control: PlayerControl.audio,
             icon: Icons.audiotrack,
+            size: buttonSize,
+            iconSize: iconSize,
             label: l10n.playerAudioTitle,
             onPressed: () => _open(
               context,
@@ -95,6 +110,8 @@ class PlayerPreferences extends StatelessWidget {
           PlayerButton(
             control: PlayerControl.ambientBlur,
             icon: data.ambientBlurEnabled ? Icons.blur_on : Icons.blur_off,
+            size: buttonSize,
+            iconSize: iconSize,
             label: data.ambientBlurEnabled
                 ? l10n.playerAmbientBlurOn
                 : l10n.playerAmbientBlurOff,
@@ -104,6 +121,8 @@ class PlayerPreferences extends StatelessWidget {
           PlayerButton(
             control: PlayerControl.airPlay,
             icon: Icons.airplay_rounded,
+            size: buttonSize,
+            iconSize: iconSize,
             label: l10n.playerAirPlayLabel,
             onPressed: commands.openAirPlay,
           ),
@@ -111,12 +130,16 @@ class PlayerPreferences extends StatelessWidget {
           PlayerButton(
             control: PlayerControl.pip,
             icon: Icons.picture_in_picture_alt,
+            size: buttonSize,
+            iconSize: iconSize,
             label: l10n.playerPipLabel,
             onPressed: commands.enterPip,
           ),
         PlayerButton(
           control: PlayerControl.fullscreen,
           icon: data.isEnlarged ? Icons.fullscreen_exit : Icons.fullscreen,
+          size: buttonSize,
+          iconSize: iconSize,
           label: data.isEnlarged
               ? l10n.playerExitFullscreenLabel
               : l10n.playerFullscreenLabel,
@@ -132,13 +155,16 @@ class _QualityChip extends StatelessWidget {
     required this.label,
     required this.isBusy,
     required this.onPressed,
+    this.compact = false,
   });
 
   final String label;
   final bool isBusy;
   final VoidCallback onPressed;
+  final bool compact;
 
   static const double _minWidth = 76;
+  static const double _compactMinWidth = 64;
   static const double _visibleHeight = 44;
 
   @override
@@ -150,13 +176,15 @@ class _QualityChip extends StatelessWidget {
         semanticLabel: context.l10n.playerQualityButton(label),
         borderRadius: AppRadius.pillAll,
         builder: (context, state, child) => Container(
-          constraints: const BoxConstraints(
-            minWidth: _minWidth,
+          constraints: BoxConstraints(
+            minWidth: compact ? _compactMinWidth : _minWidth,
             minHeight: _visibleHeight,
           ),
           // Two transparent strips complete the 48 dp target.
           margin: const EdgeInsets.symmetric(vertical: AppSpacing.xxxs),
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? AppSpacing.xs : 10,
+          ),
           decoration: BoxDecoration(
             color: state.hovered || state.pressed
                 ? AppColors.borderStrong

@@ -32,6 +32,7 @@ void main() {
         '$_feature/services/media_kit_playback_engine.dart',
         '$_feature/widgets/player_video_surface.dart',
         '$_feature/widgets/player_backdrop.dart',
+        '$_feature/widgets/live_video_ambient_native.dart',
         '$_feature/vr/vr_player_screen.dart',
       }),
       isEmpty,

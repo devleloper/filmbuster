@@ -3,9 +3,13 @@ import 'package:filmbuster/domain/models/tmdb_movie.dart';
 import 'package:filmbuster/presentation/features/player/models/playback_status.dart';
 import 'package:filmbuster/presentation/features/player/models/player_tracks.dart';
 import 'package:filmbuster/presentation/features/player/widgets/overlay/player_overlay_data.dart';
+import 'package:filmbuster/presentation/features/player/widgets/overlay/player_preferences.dart';
 import 'package:filmbuster/presentation/features/player/widgets/overlay/player_transport.dart';
+import 'package:filmbuster/presentation/features/player/widgets/player_backdrop.dart';
 import 'package:filmbuster/presentation/features/player/widgets/player_overlay.dart';
 import 'package:filmbuster/presentation/features/player/widgets/player_seek_bar.dart';
+import 'package:filmbuster/presentation/theme/app_theme.dart';
+import 'package:filmbuster/presentation/widgets/app_focusable.dart';
 import 'package:filmbuster/presentation/widgets/app_logo.dart';
 import 'package:filmbuster/presentation/widgets/glass_sheet.dart';
 import 'package:filmbuster/presentation/widgets/glass_surface.dart';
@@ -236,6 +240,123 @@ void main() {
     await _pump(tester, const Size(1440, 900));
 
     expect(find.byType(BackdropFilter), findsNothing);
+    await unmountApp(tester);
+  });
+
+  for (final includeSubtitles in [false, true]) {
+    final count = includeSubtitles ? 7 : 6;
+    testWidgets(
+      'portrait pill fits all $count controls at 390x844 with zero clipping',
+      (tester) async {
+        useViewSize(tester, const Size(390, 844));
+        useTextScale(tester, 1);
+        await tester.pumpWidget(
+          inApp(
+            PlayerOverlay(
+              data: PlayerOverlayData(
+                status: samplePlayback,
+                movieTitle: _film.title,
+                movie: _film,
+                sources: _sources,
+                currentSource: _sources.first,
+                supportsBitrateCap: true,
+                maxBitrate: 0,
+                showAmbientBlurToggle: true,
+                ambientBlurEnabled: true,
+                supportsAirPlay: true,
+                supportsPip: true,
+                tracks: PlayerTracks(
+                  audio: const [
+                    MediaTrack(id: '1'),
+                    MediaTrack(id: '2'),
+                  ],
+                  subtitles: includeSubtitles
+                      ? const [MediaTrack(id: '3')]
+                      : const [],
+                ),
+              ),
+              commands: CallbackPlayerCommands(),
+            ),
+          ),
+        );
+        await waitForControls(tester);
+
+        final prefsScroll = find.ancestor(
+          of: find.byType(PlayerPreferences),
+          matching: find.byType(SingleChildScrollView),
+        );
+        final scrollState = tester.state<ScrollableState>(
+          find.descendant(of: prefsScroll, matching: find.byType(Scrollable)),
+        );
+        expect(scrollState.position.maxScrollExtent, 0);
+
+        final pill = _panel(tester);
+        final buttons = find.descendant(
+          of: find.byType(PlayerPreferences),
+          matching: find.byType(AppFocusable),
+        );
+        expect(buttons, findsNWidgets(count));
+        for (final el in buttons.evaluate()) {
+          final r = tester.getRect(find.byWidget(el.widget));
+          expect(r.left, greaterThanOrEqualTo(pill.left - 0.5));
+          expect(r.right, lessThanOrEqualTo(pill.right + 0.5));
+        }
+        await unmountApp(tester);
+      },
+    );
+  }
+
+  testWidgets('PlayerBackdrop disables ambient reflection when turned off', (
+    tester,
+  ) async {
+    useViewSize(tester, const Size(390, 844));
+    await tester.pumpWidget(
+      inApp(
+        const PlayerBackdrop(
+          movie: _film,
+          videoFrame: Rect.fromLTWH(0, 120, 390, 220),
+          enabled: false,
+        ),
+      ),
+    );
+    expect(
+      tester
+          .widget<ColoredBox>(
+            find
+                .descendant(
+                  of: find.byType(PlayerBackdrop),
+                  matching: find.byType(ColoredBox),
+                )
+                .first,
+          )
+          .color,
+      AppColors.black,
+    );
+    expect(find.byType(MediaImage), findsNothing);
+
+    await tester.pumpWidget(
+      inApp(
+        const PlayerBackdrop(
+          movie: _film,
+          videoFrame: Rect.fromLTWH(0, 120, 390, 220),
+          enabled: true,
+        ),
+      ),
+    );
+    expect(
+      tester
+          .widget<ColoredBox>(
+            find
+                .descendant(
+                  of: find.byType(PlayerBackdrop),
+                  matching: find.byType(ColoredBox),
+                )
+                .first,
+          )
+          .color,
+      AppColors.playerBackground,
+    );
+    expect(find.byType(MediaImage), findsOneWidget);
     await unmountApp(tester);
   });
 }

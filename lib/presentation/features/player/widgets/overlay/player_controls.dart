@@ -78,11 +78,12 @@ class PlayerControls extends StatelessWidget {
     playPauseFocusNode: playPauseFocusNode,
   );
 
-  Widget get _preferences => PlayerPreferences(
+  Widget _preferences({bool compact = false}) => PlayerPreferences(
     data: data,
     commands: commands,
     subtitlesKey: subtitlesKey,
     onMenuOpenChanged: onMenuOpenChanged,
+    compact: compact,
   );
 
   @override
@@ -103,7 +104,7 @@ class PlayerControls extends StatelessWidget {
             child: _transport(),
           ),
         ),
-        preferences: _preferences,
+        preferences: _preferences(compact: true),
       ),
       PlayerArrangement.landscape => Stack(
         fit: StackFit.expand,
@@ -118,7 +119,7 @@ class PlayerControls extends StatelessWidget {
             panelKey: panelKey,
             timeline: _timeline,
             time: _timeIn(window),
-            preferences: _preferences,
+            preferences: _preferences(),
           ),
         ],
       ),
@@ -127,7 +128,7 @@ class PlayerControls extends StatelessWidget {
         timeline: _timeline,
         transport: _transport(),
         time: _timeIn(window),
-        preferences: _preferences,
+        preferences: _preferences(),
       ),
     };
   }

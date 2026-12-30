@@ -1,5 +1,7 @@
+import 'package:flutter/material.dart' show kMinInteractiveDimension;
 import 'package:flutter/widgets.dart';
 
+import '../../../../theme/app_theme.dart';
 import '../../../../widgets/app_icon_button.dart';
 
 /// The player's controls in keyboard and D-pad traversal order.
@@ -41,6 +43,8 @@ class PlayerButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.size = kMinInteractiveDimension,
+    this.iconSize = AppSizes.iconMd,
   }) : _onGlass = false;
 
   /// On a frosted disc, for a button that floats over the picture.
@@ -50,11 +54,15 @@ class PlayerButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
-  }) : _onGlass = true;
+    this.iconSize = AppSizes.iconMd,
+  }) : size = AppIconButton.glassSize,
+       _onGlass = true;
 
   final PlayerControl control;
   final IconData icon;
   final String label;
+  final double size;
+  final double iconSize;
 
   final VoidCallback? onPressed;
   final bool _onGlass;
@@ -66,11 +74,14 @@ class PlayerButton extends StatelessWidget {
       child: _onGlass
           ? AppIconButton.glass(
               icon: icon,
+              iconSize: iconSize,
               semanticLabel: label,
               onPressed: onPressed,
             )
           : AppIconButton(
               icon: icon,
+              size: size,
+              iconSize: iconSize,
               semanticLabel: label,
               onPressed: onPressed,
             ),
