@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../domain/models/player_source.dart';
@@ -52,6 +53,8 @@ class _PlayerOverlayState extends State<PlayerOverlay>
 
   int? _indicatedSeconds;
   bool _isMenuOpen = false;
+  bool _hoverSuppressed = false;
+  Timer? _hoverSuppressTimer;
 
   @override
   void initState() {
@@ -87,6 +90,7 @@ class _PlayerOverlayState extends State<PlayerOverlay>
 
   @override
   void dispose() {
+    _hoverSuppressTimer?.cancel();
     FocusManager.instance.removeEarlyKeyEventHandler(_onKeyEvent);
     _visibility
       ..removeListener(_onVisibilityChanged)
@@ -168,8 +172,21 @@ class _PlayerOverlayState extends State<PlayerOverlay>
     if (!_visibility.visible || _isOnPanel(position)) {
       _visibility.show();
     } else {
+      _hoverSuppressed = true;
+      _hoverSuppressTimer?.cancel();
+      _hoverSuppressTimer = Timer(
+        AppDurations.hoverSuppressAfterTap,
+        () => _hoverSuppressed = false,
+      );
       _visibility.hide();
     }
+  }
+
+  void _onPointerHover(PointerHoverEvent event) {
+    if (event.kind != PointerDeviceKind.mouse) return;
+    if (event.delta.distanceSquared < 1.0) return;
+    if (_hoverSuppressed) return;
+    _visibility.show();
   }
 
   void _onSurfaceDoubleTap(Offset position) {
@@ -241,7 +258,7 @@ class _PlayerOverlayState extends State<PlayerOverlay>
         cursor: _visibility.visible
             ? MouseCursor.defer
             : SystemMouseCursors.none,
-        onHover: (_) => _visibility.show(),
+        onHover: _onPointerHover,
         child: Stack(
           fit: StackFit.expand,
           children: [

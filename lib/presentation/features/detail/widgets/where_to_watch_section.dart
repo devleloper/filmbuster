@@ -4,6 +4,7 @@ import '../../../../core/utils/external_url.dart';
 import '../../../../domain/models/watch_providers.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../theme/app_theme.dart';
+import '../../../widgets/app_focusable.dart';
 import '../../../widgets/app_text_field.dart';
 import '../../../widgets/feedback/shimmer_placeholder.dart';
 import '../../../widgets/glass_sheet.dart';
@@ -11,9 +12,10 @@ import '../../../widgets/media_image.dart';
 import '../../../widgets/selectable_row.dart';
 import '../../../widgets/text_link.dart';
 import '../bloc/detail_cubit.dart';
+import 'watch_provider_catalog.dart';
 
-/// Displays legal watch-provider logos grouped by offer type, with a region
-/// selector and required JustWatch attribution.
+/// Displays legal watch-provider Liquid Glass icons grouped by offer type,
+/// with direct official store links and a region selector.
 class WhereToWatchSection extends StatelessWidget {
   const WhereToWatchSection({
     super.key,
@@ -21,12 +23,14 @@ class WhereToWatchSection extends StatelessWidget {
     required this.region,
     required this.onRegionChanged,
     required this.onRetry,
+    this.movieTitle = '',
   });
 
   final WatchProvidersStatus status;
   final String region;
   final ValueChanged<String> onRegionChanged;
   final VoidCallback onRetry;
+  final String movieTitle;
 
   Future<void> _pickRegion(
     BuildContext context,
@@ -54,6 +58,7 @@ class WhereToWatchSection extends StatelessWidget {
       WatchProvidersFailed() => _ErrorBlock(onRetry: onRetry),
       WatchProvidersLoaded(:final result) => _LoadedBlock(
         result: result,
+        movieTitle: movieTitle,
         onChangeRegion: () =>
             _pickRegion(context, result.availableRegions, result.region),
       ),
@@ -112,9 +117,14 @@ class _ErrorBlock extends StatelessWidget {
 }
 
 class _LoadedBlock extends StatelessWidget {
-  const _LoadedBlock({required this.result, required this.onChangeRegion});
+  const _LoadedBlock({
+    required this.result,
+    required this.movieTitle,
+    required this.onChangeRegion,
+  });
 
   final WatchProviderResult result;
+  final String movieTitle;
   final VoidCallback onChangeRegion;
 
   @override
@@ -168,19 +178,14 @@ class _LoadedBlock extends StatelessWidget {
               children: [
                 Text(heading, style: AppTextStyles.caption),
                 Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
+                  spacing: AppSpacing.md,
+                  runSpacing: AppSpacing.md,
                   children: [
-                    for (final entry in entries) _ProviderLogo(entry: entry),
+                    for (final entry in entries)
+                      _ProviderLogo(entry: entry, movieTitle: movieTitle),
                   ],
                 ),
               ],
-            ),
-          if (result.link case final link?)
-            TextLink(
-              label: l10n.detailSeeAllOnTmdb,
-              onTap: ExternalUrl.onTapFor(link),
-              semanticHint: ExternalUrl.semanticHint,
             ),
         ],
         Text(
@@ -195,39 +200,115 @@ class _LoadedBlock extends StatelessWidget {
 }
 
 class _ProviderLogo extends StatelessWidget {
-  const _ProviderLogo({required this.entry});
+  const _ProviderLogo({required this.entry, required this.movieTitle});
 
   final WatchProviderEntry entry;
+  final String movieTitle;
+
+  static const double _size = 54;
+  static const BorderRadius _squircle = AppRadius.controlAll;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: entry.name,
-      image: true,
-      child: Tooltip(
-        message: entry.name,
-        child: ClipRRect(
-          borderRadius: AppRadius.smAll,
-          child: MediaImage(
+    final asset = WatchProviderCatalog.assetFor(entry.providerId, entry.name);
+    final storeUrl = WatchProviderCatalog.resolveStoreUrl(
+      providerId: entry.providerId,
+      providerName: entry.name,
+      movieTitle: movieTitle,
+      backendUrl: entry.url,
+    );
+
+    final fallbackBox = Container(
+      width: _size,
+      height: _size,
+      color: AppColors.surfaceRaised,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(AppSpacing.xxs),
+      child: Text(
+        entry.name,
+        style: AppTextStyles.caption,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+      ),
+    );
+
+    final artwork = asset != null
+        ? Image.asset(
+            asset,
+            width: _size,
+            height: _size,
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.medium,
+            errorBuilder: (_, _, _) => MediaImage(
+              path: entry.logoPath,
+              width: _size,
+              height: _size,
+              fallback: fallbackBox,
+            ),
+          )
+        : MediaImage(
             path: entry.logoPath,
-            width: AppSizes.providerLogo,
-            height: AppSizes.providerLogo,
-            fallback: Container(
-              width: AppSizes.providerLogo,
-              height: AppSizes.providerLogo,
-              color: AppColors.surfaceRaised,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.all(AppSpacing.xxs),
-              child: Text(
-                entry.name,
-                style: AppTextStyles.caption,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
+            width: _size,
+            height: _size,
+            fallback: fallbackBox,
+          );
+
+    return Tooltip(
+      message: entry.name,
+      child: AppFocusable(
+        semanticLabel: entry.name,
+        semanticHint: ExternalUrl.semanticHint,
+        borderRadius: _squircle,
+        onPressed: ExternalUrl.onTapFor(storeUrl),
+        builder: (context, state, child) {
+          final active = state.hovered || state.focused || state.pressed;
+          return AnimatedScale(
+            duration: AppDurations.press,
+            scale: state.pressed
+                ? 0.94
+                : state.hovered || state.focused
+                ? 1.06
+                : 1.0,
+            child: Container(
+              width: _size,
+              height: _size,
+              decoration: BoxDecoration(
+                borderRadius: _squircle,
+                boxShadow: AppShadows.poster,
+                border: Border.all(
+                  color: active ? AppColors.accent : AppColors.borderStrong,
+                  width: active ? 1.5 : 1,
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: _squircle,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    child!,
+                    IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              AppColors.focus.withValues(alpha: 0.22),
+                              AppColors.transparent,
+                            ],
+                            stops: const [0.0, 0.42],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
+        child: artwork,
       ),
     );
   }

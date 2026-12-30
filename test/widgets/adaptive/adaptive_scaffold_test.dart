@@ -375,4 +375,54 @@ void main() {
       expect(rail[AppTab.home]!.hasPrimaryFocus, isTrue);
     });
   });
+
+  group('touch bottom bar minimizes on vertical scroll', () {
+    testWidgets(
+      'collapses lower without labels on scroll down and expands on scroll up',
+      (tester) async {
+        await _pump(
+          tester,
+          const Size(390, 844),
+          leanback: false,
+          body: ListView.builder(
+            itemCount: 40,
+            itemBuilder: (_, i) => SizedBox(height: 80, child: Text('Row $i')),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final expanded = tester.getRect(find.byType(GlassNavBar));
+        expect(find.text('Home'), findsOneWidget);
+
+        await tester.drag(find.byType(ListView), const Offset(0, -160));
+        await tester.pumpAndSettle();
+
+        final minimized = tester.getRect(find.byType(GlassNavBar));
+        expect(minimized.height, lessThan(expanded.height));
+        expect(minimized.bottom, greaterThan(expanded.bottom));
+        expect(find.text('Home'), findsNothing);
+
+        await tester.drag(find.byType(ListView), const Offset(0, 120));
+        await tester.pumpAndSettle();
+
+        final restored = tester.getRect(find.byType(GlassNavBar));
+        expect(restored.height, expanded.height);
+        expect(find.text('Home'), findsOneWidget);
+      },
+    );
+
+    testWidgets('horizontal scrolling does not minimize the bottom bar', (
+      tester,
+    ) async {
+      await _pump(tester, const Size(390, 844), leanback: false);
+      await tester.pumpAndSettle();
+
+      final before = tester.getRect(find.byType(GlassNavBar));
+      await tester.drag(find.byType(ListView), const Offset(-200, 0));
+      await tester.pumpAndSettle();
+
+      expect(tester.getRect(find.byType(GlassNavBar)), before);
+      expect(find.text('Home'), findsOneWidget);
+    });
+  });
 }

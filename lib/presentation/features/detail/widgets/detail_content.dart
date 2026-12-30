@@ -188,6 +188,7 @@ class DetailContent extends StatelessWidget {
               WhereToWatchSection(
                 status: watchProviders,
                 region: watchRegion,
+                movieTitle: detail.title,
                 onRegionChanged: onWatchRegionChanged ?? (_) {},
                 onRetry: onRetryWatchProviders ?? () {},
               ),

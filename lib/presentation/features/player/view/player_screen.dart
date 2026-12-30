@@ -11,6 +11,7 @@ import '../../../../core/mode/app_mode_controller.dart';
 import '../../../../core/router/back_navigation.dart';
 import '../../../../core/router/route_args.dart';
 import '../../../../core/settings/app_settings_controller.dart';
+import '../../../../core/utils/responsive.dart';
 import '../../../../domain/models/app_mode.dart';
 import '../../../../domain/models/playback_session.dart';
 import '../../../../domain/models/player_source.dart';
@@ -23,6 +24,7 @@ import '../bloc/player_event.dart';
 import '../bloc/player_state.dart';
 import '../layouts/player_layout.dart';
 import '../services/playback_engine.dart';
+import '../services/player_orientations.dart';
 import '../services/player_platform_native.dart'
     if (dart.library.js_interop) '../services/player_platform_web.dart';
 import '../vr/services/head_tracker.dart';
@@ -50,6 +52,10 @@ class _PlayerScreenState extends State<PlayerScreen>
   late final PlayerBloc _bloc = _createBloc()..add(const PlayerStarted());
 
   late final StreamSubscription<bool> _fullscreenSubscription;
+  StreamSubscription<bool>? _webOrientationSub;
+  Timer? _orientationUnlockTimer;
+  bool? _lastPhoneLandscape;
+  bool _suppressedAutoFullscreen = false;
   bool _enteringVr = false;
 
   PlayerBloc _createBloc() {
@@ -90,7 +96,16 @@ class _PlayerScreenState extends State<PlayerScreen>
     _fullscreenSubscription = fullscreenChanges.listen(
       (fullscreen) => _bloc.add(PlayerFullscreenChanged(fullscreen)),
     );
-    if (!kIsWeb) {
+    if (kIsWeb) {
+      _webOrientationSub = deviceLandscapeChanges.listen((landscape) {
+        if (!mounted || _enteringVr || _bloc.state.loading) return;
+        if (landscape && !_bloc.state.isFullscreen) {
+          unawaited(enterAutoWebFullscreen());
+        } else if (!landscape && _bloc.state.isFullscreen) {
+          unawaited(exitWebFullscreen());
+        }
+      });
+    } else {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         SystemChrome.setEnabledSystemUIMode(
@@ -98,6 +113,48 @@ class _PlayerScreenState extends State<PlayerScreen>
           overlays: const [],
         );
       });
+    }
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (kIsWeb) return;
+    final isPhone =
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.android;
+    if (!isPhone || !mounted) return;
+    final view = View.of(context);
+    final size = view.physicalSize / view.devicePixelRatio;
+    if (size.shortestSide >= ResponsiveBreakpoint.medium.minWidth) return;
+
+    final isLandscape = size.width > size.height;
+    final previous = _lastPhoneLandscape;
+    _lastPhoneLandscape = isLandscape;
+    if (previous == null || previous == isLandscape) return;
+
+    if (isLandscape) {
+      if (!_enteringVr &&
+          !_bloc.state.loading &&
+          !_bloc.state.isFullscreen &&
+          !_suppressedAutoFullscreen) {
+        unawaited(
+          SystemChrome.setEnabledSystemUIMode(
+            SystemUiMode.immersiveSticky,
+            overlays: const [],
+          ),
+        );
+        _bloc.add(const PlayerFullscreenChanged(true));
+      }
+    } else {
+      _suppressedAutoFullscreen = false;
+      if (_bloc.state.isFullscreen) {
+        _bloc.add(const PlayerFullscreenChanged(false));
+        unawaited(
+          SystemChrome.setPreferredOrientations(
+            playerOrientations(fullscreen: false),
+          ),
+        );
+      }
     }
   }
 
@@ -125,6 +182,8 @@ class _PlayerScreenState extends State<PlayerScreen>
       );
     }
     WidgetsBinding.instance.removeObserver(this);
+    _orientationUnlockTimer?.cancel();
+    _webOrientationSub?.cancel();
     _fullscreenSubscription.cancel();
     _bloc.close();
     if (!kIsWeb) {
@@ -177,7 +236,33 @@ class _PlayerScreenState extends State<PlayerScreen>
       _bloc.add(PlayerFillScreenChanged(fillsScreen));
 
   @override
-  void toggleFullscreen() => _bloc.add(const PlayerFullscreenToggled());
+  void toggleFullscreen() {
+    final isPhone =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.iOS ||
+            defaultTargetPlatform == TargetPlatform.android);
+    if (isPhone && _lastPhoneLandscape == true && _bloc.state.isFullscreen) {
+      _suppressedAutoFullscreen = true;
+      _bloc.add(const PlayerFullscreenChanged(false));
+      unawaited(
+        SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.portraitUp,
+        ]),
+      );
+      _orientationUnlockTimer?.cancel();
+      _orientationUnlockTimer = Timer(AppDurations.orientationUnlockDelay, () {
+        if (mounted) {
+          unawaited(
+            SystemChrome.setPreferredOrientations(
+              playerOrientations(fullscreen: false),
+            ),
+          );
+        }
+      });
+      return;
+    }
+    _bloc.add(const PlayerFullscreenToggled());
+  }
 
   @override
   void adjustVolume(double delta) => _bloc.add(PlayerVolumeAdjusted(delta));

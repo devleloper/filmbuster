@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
+import 'dart:math' as math;
 import 'dart:ui' show Size;
 
 import '../../../../domain/models/playback_session.dart';
@@ -54,6 +55,105 @@ external void _addDocumentListener(JSString type, JSFunction listener);
 
 @JS('document.removeEventListener')
 external void _removeDocumentListener(JSString type, JSFunction listener);
+
+@JS('window.addEventListener')
+external void _addWindowListener(JSString type, JSFunction listener);
+
+@JS('window.removeEventListener')
+external void _removeWindowListener(JSString type, JSFunction listener);
+
+@JS('window.innerWidth')
+external JSNumber get _windowInnerWidth;
+
+@JS('window.innerHeight')
+external JSNumber get _windowInnerHeight;
+
+@JS('screen.width')
+external JSNumber get _screenWidth;
+
+@JS('screen.height')
+external JSNumber get _screenHeight;
+
+@JS('window.matchMedia')
+external JSObject _matchMedia(JSString query);
+
+@JS('window.scrollTo')
+external void _windowScrollTo(JSNumber x, JSNumber y);
+
+@JS('document.documentElement')
+external JSObject? get _documentElement;
+
+bool _isMobileWebViewport() {
+  try {
+    final coarse =
+        _matchMedia(
+          '(pointer: coarse)'.toJS,
+        ).getProperty<JSBoolean?>('matches'.toJS)?.toDart ??
+        false;
+    final minDim = math.min(
+      _screenWidth.toDartDouble,
+      _screenHeight.toDartDouble,
+    );
+    return coarse && minDim <= 600;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Emits true when a mobile web viewport turns landscape, false when portrait.
+Stream<bool> get deviceLandscapeChanges {
+  late final StreamController<bool> changes;
+  bool? last;
+  final listener = ((JSAny? _) {
+    if (!_isMobileWebViewport()) return;
+    final landscape =
+        _windowInnerWidth.toDartDouble > _windowInnerHeight.toDartDouble;
+    if (last == landscape) return;
+    last = landscape;
+    changes.add(landscape);
+  }).toJS;
+  changes = StreamController<bool>(
+    onListen: () {
+      if (_isMobileWebViewport()) {
+        last = _windowInnerWidth.toDartDouble > _windowInnerHeight.toDartDouble;
+      }
+      _addWindowListener('orientationchange'.toJS, listener);
+      _addWindowListener('resize'.toJS, listener);
+    },
+    onCancel: () {
+      _removeWindowListener('orientationchange'.toJS, listener);
+      _removeWindowListener('resize'.toJS, listener);
+      unawaited(changes.close());
+    },
+  );
+  return changes.stream;
+}
+
+/// Best-effort fullscreen entry on physical mobile rotation; never throws when
+/// browsers require a direct user gesture.
+Future<bool> enterAutoWebFullscreen() async {
+  try {
+    final handled = await enterWebFullscreen();
+    if (handled) return true;
+    final docEl = _documentElement;
+    if (docEl != null) {
+      final fn = docEl.getProperty<JSAny?>('requestFullscreen'.toJS);
+      if (fn != null && fn.isA<JSFunction>()) {
+        final promise = docEl.callMethod<JSAny?>('requestFullscreen'.toJS);
+        if (promise != null && promise.isA<JSPromise<JSAny?>>()) {
+          await (promise as JSPromise<JSAny?>).toDart;
+        }
+        return true;
+      }
+    }
+  } catch (_) {
+    // Some mobile browsers require a user gesture for fullscreen; minimize chrome.
+  }
+  try {
+    _windowScrollTo(0.toJS, 1.toJS);
+  } catch (_) {}
+  return false;
+}
 
 bool _supportsNativeVideoFullscreen() {
   final video = _querySelector('video'.toJS);

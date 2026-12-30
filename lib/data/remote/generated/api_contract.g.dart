@@ -1,11 +1,11 @@
 // GENERATED FILE — DO NOT EDIT DIRECTLY.
-// Source: docs/api/openapi.yaml (Contract v1.3.0, sha256:d320a06e8fe8)
+// Source: docs/api/openapi.yaml (Contract v1.3.0, sha256:511b9d136c04)
 // Run `make generate-api` to regenerate.
 
 abstract final class GeneratedApiContract {
   static const String version = '1.3.0';
   static const String specSha256 =
-      'd320a06e8fe8f4da428844e178cacffe70d31b118323620bb4d8b2c5cacb93b6';
+      '511b9d136c0411dda3bdb18ec37fdc6e213d21b8fddbc01855fddd4905b63f3e';
 
   static const String healthPath = '/api/v1/healthz';
   static const String readinessPath = '/api/v1/readyz';
