@@ -6,6 +6,7 @@ import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../../core/logging/app_logger.dart';
+import '../../../theme/app_durations.dart';
 import '../models/playback_status.dart';
 import '../models/player_tracks.dart';
 import 'adaptive_buffer_controller.dart';
@@ -338,7 +339,7 @@ class MediaKitPlaybackEngine
 
   void _keepPlayingWhileShown(mk.PlayerState state) {
     if (!_playsOnceShown || (state.width ?? 0) == 0) return;
-    if (state.playing && state.position > _openedAt) {
+    if (state.playing && state.position > _openedAt + AppDurations.slow) {
       _playsOnceShown = false;
     } else if (!state.playing) {
       unawaited(_player.play());

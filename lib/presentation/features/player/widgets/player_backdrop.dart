@@ -1,6 +1,5 @@
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -53,7 +52,7 @@ class PlayerBackdrop extends StatelessWidget {
     }
     final controller = videoController;
     final picture = movie?.backdropPath ?? movie?.posterPath;
-    final useLiveVideo = kIsWeb || controller != null;
+    final useLiveVideo = controller != null;
 
     return ColoredBox(
       color: AppColors.playerBackground,

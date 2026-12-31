@@ -88,12 +88,13 @@ class PlayerLayout extends StatelessWidget {
   }
 }
 
-/// Manages the cinema opening dip-to-black curtain transition:
+/// Manages the cinema opening curtain fade-out transition while keeping
+/// [PlayerVideoSurface] mounted at a stable slot underneath so Web `<video>`
+/// elements are never unmounted or reparented when playback begins:
 /// 1. `loading: true` shows [TelegramMovieLoader] + smooth bar + fading facts.
 /// 2. On transition `loading: true -> false` (with no failure):
-///    - `0.00..0.36`: loader fades out cleanly at `100%` into solid `#000000`.
-///    - `0.36..0.48`: brief cinema black beat while the playing video settles.
-///    - `0.48..1.00`: black curtain fades out revealing the playing film.
+///    - `0.00..0.45`: loader fades out cleanly at `100%`.
+///    - `0.00..1.00`: dark scrim dissolves smoothly revealing the playing film.
 /// When mounted directly with `loading: false` or with reduced motion enabled,
 /// renders playback immediately with no curtain.
 class _CinemaOpeningStage extends StatefulWidget {
@@ -180,68 +181,78 @@ class _CinemaOpeningStageState extends State<_CinemaOpeningStage>
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
-    if (state.loading || state.failure != null) {
-      return _BeforePlayback(
-        state: state,
-        movie: widget.movie,
-        commands: widget.commands,
-      );
-    }
-    final playback = _Playback(
-      state: state,
-      movie: widget.movie,
-      sourceSizes: widget.sourceSizes,
-      commands: widget.commands,
-      videoController: widget.videoController,
-    );
-    if (!_inCurtain) {
-      return playback;
-    }
+    final videoFrame = PlayerStage.of(context).videoFrame;
     final closingLoader = _lastLoadingState;
+    final showVideoSurface =
+        (state.currentSource != null || state.hasVideo) &&
+        state.failure == null;
+    final showOverlay = !state.loading && state.failure == null;
+    final showBeforePlayback = state.loading || state.failure != null;
+
     return Stack(
       fit: StackFit.expand,
       children: [
-        playback,
-        IgnorePointer(
-          child: AnimatedBuilder(
-            animation: _curtain,
-            builder: (context, _) {
-              final t = _curtain.value;
-              // Phase 1 (0.00..0.36): darken scrim to solid black while loader
-              //   completes at 100% and fades out on top.
-              // Phase 2 (0.36..0.48): solid black cinema beat.
-              // Phase 3 (0.48..1.00): dissolve black out into playing film.
-              final double blackOpacity = t < 0.36
-                  ? 0.58 + 0.42 * Curves.easeInOut.transform(t / 0.36)
-                  : t < 0.48
-                  ? 1.0
-                  : 1.0 - Curves.easeOutCubic.transform((t - 0.48) / 0.52);
-              final double loaderOpacity = t < 0.36
-                  ? 1.0 - Curves.easeInOut.transform(t / 0.36)
-                  : 0.0;
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  ColoredBox(
-                    color: AppColors.black.withValues(
-                      alpha: blackOpacity.clamp(0.0, 1.0),
-                    ),
-                    child: const SizedBox.expand(),
-                  ),
-                  if (t < 0.36 && closingLoader != null)
-                    Opacity(
-                      opacity: loaderOpacity.clamp(0.0, 1.0),
-                      child: _BeforePlayback(
-                        state: closingLoader,
-                        movie: widget.movie,
-                        commands: widget.commands,
-                      ),
-                    ),
-                ],
-              );
-            },
+        if (showVideoSurface)
+          Positioned.fromRect(
+            key: ValueKey('video-surface-${state.engineGeneration}'),
+            rect: state.fillsScreen
+                ? Offset.zero & MediaQuery.sizeOf(context)
+                : videoFrame,
+            child: PlayerVideoSurface(
+              key: ValueKey(state.engineGeneration),
+              controller: widget.videoController(),
+              aspectRatio: state.playback?.aspectRatio,
+              fillsScreen: state.fillsScreen,
+            ),
           ),
-        ),
+        if (showOverlay)
+          _PlaybackOverlay(
+            state: state,
+            movie: widget.movie,
+            sourceSizes: widget.sourceSizes,
+            commands: widget.commands,
+            videoFrame: videoFrame,
+          ),
+        if (showBeforePlayback)
+          _BeforePlayback(
+            state: state,
+            movie: widget.movie,
+            commands: widget.commands,
+          )
+        else if (_inCurtain)
+          IgnorePointer(
+            child: AnimatedBuilder(
+              animation: _curtain,
+              builder: (context, _) {
+                final t = _curtain.value;
+                final double blackOpacity =
+                    0.88 * (1.0 - Curves.easeOutCubic.transform(t));
+                final double loaderOpacity = t < 0.45
+                    ? 1.0 - Curves.easeOut.transform(t / 0.45)
+                    : 0.0;
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ColoredBox(
+                      color: AppColors.black.withValues(
+                        alpha: blackOpacity.clamp(0.0, 1.0),
+                      ),
+                      child: const SizedBox.expand(),
+                    ),
+                    if (t < 0.45 && closingLoader != null)
+                      Opacity(
+                        opacity: loaderOpacity.clamp(0.0, 1.0),
+                        child: _BeforePlayback(
+                          state: closingLoader,
+                          movie: widget.movie,
+                          commands: widget.commands,
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
       ],
     );
   }
@@ -302,7 +313,7 @@ class _BeforePlayback extends StatelessWidget {
         else
           Positioned.fill(
             child: ColoredBox(
-              color: AppColors.black.withValues(alpha: 0.58),
+              color: AppColors.black.withValues(alpha: 0.88),
               child: TelegramMovieLoader(
                 animationAsset: state.loadingAnimationAsset,
                 stage: state.loadingStage,
@@ -325,37 +336,25 @@ class _BeforePlayback extends StatelessWidget {
   }
 }
 
-class _Playback extends StatelessWidget {
-  const _Playback({
+class _PlaybackOverlay extends StatelessWidget {
+  const _PlaybackOverlay({
     required this.state,
     required this.movie,
     required this.sourceSizes,
     required this.commands,
-    required this.videoController,
+    required this.videoFrame,
   });
 
   final PlayerState state;
   final TmdbMovie? movie;
   final Map<String, int> sourceSizes;
   final PlayerCommands commands;
-  final VideoControllerSource videoController;
+  final Rect videoFrame;
 
   @override
   Widget build(BuildContext context) {
-    final videoFrame = PlayerStage.of(context).videoFrame;
     return Stack(
       children: [
-        Positioned.fromRect(
-          rect: state.fillsScreen
-              ? Offset.zero & MediaQuery.sizeOf(context)
-              : videoFrame,
-          child: PlayerVideoSurface(
-            key: ValueKey(state.engineGeneration),
-            controller: videoController(),
-            aspectRatio: state.playback!.aspectRatio,
-            fillsScreen: state.fillsScreen,
-          ),
-        ),
         VideoGestureControlLayer(
           child: BlocBuilder<PlayerBloc, PlayerState>(
             builder: (context, state) {

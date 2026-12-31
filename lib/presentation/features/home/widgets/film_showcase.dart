@@ -204,6 +204,15 @@ class _FilmShowcaseState extends State<FilmShowcase>
     final metrics = ShowcaseMetrics.of(layout);
     final stillSize = Size(layout.size.width, metrics.stillHeight);
     final canDrag = _count > 1;
+    final still = RepaintBoundary(
+      child: FilmStill(
+        size: stillSize,
+        picture: AnimatedBuilder(
+          animation: _position,
+          builder: (context, _) => _pictures(stillSize),
+        ),
+      ),
+    );
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       excludeFromSemantics: true,
@@ -216,43 +225,35 @@ class _FilmShowcaseState extends State<FilmShowcase>
       onHorizontalDragCancel: canDrag ? _cancelDrag : null,
       child: Stack(
         // The still reaches a little under the first shelf and pins above y=0
-        // during pull-down overscroll.
+        // during pull-down overscroll via a GPU-composited Transform.
         clipBehavior: Clip.none,
         children: [
           if (widget.overscroll case final overscroll?)
-            ValueListenableBuilder<double>(
-              valueListenable: overscroll,
-              builder: (context, pull, child) {
-                final pinnedSize = Size(
-                  layout.size.width,
-                  metrics.stillHeight + pull,
-                );
-                return Positioned(
-                  top: -pull,
-                  left: 0,
-                  right: 0,
-                  height: pinnedSize.height,
-                  child: FilmStill(
-                    size: pinnedSize,
-                    picture: AnimatedBuilder(
-                      animation: _position,
-                      builder: (context, _) => _pictures(pinnedSize),
-                    ),
-                  ),
-                );
-              },
-            )
-          else
             Positioned(
               top: 0,
-              child: FilmStill(
-                size: stillSize,
-                picture: AnimatedBuilder(
-                  animation: _position,
-                  builder: (context, _) => _pictures(stillSize),
-                ),
+              left: 0,
+              right: 0,
+              height: metrics.stillHeight,
+              child: ValueListenableBuilder<double>(
+                valueListenable: overscroll,
+                child: still,
+                builder: (context, pull, child) {
+                  if (pull <= 0) return child!;
+                  final scaleY =
+                      (metrics.stillHeight + pull) / metrics.stillHeight;
+                  return Transform.translate(
+                    offset: Offset(0, -pull),
+                    child: Transform.scale(
+                      scaleY: scaleY,
+                      alignment: Alignment.topCenter,
+                      child: child,
+                    ),
+                  );
+                },
               ),
-            ),
+            )
+          else
+            Positioned(top: 0, child: still),
           ConstrainedBox(
             constraints: BoxConstraints(
               minHeight: metrics.height,

@@ -99,6 +99,53 @@ Future<void> _pump(
 void main() {
   setUpAll(loadInter);
 
+  testWidgets('keeps PlayerVideoSurface mounted across loading, curtain, and '
+      'playback', (tester) async {
+    final controller = StreamController<PlayerState>.broadcast();
+    addTearDown(controller.close);
+    final loadingWithSource = _loading.copyWith(
+      currentSource: _playing.currentSource,
+    );
+    useViewSize(tester, const Size(390, 844));
+    final bloc = _MockPlayerBloc();
+    whenListen(bloc, controller.stream, initialState: loadingWithSource);
+    final video = SilentVideoController();
+
+    await tester.pumpWidget(inApp(const SizedBox.shrink()));
+    unawaited(
+      tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .push(
+            PageRouteBuilder<void>(
+              transitionDuration: Duration.zero,
+              pageBuilder: (_, _, _) => BlocProvider<PlayerBloc>.value(
+                value: bloc,
+                child: PlayerLayout(
+                  commands: CallbackPlayerCommands(),
+                  movie: _sintel,
+                  videoController: () => video,
+                ),
+              ),
+            ),
+          ),
+    );
+    await tester.pump();
+    final loadingElement = tester.element(find.byType(PlayerVideoSurface));
+
+    controller.add(_playing);
+    await tester.pump();
+    await tester.pump(AppDurations.fast);
+    final curtainElement = tester.element(find.byType(PlayerVideoSurface));
+    expect(identical(curtainElement, loadingElement), isTrue);
+
+    await tester.pump(AppDurations.curtainFade);
+    await tester.pump();
+    final playingElement = tester.element(find.byType(PlayerVideoSurface));
+    expect(identical(playingElement, loadingElement), isTrue);
+
+    await unmountApp(tester);
+  });
+
   testWidgets('while the film loads, it says so and offers the way back', (
     tester,
   ) async {

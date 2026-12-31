@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/widgets.dart';
 
 import '../../core/utils/responsive.dart';
@@ -77,7 +78,17 @@ class MoviePosterCard extends StatelessWidget {
     if (page == null) return;
     final card = context.findRenderObject()! as RenderBox;
     final window = page.context.findRenderObject()! as RenderBox;
-    final top = card.localToGlobal(Offset.zero, ancestor: window).dy;
+    RenderAbstractViewport? viewport;
+    for (
+      RenderObject? node = card.parent;
+      node != null && node != window;
+      node = node.parent
+    ) {
+      if (node is RenderAbstractViewport) viewport = node;
+    }
+    final top = viewport != null
+        ? viewport.getOffsetToReveal(card, 0).offset - page.position.pixels
+        : card.localToGlobal(Offset.zero, ancestor: window).dy;
     final isPosterInView = top + posterHeight < window.size.height + 1;
     if (!isPosterInView) return;
     Scrollable.ensureVisible(

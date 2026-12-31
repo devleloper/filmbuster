@@ -39,7 +39,7 @@ class GlassNavBar extends StatelessWidget {
   final bool _rail;
 
   static const double barHeight = 60;
-  static const double minimizedBarHeight = 44;
+  static const double minimizedBarHeight = 46;
   static const double railWidth = 60;
 
   static const BorderRadius _radius = BorderRadius.all(
@@ -65,9 +65,9 @@ class GlassNavBar extends StatelessWidget {
                 focusNode: focusNodes[tab],
               )
             : Flexible(
-                flex: !minimized && compactInactive && tab != currentTab
+                flex: minimized
                     ? 0
-                    : 1,
+                    : (compactInactive && tab != currentTab ? 0 : 1),
                 child: _BarItem(
                   tab: tab,
                   isActive: tab == currentTab,
@@ -81,14 +81,14 @@ class GlassNavBar extends StatelessWidget {
     final targetPadding = _rail
         ? const EdgeInsets.symmetric(horizontal: _inset, vertical: 10)
         : minimized
-        ? const EdgeInsets.symmetric(horizontal: 6, vertical: 4)
-        : const EdgeInsets.symmetric(horizontal: 7, vertical: _inset);
+        ? const EdgeInsets.all(4)
+        : const EdgeInsets.symmetric(horizontal: 6, vertical: _inset);
     return GlassSurface(
       tint: GlassTint.dense,
       borderRadius: minimized && !_rail ? _minimizedRadius : _radius,
       padding: EdgeInsets.zero,
       child: AnimatedPadding(
-        duration: AppDurations.medium,
+        duration: AppDurations.fast,
         curve: Curves.easeOutCubic,
         padding: targetPadding,
         child: Flex(
@@ -120,22 +120,19 @@ class _BarItem extends StatelessWidget {
   static const double _minLabeledWidth = 96;
   static const double _iconOnlyWidth = 48;
   static const double _narrowIconOnlyWidth = 44;
-  static const double _minimizedSize = 36;
+  static const double _minimizedSize = 38;
   static const double _height = 48;
   static const double _iconSize = 21;
-  static const double _minimizedIconSize = 17;
+  static const double _minimizedIconSize = 18;
 
   @override
   Widget build(BuildContext context) {
     final color = isActive ? AppColors.accent : AppColors.textSecondary;
     final label = tab.localizedLabel(context);
     final isNarrow = MediaQuery.sizeOf(context).width < 360;
-    final minWidth = minimized
-        ? _minimizedSize
-        : showLabel
+    final minWidth = showLabel
         ? (isNarrow ? 76.0 : _minLabeledWidth)
         : (isNarrow ? _narrowIconOnlyWidth : _iconOnlyWidth);
-    final height = minimized ? _minimizedSize : _height;
 
     return AppFocusable(
       onPressed: onTap,
@@ -143,13 +140,19 @@ class _BarItem extends StatelessWidget {
       selected: isActive,
       borderRadius: AppRadius.sheetAll,
       builder: (context, state, child) => AnimatedContainer(
-        duration: AppDurations.medium,
+        duration: AppDurations.fast,
         curve: Curves.easeOutCubic,
-        constraints: BoxConstraints(
-          minWidth: minWidth,
-          minHeight: height,
-          maxHeight: height,
-        ),
+        constraints: minimized
+            ? const BoxConstraints(
+                minWidth: _minimizedSize,
+                minHeight: _minimizedSize,
+                maxHeight: _minimizedSize,
+              )
+            : BoxConstraints(
+                minWidth: minWidth,
+                minHeight: _height,
+                maxHeight: _height,
+              ),
         padding: showLabel
             ? const EdgeInsets.symmetric(horizontal: AppSpacing.md)
             : EdgeInsets.zero,
@@ -161,52 +164,47 @@ class _BarItem extends StatelessWidget {
         ),
         child: child,
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween<double>(
-              end: minimized ? _minimizedIconSize : _iconSize,
+      child: showLabel
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  isActive ? tab.activeIcon : tab.icon,
+                  size: _iconSize,
+                  color: color,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      style: AppTextStyles.meta.copyWith(color: color),
+                      // The bar has a fixed height; the label still grows
+                      // with the user's text size up to what fits.
+                      textScaler: MediaQuery.textScalerOf(
+                        context,
+                      ).clamp(maxScaleFactor: 1.3),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: SizedBox.square(
+                dimension: minimized ? _minimizedSize : _height,
+                child: Center(
+                  child: Icon(
+                    isActive ? tab.activeIcon : tab.icon,
+                    size: minimized ? _minimizedIconSize : _iconSize,
+                    color: color,
+                  ),
+                ),
+              ),
             ),
-            duration: AppDurations.medium,
-            curve: Curves.easeOutCubic,
-            builder: (context, size, _) => Icon(
-              isActive ? tab.activeIcon : tab.icon,
-              size: size,
-              color: color,
-            ),
-          ),
-          Flexible(
-            child: AnimatedSize(
-              duration: AppDurations.medium,
-              curve: Curves.easeOutCubic,
-              alignment: AlignmentDirectional.centerStart,
-              child: showLabel
-                  ? AnimatedOpacity(
-                      duration: AppDurations.fast,
-                      opacity: showLabel ? 1 : 0,
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: AppSpacing.xs),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            label,
-                            style: AppTextStyles.meta.copyWith(color: color),
-                            // The bar has a fixed height; the label still grows
-                            // with the user's text size up to what fits.
-                            textScaler: MediaQuery.textScalerOf(
-                              context,
-                            ).clamp(maxScaleFactor: 1.3),
-                          ),
-                        ),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

@@ -17,7 +17,7 @@ external int _requestAnimationFrame(JSFunction callback);
 external void _cancelAnimationFrame(int id);
 
 /// Live blurred ambient video backdrop for Flutter Web (including iOS Safari).
-/// Samples the active `<video>` element onto a tiny 64x36 offscreen-sized
+/// Samples the active `<video>` element onto a tiny 32x18 offscreen-sized
 /// `<canvas>` scaled and CSS-blurred behind the player so we never steal the
 /// DOM `<video>` node or trigger heavy GPU readbacks.
 class LiveVideoAmbient extends StatefulWidget {
@@ -31,9 +31,9 @@ class LiveVideoAmbient extends StatefulWidget {
 
 class _LiveVideoAmbientState extends State<LiveVideoAmbient> {
   static int _nextViewId = 0;
-  static const int _canvasWidth = 64;
-  static const int _canvasHeight = 36;
-  static const double _frameIntervalMs = 66;
+  static const int _canvasWidth = 32;
+  static const int _canvasHeight = 18;
+  static const double _frameIntervalMs = 250;
 
   late final String _viewType;
   JSObject? _canvas;
@@ -57,6 +57,7 @@ class _LiveVideoAmbientState extends State<LiveVideoAmbient> {
     style.setProperty('display'.toJS, 'block'.toJS);
     style.setProperty('objectFit'.toJS, 'cover'.toJS);
     style.setProperty('pointerEvents'.toJS, 'none'.toJS);
+    style.setProperty('zIndex'.toJS, '0'.toJS);
     style.setProperty('filter'.toJS, 'blur(36px) saturate(1.4)'.toJS);
     style.setProperty('webkitFilter'.toJS, 'blur(36px) saturate(1.4)'.toJS);
     style.setProperty('transform'.toJS, 'scale(1.28)'.toJS);
@@ -84,7 +85,6 @@ class _LiveVideoAmbientState extends State<LiveVideoAmbient> {
     final nodes = _querySelectorAll('video'.toJS);
     if (nodes == null) return null;
     final len = nodes.getProperty<JSNumber?>('length'.toJS)?.toDartInt ?? 0;
-    JSObject? fallback;
     for (var i = 0; i < len; i++) {
       final node = nodes.callMethod<JSObject?>('item'.toJS, i.toJS);
       if (node == null) continue;
@@ -95,10 +95,11 @@ class _LiveVideoAmbientState extends State<LiveVideoAmbient> {
       if (readyState < 2 || videoWidth <= 0) continue;
       final paused =
           node.getProperty<JSBoolean?>('paused'.toJS)?.toDart ?? true;
-      if (!paused) return node;
-      fallback ??= node;
+      final ended = node.getProperty<JSBoolean?>('ended'.toJS)?.toDart ?? false;
+      if (paused || ended) continue;
+      return node;
     }
-    return fallback;
+    return null;
   }
 
   void _onFrame(double nowMs) {

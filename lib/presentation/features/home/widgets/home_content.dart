@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -73,50 +74,58 @@ class _HomeContentState extends State<HomeContent> {
       ],
     ].where((shelf) => shelf.$2.isNotEmpty);
 
+    final bottomGap = layout.isCompact ? 34.0 : _shelfGap;
     final page = NotificationListener<ScrollNotification>(
       onNotification: _onScrollNotification,
-      child: SingleChildScrollView(
+      child: ListView(
         key: const PageStorageKey('home'),
+        scrollCacheExtent: const ScrollCacheExtent.pixels(300),
+        addRepaintBoundaries: true,
         // Lets a short page be pulled down too.
         physics: widget.pullToRefresh
             ? const AlwaysScrollableScrollPhysics()
             : null,
         padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (state.trending.isEmpty)
-              widget.header
-            else
-              FilmShowcase(
+        children: [
+          if (state.trending.isEmpty)
+            widget.header
+          else
+            RepaintBoundary(
+              child: FilmShowcase(
                 movies: state.trending,
                 header: widget.header,
                 onMovieTap: open,
                 autoplay: widget.autoplayShowcase,
                 overscroll: _overscroll,
               ),
-            SizedBox(height: layout.isCompact ? 30 : 15),
-            if (state.continueWatching.isNotEmpty) ...[
-              MoviePosterReel(
-                title: l10n.homeContinueWatching,
-                movies: state.continueWatching,
-                leadingMargin: layout.stillMargin,
-                progressOf: (movie) => state.watchProgress[movie.id],
-                onMovieTap: open,
+            ),
+          SizedBox(height: layout.isCompact ? 30 : 15),
+          if (state.continueWatching.isNotEmpty)
+            Padding(
+              padding: EdgeInsets.only(bottom: bottomGap),
+              child: RepaintBoundary(
+                child: MoviePosterReel(
+                  title: l10n.homeContinueWatching,
+                  movies: state.continueWatching,
+                  leadingMargin: layout.stillMargin,
+                  progressOf: (movie) => state.watchProgress[movie.id],
+                  onMovieTap: open,
+                ),
               ),
-              SizedBox(height: layout.isCompact ? 34 : _shelfGap),
-            ],
-            for (final (title, movies) in shelves) ...[
-              MoviePosterReel(
-                title: title,
-                movies: movies,
-                leadingMargin: layout.stillMargin,
-                onMovieTap: open,
+            ),
+          for (final (title, movies) in shelves)
+            Padding(
+              padding: EdgeInsets.only(bottom: bottomGap),
+              child: RepaintBoundary(
+                child: MoviePosterReel(
+                  title: title,
+                  movies: movies,
+                  leadingMargin: layout.stillMargin,
+                  onMovieTap: open,
+                ),
               ),
-              SizedBox(height: layout.isCompact ? 34 : _shelfGap),
-            ],
-          ],
-        ),
+            ),
+        ],
       ),
     );
     if (!widget.pullToRefresh) return page;

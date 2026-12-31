@@ -167,7 +167,7 @@ class _TouchScaffoldState extends State<_TouchScaffold> {
               ),
             ),
             AnimatedPositioned(
-              duration: AppDurations.medium,
+              duration: AppDurations.fast,
               curve: Curves.easeOutCubic,
               left: _TouchScaffold._sideMargin,
               right: _TouchScaffold._sideMargin,
