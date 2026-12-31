@@ -163,4 +163,52 @@ void main() {
       expect(panel.expandToInclude(item), panel, reason: label);
     }
   });
+
+  testWidgets('minimized bar centres 38x38 icons with equal pill margins', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      inApp(
+        Center(
+          child: GlassNavBar(
+            currentTab: AppTab.home,
+            minimized: true,
+            onTap: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    final panel = tester.getRect(find.byType(GlassNavBar));
+    final first = tester.getRect(find.bySemanticsLabel('Home'));
+    final last = tester.getRect(find.bySemanticsLabel('Settings'));
+
+    for (final label in [
+      'Home',
+      'Search',
+      'Favorites',
+      'History',
+      'Settings',
+    ]) {
+      final tabFinder = find.bySemanticsLabel(label);
+      final item = tester.getRect(tabFinder);
+      expect(item.width, closeTo(38, 0.1), reason: '$label width');
+      expect(item.height, closeTo(38, 0.1), reason: '$label height');
+
+      final icon = tester.getRect(
+        find.descendant(of: tabFinder, matching: find.byType(Icon)),
+      );
+      expect(icon.center.dx, closeTo(item.center.dx, 0.1), reason: '$label dx');
+      expect(icon.center.dy, closeTo(item.center.dy, 0.1), reason: '$label dy');
+    }
+
+    final leftInset = first.left - panel.left;
+    final rightInset = panel.right - last.right;
+    final topInset = first.top - panel.top;
+    final bottomInset = panel.bottom - first.bottom;
+    expect(leftInset, closeTo(4, 0.1));
+    expect(rightInset, closeTo(leftInset, 0.1));
+    expect(topInset, closeTo(leftInset, 0.1));
+    expect(bottomInset, closeTo(leftInset, 0.1));
+  });
 }

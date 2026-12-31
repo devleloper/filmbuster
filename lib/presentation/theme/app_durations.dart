@@ -66,8 +66,8 @@ abstract final class AppDurations {
   /// One revolution of the Telegram-style movie loading ring.
   static const Duration loaderRing = Duration(milliseconds: 1450);
 
-  /// Full dip-to-black curtain transition duration when playback begins.
-  static const Duration curtainFade = Duration(milliseconds: 1020);
+  /// Smooth cinema curtain fade-out duration when playback begins.
+  static const Duration curtainFade = Duration(milliseconds: 550);
 
   /// Rotation interval between spoiler-free movie facts while loading.
   static const Duration factInterval = Duration(seconds: 6);

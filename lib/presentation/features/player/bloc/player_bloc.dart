@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:bloc/bloc.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../../../../core/error/app_failure.dart';
 import '../../../../core/logging/app_logger.dart';
@@ -575,7 +576,21 @@ class PlayerBloc extends Bloc<PlayerEvent, PlayerState> {
     if (!_isReached(status)) {
       status = status.copyWith(position: _reachedPosition);
     }
-    if (firstFrames) unawaited(_engine.hardenForStreaming());
+    if (firstFrames) {
+      unawaited(_engine.hardenForStreaming());
+      if (_wantsPlaying && !status.playing) {
+        unawaited(_engine.play());
+      }
+      if (kIsWeb && _wantsPlaying) {
+        unawaited(
+          Future<void>.delayed(AppDurations.fast, () {
+            if (!_isGone && _wantsPlaying && !_engine.status.playing) {
+              unawaited(_engine.play());
+            }
+          }),
+        );
+      }
+    }
 
     final target = state.pendingSeekTarget;
     // A skip still waiting for its commit has not moved playback yet, so

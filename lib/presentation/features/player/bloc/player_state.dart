@@ -109,6 +109,7 @@ class PlayerState extends Equatable {
       loadingAnimationAsset == other.loadingAnimationAsset &&
       movieFacts == other.movieFacts &&
       failure == other.failure &&
+      (currentSource != null) == (other.currentSource != null) &&
       hasVideo == other.hasVideo &&
       engineGeneration == other.engineGeneration &&
       fillsScreen == other.fillsScreen &&
